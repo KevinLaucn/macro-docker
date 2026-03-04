@@ -1,35 +1,17 @@
-use std::sync::Arc;
-
-use axum::{
-    Extension, Json, Router, extract::State, http::StatusCode, response::IntoResponse,
-    routing::post,
-};
+use axum::{Json, Router, extract::State, http::StatusCode, response::IntoResponse, routing::post};
+use axum_extra::extract::Cached;
 use model_error_response::ErrorResponse;
 use thiserror::Error;
 
-use crate::domain::{
-    models::{EmailErr, Link},
-    ports::EmailService,
+use crate::domain::{models::EmailErr, ports::EmailService};
+
+use super::{
+    EmailLinkExtractor, EmailRouterState,
+    api_types::{CreateDraftRequest, CreateDraftResponse},
 };
 
-use super::api_types::{CreateDraftRequest, CreateDraftResponse};
-
-/// State for the draft router, containing only the email service.
-pub struct EmailDraftRouterState<T> {
-    /// The email service.
-    pub service: Arc<T>,
-}
-
-impl<T> Clone for EmailDraftRouterState<T> {
-    fn clone(&self) -> Self {
-        Self {
-            service: self.service.clone(),
-        }
-    }
-}
-
 /// Create the draft router with a `POST /` handler.
-pub fn draft_router<S, T>(state: EmailDraftRouterState<T>) -> Router<S>
+pub fn draft_router<S, T>(state: EmailRouterState<T>) -> Router<S>
 where
     S: Send + Sync + 'static,
     T: EmailService,
@@ -99,12 +81,12 @@ impl From<EmailErr> for CreateDraftError {
 )]
 #[tracing::instrument(err, skip(state, link, body))]
 pub async fn create_draft_handler<T: EmailService>(
-    State(state): State<EmailDraftRouterState<T>>,
-    Extension(link): Extension<Link>,
+    State(state): State<EmailRouterState<T>>,
+    Cached(EmailLinkExtractor(link, _)): Cached<EmailLinkExtractor<T>>,
     Json(body): Json<CreateDraftRequest>,
 ) -> Result<impl IntoResponse, CreateDraftError> {
     let input = body.into_domain();
-    let draft = state.service.create_draft(&link, input).await?;
+    let draft = state.inner.create_draft(&link, input).await?;
 
     Ok((
         StatusCode::CREATED,
