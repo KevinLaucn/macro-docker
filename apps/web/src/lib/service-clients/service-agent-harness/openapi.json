@@ -422,6 +422,80 @@
         }
       }
     },
+    "/agent-sessions/{session_id}/name": {
+      "put": {
+        "tags": ["agent-sessions"],
+        "summary": "Rename an agent session.",
+        "operationId": "rename_agent_session",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "ID of the agent session",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameAgentSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agent-sessions/{session_id}/sandbox-size": {
       "put": {
         "tags": ["agent-sessions"],
@@ -623,6 +697,7 @@
         "description": "Response body describing an agent session.\n\nClients deserialize this, so both derives are used.",
         "required": [
           "id",
+          "name",
           "ownerId",
           "botId",
           "model",
@@ -665,6 +740,10 @@
             "type": "string",
             "format": "date-time",
             "description": "When the session was last modified."
+          },
+          "name": {
+            "type": "string",
+            "description": "User-facing session name."
           },
           "originatingMessageId": {
             "type": ["string", "null"],
@@ -818,6 +897,17 @@
           "direction": {
             "$ref": "#/components/schemas/LogDirectionDto",
             "description": "Which way the frame travelled."
+          }
+        }
+      },
+      "RenameAgentSessionRequest": {
+        "type": "object",
+        "description": "Request body for renaming an agent session.",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "New user-facing name. Leading and trailing whitespace is discarded."
           }
         }
       },
