@@ -1,7 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Macro",
-  "identifier": "com.macro.app.windows.preview",
+  "identifier": "com.macro.app.prod",
+  "build": {
+    "devUrl": null,
+    "frontendDist": "../../dist",
+    "beforeBuildCommand": null
+  },
   "app": {
     "windows": [
       {
@@ -22,11 +27,16 @@
       "nsis"
     ],
     "icon": [
-      "../../apps/web/tauri/src-tauri/icons/32x32.png",
-      "../../apps/web/tauri/src-tauri/icons/128x128.png",
-      "../../apps/web/tauri/src-tauri/icons/128x128@2x.png",
-      "../../apps/web/tauri/src-tauri/icons/icon.ico"
-    ]
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   },
   "plugins": {
     "desktop-update": {

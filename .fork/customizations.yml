@@ -732,5 +732,12 @@ customizations:
   paths:
   - packages/fork/windows-desktop/**
   - ".github/workflows/windows-desktop-experiment.yml"
+  - apps/web/src/lib/core/constant/servers.ts
+  - apps/web/tauri/src-tauri/build.rs
+  - apps/web/tauri/src-tauri/src/lib.rs
+  owned_paths:
+  - apps/web/src/lib/core/constant/servers.ts
+  - apps/web/tauri/src-tauri/build.rs
+  - apps/web/tauri/src-tauri/src/lib.rs
   tests:
   - conventions

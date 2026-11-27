@@ -79,7 +79,13 @@ impl AppEnvironment {
             .unwrap_or_else(|| self.auth_service_url())
     }
 
+    // PRIVATE-HOOK: windows_desktop:web-origin
     fn web_origin(self) -> &'static str {
+        if let Some(origin) = option_env!("MACRO_WEB_ORIGIN") {
+            if !origin.trim().is_empty() {
+                return origin;
+            }
+        }
         match self {
             Self::Development => "https://dev.macro.com",
             Self::Production => "https://macro.com",
@@ -632,10 +638,12 @@ fn merge_header_callback<R: Runtime>(url: String, headers: &mut HeaderMap, handl
     // These services (including the macroverse.workers.dev sync service) validate
     // Origin for auth, so set it to our web origin unconditionally — independent of
     // whether cookie state is available.
+    // PRIVATE-HOOK: windows_desktop:origin-forwarding
     match parsed_url.host_str() {
         Some("services.macro.com")
         | Some("services-dev.macro.com")
-        | Some("macroverse.workers.dev") => {
+        | Some("macroverse.workers.dev")
+        | Some("chat.chnprints.com") => {
             headers.insert(
                 ORIGIN,
                 HeaderValue::from_static(AppEnvironment::current().web_origin()),
