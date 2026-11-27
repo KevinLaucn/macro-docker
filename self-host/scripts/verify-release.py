@@ -60,6 +60,24 @@ def verify_caddyfile(caddy_text: str) -> list[str]:
     if 'header_up Origin http://localhost:3000' not in caddy_text:
         errors.append("Caddyfile @sync route must set 'header_up Origin http://localhost:3000' for sync-service CORS parity")
 
+    # Check that WASM assets and static fallback protection exist
+    wasm_block = re.search(r'^\thandle\s+/wasm/\*\s*\{(.*?)^\t\}', caddy_text, re.M | re.S)
+    if not wasm_block or not re.search(r'@wasm\s+path\s+\*\.wasm', wasm_block.group(1)) or not re.search(r'header\s+@wasm\s+Content-Type\s+["\']application/wasm["\']', wasm_block.group(1)):
+        errors.append("Caddyfile missing canonical handle /wasm/* route with application/wasm Content-Type")
+
+    app_block = re.search(r'^\thandle_path\s+/app/\*\s*\{(.*?)^\t\}', caddy_text, re.M | re.S)
+    app_body = app_block.group(1) if app_block else ""
+    static_def = re.search(r'@static_assets\s+path\s+([^\n]+)', app_body)
+    static_handle = re.search(r'handle\s+@static_assets\s*\{(.*?)\n\t\t\}', app_body, re.S)
+    if (
+        not static_def
+        or '/wasm/*' not in static_def.group(1)
+        or '*.wasm' not in static_def.group(1)
+        or not static_handle
+        or 'file_server' not in static_handle.group(1)
+    ):
+        errors.append("Caddyfile missing @static_assets handler to prevent WASM and bundle fallback to index.html")
+
     return errors
 
 def verify_compose(compose_text: str, caddy_text: str, env_example: str) -> list[str]:

@@ -35,6 +35,20 @@ class StandaloneReleaseTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must keep DEV_DANGEROUS_LOCAL_CONTAINERS=false", result.stderr)
 
+    def test_release_checks_caddyfile_wasm_routes(self):
+        path = self.release / "Caddyfile"
+        original = path.read_text()
+
+        path.write_text(original.replace("handle /wasm/*", "handle /disabled_wasm/*"))
+        result = self.verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing canonical handle /wasm/* route", result.stderr)
+
+        path.write_text(original.replace("@static_assets path *.js *.mjs *.wasm", "@static_assets path *.js *.mjs"))
+        result = self.verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing @static_assets handler", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
