@@ -770,4 +770,13 @@ hooks:
     context:
       - "export function announceQueuedSend("
 
+  - id: windows_desktop_cache_dir
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/tauri/graphql_cache_plugin/src/commands.rs
+    marker: "// PRIVATE-HOOK: windows_desktop:cache-dir"
+    expected: "    let dir = resolve_cache_dir(&app)?;"
+    context:
+      - "pub async fn graphql_cache_init_with_schema<R: Runtime>("
+      - "let incoming = cache_core::meta::Schema::from_sdl(&schema_sdl)"
+
 

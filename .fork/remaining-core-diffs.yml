@@ -617,6 +617,12 @@ diffs:
   hooks:
   - auth_selfhost_root_user_id
   override: false
+- file: apps/web/tauri/graphql_cache_plugin/src/commands.rs
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_cache_dir
+  override: false
 - file: apps/web/tauri/src-tauri/build.rs
   owners:
   - WINDOWS-DESKTOP-EXPERIMENT-001

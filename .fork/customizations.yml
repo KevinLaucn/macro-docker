@@ -741,6 +741,7 @@ customizations:
   - apps/web/src/lib/core/constant/servers.ts
   - apps/web/src/lib/core/util/webOrigin.ts
   - apps/web/src/lib/queries/email/email-send-dispatcher.ts
+  - apps/web/tauri/graphql_cache_plugin/src/commands.rs
   - apps/web/tauri/src-tauri/build.rs
   - apps/web/tauri/src-tauri/capabilities/default.json
   - apps/web/tauri/src-tauri/src/lib.rs
@@ -754,6 +755,7 @@ customizations:
   - apps/web/src/lib/core/constant/servers.ts
   - apps/web/src/lib/core/util/webOrigin.ts
   - apps/web/src/lib/queries/email/email-send-dispatcher.ts
+  - apps/web/tauri/graphql_cache_plugin/src/commands.rs
   - apps/web/tauri/src-tauri/build.rs
   - apps/web/tauri/src-tauri/capabilities/default.json
   - apps/web/tauri/src-tauri/src/lib.rs
