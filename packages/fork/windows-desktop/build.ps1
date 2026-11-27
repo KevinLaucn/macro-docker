@@ -21,6 +21,7 @@ $distDir = Join-Path $scriptDir "dist"
 $targetDir = Join-Path $scriptDir "target"
 $webDir = Join-Path $repoRoot "apps/web"
 $tauriDir = Join-Path $repoRoot "apps/web/tauri/src-tauri"
+$configPath = (Resolve-Path (Join-Path $scriptDir "tauri.windows.conf.json")).Path
 
 Write-Host "=================================================" -ForegroundColor Cyan
 Write-Host " Macro Windows 10 x64 Desktop Client Build" -ForegroundColor Cyan
@@ -28,6 +29,8 @@ Write-Host "=================================================" -ForegroundColor 
 Write-Host "Repository root: $repoRoot"
 Write-Host "Isolated Target: $targetDir"
 Write-Host "Output Dist:     $distDir"
+Write-Host "Config Path:     $configPath"
+Write-Host "Target Server:   https://app.example.com"
 Write-Host ""
 
 # 1. Ensure target directories
@@ -52,21 +55,29 @@ if ($installedTargets -notcontains "x86_64-pc-windows-msvc") {
     rustup target add x86_64-pc-windows-msvc
 }
 
-# 3. Build frontend assets if needed
-Write-Host "[2/4] Verifying frontend assets..." -ForegroundColor Yellow
+# 3. Build frontend assets with self-host configuration
+Write-Host "[2/4] Building frontend assets for self-host environment..." -ForegroundColor Yellow
 $frontendDist = Join-Path $webDir "dist"
 $manifestPath = Join-Path $frontendDist "bundle-manifest.json"
 
-if (-not $SkipFrontend -and (-not (Test-Path $manifestPath))) {
-    Write-Host "  Frontend dist missing or incomplete. Building web app..." -ForegroundColor Yellow
+if (-not $SkipFrontend) {
+    Write-Host "  Building web app bundle with VITE_LOCAL_BACKEND_ORIGIN=https://app.example.com..." -ForegroundColor Yellow
     Push-Location $webDir
     try {
+        $env:VITE_LOCAL_BACKEND_ORIGIN = "https://app.example.com"
+        $env:VITE_LOCAL_SERVERS = "ALL"
+        $env:NODE_ENV = "production"
+        $env:MODE = "production"
+
         if (Get-Command "bun" -ErrorAction SilentlyContinue) {
             bun run build
         } elseif (Get-Command "pnpm" -ErrorAction SilentlyContinue) {
             pnpm run build
         } else {
             npm run build
+        }
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Frontend build failed with exit code $LASTEXITCODE"
         }
     } finally {
         Pop-Location
@@ -75,17 +86,24 @@ if (-not $SkipFrontend -and (-not (Test-Path $manifestPath))) {
     Write-Host "  Reusing existing frontend distribution at $frontendDist"
 }
 
-# 4. Compile Rust/Tauri native binary
-Write-Host "[3/4] Compiling native Windows binary (x86_64-pc-windows-msvc)..." -ForegroundColor Yellow
+if (!(Test-Path $manifestPath)) {
+    Write-Error "Frontend bundle manifest not found at $manifestPath"
+}
+
+# 4. Compile Rust/Tauri native binary and NSIS bundle
+Write-Host "[3/4] Compiling native Windows binary and NSIS bundle (x86_64-pc-windows-msvc)..." -ForegroundColor Yellow
 
 $env:MACRO_TAURI_APP_ENV = $AppEnv
+$env:MACRO_WEB_ORIGIN = "https://app.example.com"
+$env:MACRO_BUNDLE_UPDATE_BASE_URL = ""
 $env:CARGO_TARGET_DIR = $targetDir
 
 Push-Location $tauriDir
 try {
-    cargo build --release --target x86_64-pc-windows-msvc --bin app
+    Write-Host "  Executing Tauri CLI build with config override: $configPath" -ForegroundColor Yellow
+    bunx @tauri-apps/cli@2 build --target x86_64-pc-windows-msvc --config $configPath --bundles nsis
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Cargo build failed with exit code $LASTEXITCODE"
+        Write-Error "Tauri build failed with exit code $LASTEXITCODE"
     }
 } finally {
     Pop-Location
@@ -93,21 +111,53 @@ try {
 
 # 5. Stage and package release output
 Write-Host "[4/4] Packaging outputs into isolated directory..." -ForegroundColor Yellow
+
+# Locate built binary
 $builtExe = Join-Path $targetDir "x86_64-pc-windows-msvc\release\app.exe"
-$outExe = Join-Path $distDir "Macro.exe"
+if (!(Test-Path $builtExe)) {
+    # Fallback to local target directory if not using targetDir env
+    $builtExe = Join-Path $tauriDir "target\x86_64-pc-windows-msvc\release\app.exe"
+}
 
 if (!(Test-Path $builtExe)) {
     Write-Error "Built executable not found at $builtExe"
 }
 
+$outExe = Join-Path $distDir "Macro.exe"
 Copy-Item -Path $builtExe -Destination $outExe -Force
-$sha256 = (Get-FileHash -Algorithm SHA256 -Path $outExe).Hash
-"$sha256  Macro.exe" | Out-File -FilePath (Join-Path $distDir "SHA256SUMS") -Encoding utf8
 
-$fileSizeMb = [math]::Round((Get-Item $outExe).Length / 1MB, 2)
+# Locate NSIS setup installer
+$nsisDir = Join-Path $targetDir "x86_64-pc-windows-msvc\release\bundle\nsis"
+if (!(Test-Path $nsisDir)) {
+    $nsisDir = Join-Path $tauriDir "target\x86_64-pc-windows-msvc\release\bundle\nsis"
+}
+
+$setupFiles = Get-ChildItem -Path $nsisDir -Filter "*.exe" -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "*setup*.exe" -or $_.Name -like "*x64*.exe" }
+$outSetup = $null
+
+if ($setupFiles -and $setupFiles.Count -gt 0) {
+    $srcSetup = $setupFiles[0].FullName
+    $outSetup = Join-Path $distDir "Macro-windows-x64-setup.exe"
+    Copy-Item -Path $srcSetup -Destination $outSetup -Force
+    Write-Host "  Found NSIS Installer: $srcSetup -> $outSetup"
+} else {
+    Write-Host "  Warning: No NSIS installer found in $nsisDir" -ForegroundColor Yellow
+}
+
+# Generate SHA256 checksums
+$checksums = @()
+$distFiles = Get-ChildItem -Path $distDir -Filter "*.exe"
+foreach ($file in $distFiles) {
+    $hash = (Get-FileHash -Algorithm SHA256 -Path $file.FullName).Hash
+    $checksums += "$hash  $($file.Name)"
+    $sizeMb = [math]::Round($file.Length / 1MB, 2)
+    Write-Host "  Artifact: $($file.Name) ($sizeMb MB, SHA256: $hash)"
+}
+
+$checksumsPath = Join-Path $distDir "SHA256SUMS.txt"
+$checksums | Out-File -FilePath $checksumsPath -Encoding utf8
 
 Write-Host "=================================================" -ForegroundColor Green
-Write-Host " Windows Build Succeeded!" -ForegroundColor Green
-Write-Host " Executable: $outExe ($fileSizeMb MB)" -ForegroundColor Green
-Write-Host " SHA256:     $sha256" -ForegroundColor Green
+Write-Host " Windows Desktop Build Succeeded!" -ForegroundColor Green
+Write-Host " Artifacts isolated in: $distDir" -ForegroundColor Green
 Write-Host "=================================================" -ForegroundColor Green

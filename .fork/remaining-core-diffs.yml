@@ -423,6 +423,12 @@ diffs:
   - selfhost_runtime_direct_attachment_flag
   - selfhost_runtime_feature_flag_overrides
   override: false
+- file: apps/web/src/lib/core/constant/servers.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_server_hosts
+  override: false
 - file: apps/web/src/lib/core/constant/settingsTabsConfig.tsx
   owners:
   - SELFHOST-HEALTH-001
@@ -562,6 +568,19 @@ diffs:
   - AUTH-SELFHOST-001
   hooks:
   - auth_selfhost_root_user_id
+  override: false
+- file: apps/web/tauri/src-tauri/build.rs
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_app_env
+  override: false
+- file: apps/web/tauri/src-tauri/src/lib.rs
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_origin_forwarding
+  - windows_desktop_web_origin
   override: false
 - file: apps/web/tsconfig.json
   owners:

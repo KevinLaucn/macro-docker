@@ -673,3 +673,37 @@ hooks:
       - "export function setInterfaceLanguage(next: Language): void {"
       - "document.documentElement.lang = next;"
 
+  - id: windows_desktop_server_hosts
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/lib/core/constant/servers.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:server-hosts"
+    expected: "export const SERVER_HOSTS: Servers ="
+    context:
+      - "selectLocalServers()"
+      - "serverHostRemote"
+
+  - id: windows_desktop_app_env
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/tauri/src-tauri/build.rs
+    marker: "// PRIVATE-HOOK: windows_desktop:app-env-from-env"
+    expected: "println!(\"cargo:rerun-if-env-changed=MACRO_TAURI_APP_ENV\");"
+    context:
+      - "MACRO_BUNDLE_UPDATE_BASE_URL"
+
+  - id: windows_desktop_web_origin
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/tauri/src-tauri/src/lib.rs
+    marker: "// PRIVATE-HOOK: windows_desktop:web-origin"
+    expected: "fn web_origin(self) -> &'static str {"
+    context:
+      - "MACRO_WEB_ORIGIN"
+
+  - id: windows_desktop_origin_forwarding
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/tauri/src-tauri/src/lib.rs
+    marker: "// PRIVATE-HOOK: windows_desktop:origin-forwarding"
+    expected: "match parsed_url.host_str() {"
+    context:
+      - "app.example.com"
+
+

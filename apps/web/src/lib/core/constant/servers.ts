@@ -95,17 +95,22 @@ function resolveProxyOrigin(configured: string | undefined) {
   if (!configured || typeof window === 'undefined') return configured;
   try {
     const url = new URL(configured);
-    url.hostname = window.location.hostname;
-    return url.origin;
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+      url.hostname = window.location.hostname;
+      return url.origin;
+    }
+    return configured;
   } catch {
     return configured;
   }
 }
 
+// PRIVATE-HOOK: windows_desktop:server-hosts
 export const SERVER_HOSTS: Servers =
   import.meta.env.MODE === 'development'
     ? selectLocalServers()
-    : serverHostRemote;
+    : (import.meta.env.VITE_LOCAL_SERVERS === 'ALL' && proxyServers()) ||
+      serverHostRemote;
 
 /**
  * The app talks to a self-contained local stack (`run_local`, `just stack`)
