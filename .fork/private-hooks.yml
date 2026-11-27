@@ -730,4 +730,44 @@ hooks:
     context:
       - "export function redeemSessionToken("
 
+  - id: windows_desktop_sync_service_host
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/lib/core/constant/servers.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:sync-service-host"
+    expected: "  if ("
+    context:
+      - "function selectSyncServiceHost():"
+
+  - id: windows_desktop_send_failure_diagnostic
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/lib/queries/email/email-send-dispatcher.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:send-failure-diagnostic"
+    expected: "      if (codes.length > 0) {"
+    context:
+      - "async function dispatch(row: EmailSendIntent) {"
+
+  - id: windows_desktop_send_progress_failed_reason
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/features/email-compose/context/compose-capabilities.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:send-progress-failed-reason"
+    expected: "  | { state: 'failed'; reason?: string }"
+    context:
+      - "export type EmailSendProgress ="
+
+  - id: windows_desktop_send_progress_failed_reason_extract
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/features/email-compose/queries/send-progress.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:send-progress-failed-reason-extract"
+    expected: "  if (intent.phase === 'failed' || attempt?.status === 'FAILED')"
+    context:
+      - "function emailSendProgress(intent: EmailSendIntent): EmailSendProgress {"
+
+  - id: windows_desktop_queued_send_notice_failed_detail
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/features/email-compose/primitives/queued-send-notice.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:queued-send-notice-failed-detail"
+    expected: "      .with({ state: 'failed' }, (progress) => {"
+    context:
+      - "export function announceQueuedSend("
+
 

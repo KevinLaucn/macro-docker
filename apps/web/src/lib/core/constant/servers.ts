@@ -221,6 +221,14 @@ function selectSyncServiceHost():
       ws: `wss://${overrideHost}`,
     };
   }
+  // PRIVATE-HOOK: windows_desktop:sync-service-host
+  if (
+    proxyOrigin &&
+    wsProxyOrigin &&
+    import.meta.env.VITE_LOCAL_SERVERS === 'ALL'
+  ) {
+    return { worker: `${proxyOrigin}/sync`, ws: `${wsProxyOrigin}/sync` };
+  }
   if (import.meta.env.MODE !== 'development') {
     return syncServiceHostRemote;
   }

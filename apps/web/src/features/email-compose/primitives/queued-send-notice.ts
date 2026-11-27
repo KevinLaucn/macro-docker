@@ -65,9 +65,11 @@ export function announceQueuedSend(options: {
         withdrawUndo();
         notices.feedback.success('Email sent');
       })
-      .with({ state: 'failed' }, () => {
+      // PRIVATE-HOOK: windows_desktop:queued-send-notice-failed-detail
+      .with({ state: 'failed' }, (progress) => {
         withdrawUndo();
-        notices.feedback.failure('Email failed to send', {
+        const reason = 'reason' in progress && progress.reason ? ` (${progress.reason})` : '';
+        notices.feedback.failure(`Email failed to send${reason}`, {
           subtext:
             'Open its conversation or Drafts and choose Cancel to recover the draft.',
           persistent: true,
