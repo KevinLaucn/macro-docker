@@ -703,3 +703,12 @@ customizations:
   tests:
   - conventions
   - web
+- id: WINDOWS-DESKTOP-EXPERIMENT-001
+  title: Windows 10 x64 desktop client decoupled experiment
+  rationale: Provide decoupled build entrypoint, configuration overlay, and isolated artifacts for Windows 10 x64 without modifying upstream core source or release pipeline.
+  risk: low
+  paths:
+  - packages/fork/windows-desktop/**
+  - ".github/workflows/windows-desktop-experiment.yml"
+  tests:
+  - conventions

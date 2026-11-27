@@ -2,4 +2,14 @@ version: 1
 
 # A retirement entry describes the upstream evidence required before removing
 # a small fork patch. The checker reports a candidate; it never removes code.
-retirements: []
+retirements:
+  - id: RETIRE-WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/scripts/desktop-release.mjs
+    upstream_old_signature: "'linux-x86_64': '-x86_64-linux.AppImage',"
+    upstream_fix_signature: "'windows-x86_64':"
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    description: Retire temporary Windows desktop experiment when official upstream provides Windows client build support and passes startup, native cache, and self-host connectivity.
+    removal:
+      paths:
+        - packages/fork/windows-desktop
+        - .github/workflows/windows-desktop-experiment.yml
