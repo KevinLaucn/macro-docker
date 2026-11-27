@@ -69,6 +69,63 @@ if (-not $SkipFrontend) {
         $env:NODE_ENV = "production"
         $env:MODE = "production"
 
+        # Self-host feature flag overrides (aligning with self-host env-config)
+        $env:VITE_ENABLE_INBOX_RESYNC = "true"
+        $env:VITE_ENABLE_INBOX_SYNC_STATUS = "true"
+        $env:VITE_ENABLE_EMAIL_SIGNATURES = "true"
+        $env:VITE_ENABLE_MULTI_INBOX = "true"
+        $env:VITE_ENABLE_EMAIL_SCHEDULED_SEND = "true"
+        $env:VITE_ENABLE_SIDEBAR_NEXT = "true"
+        $env:VITE_ENABLE_NEW_APP_VIEWS = "true"
+        $env:VITE_ENABLE_CALENDAR_UI = "true"
+        $env:VITE_ENABLE_CALENDAR_SEARCH_UI = "true"
+        $env:VITE_ENABLE_CALENDAR_TEAM_OOO = "true"
+        $env:VITE_ENABLE_REMINDERS = "true"
+        $env:VITE_ENABLE_HOME_VIEW = "true"
+        $env:VITE_ENABLE_HOME_RECOMMENDATIONS = "true"
+        $env:VITE_ENABLE_ACTIVITY_FEED = "true"
+        $env:VITE_ENABLE_RECENT_VIEW = "true"
+        $env:VITE_ENABLE_TAG_TEAM_SHARING = "true"
+        $env:VITE_ENABLE_AGENTS = "true"
+        $env:VITE_ENABLE_CODEX_AGENTS = "true"
+        $env:VITE_ENABLE_DOCS_COLLAB = "true"
+        $env:VITE_ENABLE_CRM = "true"
+        $env:VITE_ENABLE_SNIPPETS = "true"
+        $env:VITE_ENABLE_NOTIFICATION_SETTINGS = "true"
+        $env:VITE_ENABLE_SOUP_FILTER_PERSISTENCE = "true"
+        $env:VITE_ENABLE_MARKDOWN_LIVE_COLLABORATION = "true"
+        $env:VITE_ENABLE_PROJECT_SHARING = "true"
+        $env:VITE_ENABLE_MARKDOWN_AI_GENERATE = "true"
+        $env:VITE_ENABLE_DOCUMENT_MENTION_NOTIFICATIONS = "true"
+        $env:VITE_ENABLE_HISTORY_COMPONENT = "true"
+        $env:VITE_ENABLE_GIT_BLAME = "true"
+        $env:VITE_ENABLE_DIRECT_ATTACHMENT_DOWNLOAD = "true"
+        $env:VITE_ENABLE_ENTITY_ACTIVITY_SECTION = "true"
+        $env:VITE_ENABLE_SOUP_GROUP_BY = "true"
+        $env:VITE_ENABLE_TASK_DUPLICATES = "true"
+        $env:VITE_ENABLE_MARKDOWN_COMMENTS = "true"
+        $env:VITE_ENABLE_REFERENCES_MODAL = "true"
+        $env:VITE_ENABLE_MENTION_TRACKING = "true"
+        $env:VITE_ENABLE_MARKDOWN_DIFF = "true"
+        $env:VITE_ENABLE_MARKDOWN_SIDE_PANEL = "true"
+        $env:VITE_ENABLE_UNIFIED_LIST_AI_INPUT = "true"
+        $env:VITE_ENABLE_CHAT_CHANNEL_ATTACHMENT = "true"
+        $env:VITE_ENABLE_CURSOR_AGENTS = "true"
+        $env:VITE_ENABLE_PR_DISCUSSION_INPUT = "true"
+        $env:VITE_ENABLE_CALENDAR_PROMPT_WEB = "true"
+        $env:VITE_ENABLE_MARKDOWN_SEARCH_TEXT = "true"
+        $env:VITE_ENABLE_NEW_PRICING = "true"
+        $env:VITE_ENABLE_ONBOARDING_V4 = "true"
+        $env:VITE_ENABLE_COGNITION = "true"
+        $env:VITE_ENABLE_SCHEDULED_ACTIONS = "true"
+        $env:VITE_ENABLE_CAROUSEL_CREATE_MENU = "true"
+        $env:VITE_ENABLE_GANTT = "true"
+        $env:VITE_ENABLE_CRM_ACTIVITY = "true"
+        $env:VITE_ENABLE_DATABASES = "true"
+        $env:VITE_ENABLE_FORMS = "true"
+        $env:VITE_ENABLE_SPREADSHEETS = "true"
+        $env:VITE_ENABLE_CHANNEL_TAGS = "true"
+
         if (Get-Command "bun" -ErrorAction SilentlyContinue) {
             bun run build
         } elseif (Get-Command "pnpm" -ErrorAction SilentlyContinue) {
@@ -79,11 +136,29 @@ if (-not $SkipFrontend) {
         if ($LASTEXITCODE -ne 0) {
             Write-Error "Frontend build failed with exit code $LASTEXITCODE"
         }
+
+        # Write provenance metadata for SkipFrontend validation
+        $metaObj = [PSCustomObject]@{
+            backendOrigin = "https://app.example.com"
+            timestamp = (Get-Date).ToString("o")
+            features = "selfhost"
+        }
+        $metaJson = $metaObj | ConvertTo-Json
+        $metaPath = Join-Path $frontendDist "selfhost-build-meta.json"
+        Set-Content -Path $metaPath -Value $metaJson -Encoding UTF8
     } finally {
         Pop-Location
     }
 } else {
     Write-Host "  Reusing existing frontend distribution at $frontendDist"
+    $metaPath = Join-Path $frontendDist "selfhost-build-meta.json"
+    if (!(Test-Path $metaPath)) {
+        Write-Error "Cannot reuse frontend at $frontendDist: missing selfhost-build-meta.json. The existing build was not compiled for self-host origin https://app.example.com. Re-run build.ps1 without -SkipFrontend."
+    }
+    $meta = Get-Content $metaPath -Raw | ConvertFrom-Json
+    if ($meta.backendOrigin -ne "https://app.example.com") {
+        Write-Error "Cannot reuse frontend at $frontendDist: built for $($meta.backendOrigin) instead of https://app.example.com. Re-run build.ps1 without -SkipFrontend."
+    }
 }
 
 if (!(Test-Path $manifestPath)) {

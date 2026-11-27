@@ -109,7 +109,10 @@ function resolveProxyOrigin(configured: string | undefined) {
 export const SERVER_HOSTS: Servers =
   import.meta.env.MODE === 'development'
     ? selectLocalServers()
-    : (import.meta.env.VITE_LOCAL_SERVERS === 'ALL' && proxyServers()) ||
+    : (import.meta.env.VITE_LOCAL_SERVERS === 'ALL' &&
+        rawLocalBackendOrigin &&
+        rawLocalBackendOrigin !== 'same-origin' &&
+        proxyServers()) ||
       serverHostRemote;
 
 /**
@@ -225,7 +228,9 @@ function selectSyncServiceHost():
   if (
     proxyOrigin &&
     wsProxyOrigin &&
-    import.meta.env.VITE_LOCAL_SERVERS === 'ALL'
+    import.meta.env.VITE_LOCAL_SERVERS === 'ALL' &&
+    rawLocalBackendOrigin &&
+    rawLocalBackendOrigin !== 'same-origin'
   ) {
     return { worker: `${proxyOrigin}/sync`, ws: `${wsProxyOrigin}/sync` };
   }
