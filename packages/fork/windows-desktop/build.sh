@@ -30,7 +30,7 @@ echo "Building web frontend dist for self-host..."
   export VITE_LOCAL_BACKEND_ORIGIN="https://chat.chnprints.com"
   export VITE_LOCAL_SERVERS="ALL"
   export NODE_ENV="production"
-  export MODE="production"
+  export MODE="development"
   bun run build
 )
 

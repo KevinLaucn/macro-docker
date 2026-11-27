@@ -67,7 +67,7 @@ if (-not $SkipFrontend) {
         $env:VITE_LOCAL_BACKEND_ORIGIN = "https://chat.chnprints.com"
         $env:VITE_LOCAL_SERVERS = "ALL"
         $env:NODE_ENV = "production"
-        $env:MODE = "production"
+        $env:MODE = "development"
 
         if (Get-Command "bun" -ErrorAction SilentlyContinue) {
             bun run build
