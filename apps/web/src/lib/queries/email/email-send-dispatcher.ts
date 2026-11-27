@@ -83,6 +83,7 @@ export function createEmailSendDispatcher(options: {
         attempt = await options.submit(claimed, controller.signal);
       }
       if (disposed) return;
+      const failed = attempt?.status === 'FAILED';
       await options.journal.settleSend(
         options.session,
         row.uuid,
@@ -90,6 +91,8 @@ export function createEmailSendDispatcher(options: {
         leaseGeneration,
         {
           attempt,
+          failed,
+          error: failed ? 'Delivery rejected by upstream provider' : undefined,
           nextAttemptAt: Date.now() + 5_000,
         }
       );
@@ -166,7 +169,11 @@ export function createEmailSendDispatcher(options: {
           error: needsAuthentication
             ? 'Reconnect your email account, then check status to resume.'
             : rejected
-              ? 'Review this message before sending again.'
+              ? codes.length > 0
+                ? `Rejected by server (${codes.join(', ')})`
+                : error instanceof Error
+                  ? error.message
+                  : 'Review this message before sending again.'
               : 'Waiting to confirm server acceptance.',
           nextAttemptAt:
             Date.now() +
