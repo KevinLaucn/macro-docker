@@ -246,7 +246,8 @@ export type EmailSendProgress =
   | { state: 'pending' }
   | { state: 'accepted'; undoUntil: string }
   | { state: 'sent' }
-  | { state: 'failed' }
+  // PRIVATE-HOOK: windows_desktop:send-progress-failed-reason
+  | { state: 'failed'; reason?: string }
   | { state: 'cancelled' }
   | { state: 'unconfirmed' }
   | { state: 'untracked' };

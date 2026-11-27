@@ -734,16 +734,24 @@ customizations:
   - ".github/workflows/windows-desktop-experiment.yml"
   - apps/web/scripts/keep-import-meta-dev.ts
   - apps/web/src/features/auth/primitives/session.ts
+  - apps/web/src/features/email-compose/context/compose-capabilities.ts
+  - apps/web/src/features/email-compose/primitives/queued-send-notice.ts
+  - apps/web/src/features/email-compose/queries/send-progress.ts
   - apps/web/src/lib/core/constant/servers.ts
   - apps/web/src/lib/core/util/webOrigin.ts
+  - apps/web/src/lib/queries/email/email-send-dispatcher.ts
   - apps/web/tauri/src-tauri/build.rs
   - apps/web/tauri/src-tauri/capabilities/default.json
   - apps/web/tauri/src-tauri/src/lib.rs
   owned_paths:
   - apps/web/scripts/keep-import-meta-dev.ts
   - apps/web/src/features/auth/primitives/session.ts
+  - apps/web/src/features/email-compose/context/compose-capabilities.ts
+  - apps/web/src/features/email-compose/primitives/queued-send-notice.ts
+  - apps/web/src/features/email-compose/queries/send-progress.ts
   - apps/web/src/lib/core/constant/servers.ts
   - apps/web/src/lib/core/util/webOrigin.ts
+  - apps/web/src/lib/queries/email/email-send-dispatcher.ts
   - apps/web/tauri/src-tauri/build.rs
   - apps/web/tauri/src-tauri/capabilities/default.json
   - apps/web/tauri/src-tauri/src/lib.rs

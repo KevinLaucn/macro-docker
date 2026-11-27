@@ -92,6 +92,12 @@ diffs:
   - I18N-ZH-CN-001
   hooks: []
   override: false
+- file: apps/web/src/features/email-compose/context/compose-capabilities.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_send_progress_failed_reason
+  override: false
 - file: apps/web/src/features/email-compose/primitives/email-send-schedule.ts
   owners:
   - I18N-ZH-CN-001
@@ -107,6 +113,18 @@ diffs:
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_strip_own_pixels
+  override: false
+- file: apps/web/src/features/email-compose/primitives/queued-send-notice.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_queued_send_notice_failed_detail
+  override: false
+- file: apps/web/src/features/email-compose/queries/send-progress.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_send_progress_failed_reason_extract
   override: false
 - file: apps/web/src/features/email-message/attachment-action-adapter.ts
   owners:
@@ -440,6 +458,7 @@ diffs:
   - WINDOWS-DESKTOP-EXPERIMENT-001
   hooks:
   - windows_desktop_server_hosts
+  - windows_desktop_sync_service_host
   override: false
 - file: apps/web/src/lib/core/constant/settingsTabsConfig.tsx
   owners:
@@ -521,6 +540,12 @@ diffs:
   owners:
   - SELFHOST-RUNTIME-001
   hooks: []
+  override: false
+- file: apps/web/src/lib/queries/email/email-send-dispatcher.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_send_failure_diagnostic
   override: false
 - file: apps/web/src/lib/queries/email/graphql/thread.test.ts
   owners:

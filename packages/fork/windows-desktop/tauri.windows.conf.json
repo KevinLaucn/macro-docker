@@ -17,7 +17,8 @@
         "decorations": true,
         "titleBarStyle": "Visible",
         "fullscreen": false,
-        "backgroundThrottling": "disabled"
+        "backgroundThrottling": "disabled",
+        "dragDropEnabled": false
       }
     ]
   },

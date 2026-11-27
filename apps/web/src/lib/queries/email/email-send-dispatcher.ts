@@ -100,6 +100,14 @@ export function createEmailSendDispatcher(options: {
         error instanceof CombinedError
           ? error.graphQLErrors.map((entry) => entry.extensions.code)
           : [];
+      // PRIVATE-HOOK: windows_desktop:send-failure-diagnostic
+      if (codes.length > 0) {
+        console.error('Email send rejected by server', {
+          uuid: row.uuid,
+          codes,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
       const rejected = codes.some((code) =>
         [
           'INVALID',
