@@ -140,7 +140,12 @@ static EMBEDDED_DOCUMENTS: &[&str] = &["https://pipedream.com/_static/connect.ht
 /// these are routed through the SPA router instead of loading the remote
 /// site in the webview. Keep in parity with the deep-link hosts in
 /// tauri.conf.json.
-static APP_LINK_HOSTS: &[&str] = &["macro.com", "dev.macro.com", "staging.macro.com"];
+static APP_LINK_HOSTS: &[&str] = &[
+    "macro.com",
+    "dev.macro.com",
+    "staging.macro.com",
+    "chat.chnprints.com",
+];
 
 type Type = std::sync::OnceLock<
     Box<dyn Fn(&str, http::Request<Vec<u8>>, tauri::UriSchemeResponder) + Send + Sync + 'static>,

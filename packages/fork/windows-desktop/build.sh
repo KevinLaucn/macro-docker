@@ -30,13 +30,13 @@ echo "Building web frontend dist for self-host..."
   export VITE_LOCAL_BACKEND_ORIGIN="https://chat.chnprints.com"
   export VITE_LOCAL_SERVERS="ALL"
   export NODE_ENV="production"
-  export MODE="development"
+  export MODE="production"
   bun run build
 )
 
 export MACRO_TAURI_APP_ENV="production"
 export MACRO_WEB_ORIGIN="https://chat.chnprints.com"
-export MACRO_BUNDLE_UPDATE_BASE_URL=""
+export MACRO_BUNDLE_UPDATE_BASE_URL="https://chat.chnprints.com/api/bundle-update-disabled"
 export CARGO_TARGET_DIR="$TARGET_DIR"
 
 if command -v bunx >/dev/null 2>&1; then

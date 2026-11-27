@@ -39,6 +39,18 @@
           "url": "https://*.macroverse.workers.dev"
         },
         {
+          "url": "https://chat.chnprints.com"
+        },
+        {
+          "url": "https://chat.chnprints.com/*"
+        },
+        {
+          "url": "https://s3-chat.chnprints.com"
+        },
+        {
+          "url": "https://s3-chat.chnprints.com/*"
+        },
+        {
           "url": "http://localhost:*"
         }
       ]

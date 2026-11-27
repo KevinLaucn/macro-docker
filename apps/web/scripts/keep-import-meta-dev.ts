@@ -14,6 +14,16 @@ export function keepImportMetaDev(opts: {
   localBackendOrigin: string | undefined;
 }): boolean {
   const hasOrigin = Boolean(opts.localBackendOrigin);
+  // PRIVATE-HOOK: windows_desktop:self-host-build-mode
+  if (
+    hasOrigin &&
+    opts.mode === 'production' &&
+    opts.localBackendOrigin !== 'same-origin' &&
+    !opts.localBackendOrigin?.includes('localhost') &&
+    !opts.localBackendOrigin?.includes('127.0.0.1')
+  ) {
+    return false;
+  }
   if (hasOrigin && opts.mode !== 'development') {
     throw new Error(
       `VITE_LOCAL_BACKEND_ORIGIN is set on MODE=${opts.mode}; refusing to keep import.meta.env.DEV`

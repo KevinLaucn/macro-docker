@@ -33,6 +33,12 @@ diffs:
   hooks:
   - search_upload_worker_workspace_member
   override: false
+- file: apps/web/scripts/keep-import-meta-dev.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_self_host_build_mode
+  override: false
 - file: apps/web/src/components/app/InitialInteractiveOnboardingModal.tsx
   owners:
   - EMAIL-SELFHOST-001
@@ -51,6 +57,12 @@ diffs:
   - BROWSER-RUNTIME-COMPAT-001
   hooks:
   - browser_runtime_split_keyless_event
+  override: false
+- file: apps/web/src/features/auth/primitives/session.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_token_cleanup
   override: false
 - file: apps/web/src/features/block-pdf/util/pdf-file-actions.ts
   owners:
@@ -448,6 +460,12 @@ diffs:
   hooks:
   - browser_runtime_keyless_event
   override: false
+- file: apps/web/src/lib/core/util/webOrigin.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_web_origin_override
+  override: false
 - file: apps/web/src/lib/i18n/i18n.ts
   owners:
   - I18N-ZH-CN-001
@@ -574,6 +592,11 @@ diffs:
   - WINDOWS-DESKTOP-EXPERIMENT-001
   hooks:
   - windows_desktop_app_env
+  override: false
+- file: apps/web/tauri/src-tauri/capabilities/default.json
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks: []
   override: false
 - file: apps/web/tauri/src-tauri/src/lib.rs
   owners:
