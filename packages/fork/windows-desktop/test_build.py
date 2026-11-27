@@ -93,6 +93,22 @@ fi
         self.assertNotIn("--runner", (self.root / "cli-args").read_text())
         self.assertTrue((self.dist / "Macro-windows-x64-setup.exe").exists())
 
+    @unittest.skipUnless(shutil.which("pwsh"), "requires PowerShell parser")
+    def test_powershell_entrypoint_parses(self):
+        result = subprocess.run(
+            ["pwsh", "-NoProfile", "-Command", '''
+$tokens = $null
+$errors = $null
+[System.Management.Automation.Language.Parser]::ParseFile(
+  $env:WINDOWS_BUILD_SCRIPT, [ref]$tokens, [ref]$errors
+) | Out-Null
+if ($errors.Count) { $errors | Out-String | Write-Error; exit 1 }
+'''],
+            env={**os.environ, "WINDOWS_BUILD_SCRIPT": str(Path(__file__).with_name("build.ps1").resolve())},
+            capture_output=True, text=True, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
