@@ -1,0 +1,59 @@
+name: Windows Desktop Experiment Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_env:
+        description: 'App Environment (production or development)'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+          - production
+          - development
+  push:
+    paths:
+      - 'packages/fork/windows-desktop/**'
+      - '.github/workflows/windows-desktop-experiment.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows 10 x64 Client
+    runs-on: windows-2022
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies and build web dist
+        shell: bash
+        run: |
+          bun install --frozen-lockfile || bun install
+          cd apps/web
+          bun run build
+
+      - name: Execute Windows experiment build
+        shell: pwsh
+        run: |
+          .\packages\fork\windows-desktop\build.ps1 -AppEnv "${{ inputs.app_env || 'production' }}"
+
+      - name: Upload Windows 10 x64 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macro-windows-10-x64-preview
+          path: packages/fork/windows-desktop/dist/*
+          if-no-files-found: error
