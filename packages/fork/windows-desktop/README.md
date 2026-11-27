@@ -36,7 +36,7 @@ bash packages/fork/windows-desktop/build.sh
 
 ## 3. 原生能力与缓存保留说明
 
-- **原生缓存机制**：前端通过 Tauri IPC 调用 `graphql_cache_plugin`，底层通过 `cache-turso`（Turso SQLite）持久化存储至 `%APPDATA%\com.macro.app.prod\graphql-cache\cache.turso`。
+- **原生缓存机制**：前端通过 Tauri IPC 调用 `graphql_cache_plugin`，底层通过 `cache-turso`（Turso SQLite）持久化存储。在 Windows 下若 `D:\` 存在且可写，优先落盘至 `D:\MacroData\com.macro.app.prod\graphql-cache\cache.turso`（也可通过环境变量 `MACRO_GRAPHQL_CACHE_DIR` 显式覆盖），若 D 盘不可用则自动回退至 `%APPDATA%\com.macro.app.prod\graphql-cache\cache.turso`。
 - **离线与断网**：应用启动时直接读取本地 SQLite 缓存，展示已同步邮件列表与标题；重新联网后沿用既有增量同步管道。
 - **登录与 Deep Link**：注册 `macro://` 协议回调，保持自托管网关与 OAuth 认证回调一致。
 
