@@ -130,6 +130,13 @@ export function createEmailSendDispatcher(options: {
           )
         ) ||
         (error instanceof CombinedError && error.response?.status === 401);
+      const rejectionReason =
+        error instanceof CombinedError
+          ? error.graphQLErrors
+              .map((entry) => entry.message.trim())
+              .filter(Boolean)
+              .join('; ')
+          : '';
       const backoff = Math.min(
         30_000,
         1_000 * 2 ** Math.min(claimed.dispatch.failures, 5)
@@ -169,11 +176,7 @@ export function createEmailSendDispatcher(options: {
           error: needsAuthentication
             ? 'Reconnect your email account, then check status to resume.'
             : rejected
-              ? codes.length > 0
-                ? `Rejected by server (${codes.join(', ')})`
-                : error instanceof Error
-                  ? error.message
-                  : 'Review this message before sending again.'
+              ? rejectionReason || `Rejected by server (${codes.join(', ')})`
               : 'Waiting to confirm server acceptance.',
           nextAttemptAt:
             Date.now() +
