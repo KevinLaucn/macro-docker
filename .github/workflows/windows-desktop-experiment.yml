@@ -47,7 +47,7 @@ jobs:
       - name: Install dependencies
         shell: bash
         run: |
-          bun install --frozen-lockfile || bun install
+          bun install --frozen-lockfile
 
       - name: Execute Windows experiment build
         shell: pwsh
@@ -67,7 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $distFiles = Get-ChildItem -Path packages/fork/windows-desktop/dist/* -Include *.exe, *.txt
+          $distFiles = Get-ChildItem -Path packages/fork/windows-desktop/dist/* -Include *.exe, *.txt, *.json
           if ($distFiles -and $distFiles.Count -gt 0) {
             $tag = "${{ inputs.release_tag }}"
             if (-not $tag) {

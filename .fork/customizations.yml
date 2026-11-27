@@ -732,12 +732,20 @@ customizations:
   paths:
   - packages/fork/windows-desktop/**
   - ".github/workflows/windows-desktop-experiment.yml"
+  - apps/web/scripts/keep-import-meta-dev.ts
+  - apps/web/src/features/auth/primitives/session.ts
   - apps/web/src/lib/core/constant/servers.ts
+  - apps/web/src/lib/core/util/webOrigin.ts
   - apps/web/tauri/src-tauri/build.rs
+  - apps/web/tauri/src-tauri/capabilities/default.json
   - apps/web/tauri/src-tauri/src/lib.rs
   owned_paths:
+  - apps/web/scripts/keep-import-meta-dev.ts
+  - apps/web/src/features/auth/primitives/session.ts
   - apps/web/src/lib/core/constant/servers.ts
+  - apps/web/src/lib/core/util/webOrigin.ts
   - apps/web/tauri/src-tauri/build.rs
+  - apps/web/tauri/src-tauri/capabilities/default.json
   - apps/web/tauri/src-tauri/src/lib.rs
   tests:
   - conventions

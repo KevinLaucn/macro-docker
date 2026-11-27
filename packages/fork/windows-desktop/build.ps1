@@ -67,7 +67,7 @@ if (-not $SkipFrontend) {
         $env:VITE_LOCAL_BACKEND_ORIGIN = "https://app.example.com"
         $env:VITE_LOCAL_SERVERS = "ALL"
         $env:NODE_ENV = "production"
-        $env:MODE = "development"
+        $env:MODE = "production"
 
         if (Get-Command "bun" -ErrorAction SilentlyContinue) {
             bun run build
@@ -95,7 +95,7 @@ Write-Host "[3/4] Compiling native Windows binary and NSIS bundle (x86_64-pc-win
 
 $env:MACRO_TAURI_APP_ENV = $AppEnv
 $env:MACRO_WEB_ORIGIN = "https://app.example.com"
-$env:MACRO_BUNDLE_UPDATE_BASE_URL = ""
+$env:MACRO_BUNDLE_UPDATE_BASE_URL = "https://app.example.com/api/bundle-update-disabled"
 $env:CARGO_TARGET_DIR = $targetDir
 
 Push-Location $tauriDir
@@ -141,7 +141,7 @@ if ($setupFiles -and $setupFiles.Count -gt 0) {
     Copy-Item -Path $srcSetup -Destination $outSetup -Force
     Write-Host "  Found NSIS Installer: $srcSetup -> $outSetup"
 } else {
-    Write-Host "  Warning: No NSIS installer found in $nsisDir" -ForegroundColor Yellow
+    Write-Error "Build verification failed: No NSIS installer (*setup*.exe or *x64*.exe) found in $nsisDir"
 }
 
 # Generate SHA256 checksums
@@ -156,6 +156,19 @@ foreach ($file in $distFiles) {
 
 $checksumsPath = Join-Path $distDir "SHA256SUMS.txt"
 $checksums | Out-File -FilePath $checksumsPath -Encoding utf8
+
+$gitCommit = git rev-parse HEAD 2>$null
+$buildMeta = @{
+    commit = "$gitCommit"
+    target = "x86_64-pc-windows-msvc"
+    backend = "https://app.example.com"
+    app_env = "$AppEnv"
+    timestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    artifacts = $distFiles | ForEach-Object { $_.Name }
+} | ConvertTo-Json -Depth 3
+
+$metaPath = Join-Path $distDir "BUILD_METADATA.json"
+$buildMeta | Out-File -FilePath $metaPath -Encoding utf8
 
 Write-Host "=================================================" -ForegroundColor Green
 Write-Host " Windows Desktop Build Succeeded!" -ForegroundColor Green
