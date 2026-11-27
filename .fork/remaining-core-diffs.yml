@@ -120,6 +120,11 @@ diffs:
   hooks:
   - windows_desktop_queued_send_notice_failed_detail
   override: false
+- file: apps/web/src/features/email-compose/queries/send-progress.test.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks: []
+  override: false
 - file: apps/web/src/features/email-compose/queries/send-progress.ts
   owners:
   - WINDOWS-DESKTOP-EXPERIMENT-001
