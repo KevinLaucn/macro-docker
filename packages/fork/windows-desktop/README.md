@@ -8,7 +8,7 @@
 - **配置隔离**：专属覆盖配置位于 `tauri.windows.conf.json`，显式关闭官方自动更新通道（`desktop-update.enabled = false`），不改写上游 `tauri.conf.json`，不覆盖全局 `.env`。
 - **依赖隔离**：复用共享应用库与 Turso SQLite 缓存层，不引入未锁定的 Windows 专属依赖变更。
 - **产物隔离**：构建缓存存放于 `packages/fork/windows-desktop/target/`，最终产物存放于 `packages/fork/windows-desktop/dist/`，绝不污染官方目标目录。
-- **CI 隔离**：使用独立的 `.github/workflows/windows-desktop-experiment.yml` 工作流，仅允许手动 `workflow_dispatch` 触发，不并入正式发布与 Tag 触发管道。
+- **CI 隔离**：使用独立的 `.github/workflows/windows-desktop-experiment.yml` 工作流，由本模块变更或手动 `workflow_dispatch` 触发；main 构建会上传并覆盖最新 Release 的同名 Windows 附件。
 
 ## 2. 构建与运行命令
 
@@ -26,15 +26,17 @@ powershell -ExecutionPolicy Bypass -File packages/fork/windows-desktop/build.ps1
 
 ### 跨平台编译（macOS / Linux）
 
-依赖 `cargo-xwin` 与 `xwin`：
+依赖 Bun、`cargo-xwin`、`xwin` 以及 Tauri NSIS 打包所需工具：
 
 ```bash
 bash packages/fork/windows-desktop/build.sh
 ```
 
+脚本必须同时生成本次构建的 EXE 与 NSIS 安装包才会成功；打包失败立即退出，不回退到裸 Cargo 编译，也不复用旧安装包。回归检查：`python3 -m unittest discover -s packages/fork/windows-desktop -p 'test_*.py'`。
+
 ## 3. 原生能力与缓存保留说明
 
-- **原生缓存机制**：前端通过 Tauri IPC 调用 `graphql_cache_plugin`，底层通过 `cache-turso`（Turso SQLite）持久化存储至 `%APPDATA%\com.macro.app.windows.preview\databases`。
+- **原生缓存机制**：前端通过 Tauri IPC 调用 `graphql_cache_plugin`，底层通过 `cache-turso`（Turso SQLite）持久化存储至 `%APPDATA%\com.macro.app.prod\graphql-cache\cache.turso`。
 - **离线与断网**：应用启动时直接读取本地 SQLite 缓存，展示已同步邮件列表与标题；重新联网后沿用既有增量同步管道。
 - **登录与 Deep Link**：注册 `macro://` 协议回调，保持自托管网关与 OAuth 认证回调一致。
 

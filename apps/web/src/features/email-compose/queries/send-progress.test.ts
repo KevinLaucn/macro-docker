@@ -188,7 +188,7 @@ it.each(inboxes)(
     expect(progress.updates).toEqual([
       { state: 'pending' },
       { state: 'accepted', undoUntil: '2026-10-20T19:00:10.640Z' },
-      { state: 'failed' },
+      { state: 'failed', reason: 'Delivery rejected by upstream provider' },
     ]);
   }
 );
@@ -217,7 +217,7 @@ it.each(inboxes)(
 
     expect(progress.updates).toEqual([
       { state: 'pending' },
-      { state: 'failed' },
+      { state: 'failed', reason: 'Attachment unavailable' },
     ]);
   }
 );

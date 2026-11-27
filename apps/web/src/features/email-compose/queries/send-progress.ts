@@ -25,21 +25,12 @@ function emailSendProgress(intent: EmailSendIntent): EmailSendProgress {
     return { state: 'unconfirmed' };
   // PRIVATE-HOOK: windows_desktop:send-progress-failed-reason-extract
   if (intent.phase === 'failed' || attempt?.status === 'FAILED') {
-    const res: EmailSendProgress = { state: 'failed' };
     const reason =
       intent.dispatch?.error ||
       (attempt?.status === 'FAILED'
         ? 'Delivery rejected by upstream provider'
         : undefined);
-    if (reason) {
-      Object.defineProperty(res, 'reason', {
-        value: reason,
-        enumerable: false,
-        configurable: true,
-        writable: true,
-      });
-    }
-    return res;
+    return { state: 'failed', reason };
   }
   if (attempt?.status === 'ACCEPTED' && attempt.sendTime)
     return { state: 'accepted', undoUntil: attempt.sendTime };

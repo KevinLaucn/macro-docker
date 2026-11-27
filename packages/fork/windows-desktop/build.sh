@@ -12,7 +12,34 @@ WEB_DIR="$REPO_ROOT/apps/web"
 TAURI_DIR="$REPO_ROOT/apps/web/tauri/src-tauri"
 CONFIG_PATH="$SCRIPT_DIR/tauri.windows.conf.json"
 
+if ! command -v bunx >/dev/null 2>&1; then
+  echo "Tauri CLI requires Bun and bunx." >&2
+  exit 1
+fi
+
+RUNNER_ARGS=()
+if command -v cargo-xwin >/dev/null 2>&1; then
+  RUNNER_ARGS=(--runner cargo-xwin)
+else
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) ;;
+    *) echo "Cross-compilation requires cargo-xwin." >&2; exit 1 ;;
+  esac
+fi
+
 mkdir -p "$DIST_DIR" "$TARGET_DIR"
+BUILT_EXE="$TARGET_DIR/x86_64-pc-windows-msvc/release/app.exe"
+NSIS_DIR="$TARGET_DIR/x86_64-pc-windows-msvc/release/bundle/nsis"
+OUT_EXE="$DIST_DIR/Macro.exe"
+OUT_SETUP="$DIST_DIR/Macro-windows-x64-setup.exe"
+
+# Only artifacts produced by this invocation may be staged or checksummed.
+rm -f "$OUT_EXE" "$OUT_SETUP" "$DIST_DIR/SHA256SUMS.txt" "$BUILT_EXE"
+shopt -s nullglob
+OLD_INSTALLERS=("$NSIS_DIR"/*.exe)
+if [[ ${#OLD_INSTALLERS[@]} -gt 0 ]]; then
+  rm -f "${OLD_INSTALLERS[@]}"
+fi
 
 echo "================================================="
 echo " Macro Windows 10 x64 Client Build Wrapper"
@@ -106,56 +133,27 @@ export MACRO_WEB_ORIGIN="https://app.example.com"
 export MACRO_BUNDLE_UPDATE_BASE_URL="https://app.example.com/api/bundle-update-disabled"
 export CARGO_TARGET_DIR="$TARGET_DIR"
 
-# Prioritize cargo-xwin for cross-compilation on macOS/Linux
-if command -v cargo-xwin >/dev/null 2>&1; then
-  if command -v bunx >/dev/null 2>&1; then
-    echo "Compiling via Tauri CLI with cargo-xwin runner..."
-    (cd "$TAURI_DIR" && bunx @tauri-apps/cli@2 build --runner cargo-xwin --target x86_64-pc-windows-msvc --config "$CONFIG_PATH" --bundles nsis) || {
-      echo "Tauri CLI bundle failed, falling back to direct cargo-xwin..."
-      (cd "$TAURI_DIR" && cargo xwin build --release --target x86_64-pc-windows-msvc --bin app)
-    }
-  else
-    echo "Compiling via cargo-xwin..."
-    (cd "$TAURI_DIR" && cargo xwin build --release --target x86_64-pc-windows-msvc --bin app)
-  fi
-elif command -v bunx >/dev/null 2>&1; then
-  echo "Compiling via Tauri CLI..."
-  (cd "$TAURI_DIR" && bunx @tauri-apps/cli@2 build --target x86_64-pc-windows-msvc --config "$CONFIG_PATH" --bundles nsis)
-else
-  echo "Compiling via standard cargo..."
-  (cd "$TAURI_DIR" && cargo build --release --target x86_64-pc-windows-msvc --bin app)
+# Tauri owns both the configuration overlay and the required installer bundle.
+echo "Compiling and packaging via Tauri CLI..."
+(cd "$TAURI_DIR" && bunx @tauri-apps/cli@2 build ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"} --target x86_64-pc-windows-msvc --config "$CONFIG_PATH" --bundles nsis)
+
+if [[ ! -f "$BUILT_EXE" ]]; then
+  echo "Build verification failed: missing executable $BUILT_EXE" >&2
+  exit 1
 fi
 
-BUILT_EXE="$TARGET_DIR/x86_64-pc-windows-msvc/release/app.exe"
-if [[ ! -f "$BUILT_EXE" && -f "$TAURI_DIR/target/x86_64-pc-windows-msvc/release/app.exe" ]]; then
-  BUILT_EXE="$TAURI_DIR/target/x86_64-pc-windows-msvc/release/app.exe"
+INSTALLERS=("$NSIS_DIR"/*.exe)
+if [[ ${#INSTALLERS[@]} -ne 1 ]]; then
+  echo "Build verification failed: expected exactly one new NSIS installer in $NSIS_DIR" >&2
+  exit 1
 fi
 
-OUT_EXE="$DIST_DIR/Macro.exe"
-
-if [[ -f "$BUILT_EXE" ]]; then
-  cp "$BUILT_EXE" "$OUT_EXE"
-fi
-
-# Locate NSIS setup installer if present
-NSIS_DIR="$TARGET_DIR/x86_64-pc-windows-msvc/release/bundle/nsis"
-if [[ ! -d "$NSIS_DIR" && -d "$TAURI_DIR/target/x86_64-pc-windows-msvc/release/bundle/nsis" ]]; then
-  NSIS_DIR="$TAURI_DIR/target/x86_64-pc-windows-msvc/release/bundle/nsis"
-fi
-
-if [[ -d "$NSIS_DIR" ]]; then
-  for setup in "$NSIS_DIR"/*.exe; do
-    if [[ -f "$setup" ]]; then
-      cp "$setup" "$DIST_DIR/Macro-windows-x64-setup.exe"
-      echo "Staged NSIS setup installer: $DIST_DIR/Macro-windows-x64-setup.exe"
-      break
-    fi
-  done
-fi
+cp "$BUILT_EXE" "$OUT_EXE"
+cp "${INSTALLERS[0]}" "$OUT_SETUP"
 
 (
   cd "$DIST_DIR"
-  shasum -a 256 *.exe > SHA256SUMS.txt
+  shasum -a 256 Macro.exe Macro-windows-x64-setup.exe > SHA256SUMS.txt
 )
 
 echo "================================================="
