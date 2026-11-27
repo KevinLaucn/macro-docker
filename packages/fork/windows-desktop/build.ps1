@@ -153,11 +153,11 @@ if (-not $SkipFrontend) {
     Write-Host "  Reusing existing frontend distribution at $frontendDist"
     $metaPath = Join-Path $frontendDist "selfhost-build-meta.json"
     if (!(Test-Path $metaPath)) {
-        Write-Error "Cannot reuse frontend at $frontendDist: missing selfhost-build-meta.json. The existing build was not compiled for self-host origin https://chat.chnprints.com. Re-run build.ps1 without -SkipFrontend."
+        Write-Error "Cannot reuse frontend at ${frontendDist}: missing selfhost-build-meta.json. The existing build was not compiled for self-host origin https://chat.chnprints.com. Re-run build.ps1 without -SkipFrontend."
     }
     $meta = Get-Content $metaPath -Raw | ConvertFrom-Json
     if ($meta.backendOrigin -ne "https://chat.chnprints.com") {
-        Write-Error "Cannot reuse frontend at $frontendDist: built for $($meta.backendOrigin) instead of https://chat.chnprints.com. Re-run build.ps1 without -SkipFrontend."
+        Write-Error "Cannot reuse frontend at ${frontendDist}: built for $($meta.backendOrigin) instead of https://chat.chnprints.com. Re-run build.ps1 without -SkipFrontend."
     }
 }
 
