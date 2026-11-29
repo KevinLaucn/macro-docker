@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
-import { createAppViteConfig } from '../../apps/web/vite.base.ts';
+import { createAppViteConfig } from '../../../apps/web/vite.base.ts';
 
 const polyfillPath = resolve(
   __dirname,

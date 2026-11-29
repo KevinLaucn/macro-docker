@@ -21,7 +21,7 @@ $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $moduleDir = (Resolve-Path (Join-Path $scriptDir "..")).Path
-$repoRoot = (Resolve-Path (Join-Path $moduleDir "..\..")).Path
+$repoRoot = (Resolve-Path (Join-Path $moduleDir "..\..\..")).Path
 $webDir = Join-Path $repoRoot "apps\web"
 $wrapperDir = Join-Path $moduleDir "src-tauri-win7"
 $distDir = Join-Path $moduleDir "dist"
@@ -123,6 +123,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "postbuild:semver failed" }
     bun run postbuild:bundle-manifest
     if ($LASTEXITCODE -ne 0) { throw "postbuild:bundle-manifest failed" }
+
+    # Match official `build-tauri`: strip source maps and web-hosted tutorial videos from native bundle
+    Get-ChildItem -Path (Join-Path $webDir "dist") -Recurse -File -Filter "*.map" -ErrorAction SilentlyContinue | Remove-Item -Force
+    $webHostedDir = Join-Path $webDir "dist\web-hosted"
+    if (Test-Path $webHostedDir) {
+        Remove-Item -Recurse -Force $webHostedDir
+    }
 } finally {
     Pop-Location
 }
