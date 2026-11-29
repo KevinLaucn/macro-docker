@@ -6,7 +6,7 @@ Formal Macro Windows 7 SP1 x64 desktop client (`Macro (Windows 7)`, app ID `com.
 
 ## Start here
 
-- `vite.win7.config.ts` & `polyfills/win7-webview109-init.js`: Builds `apps/web` for WebView2 109 (`chrome109`), injects ES2023+/ES2024 intrinsics, runtime CSSOM `oklch()`/`oklab()`/`color-mix()` conversion, and OAuth loopback bridge
+- `vite.win7.config.mts` & `polyfills/win7-webview109-init.js`: Builds `apps/web` for WebView2 109 (`chrome109`), injects ES2023+/ES2024 intrinsics, runtime CSSOM `oklch()`/`oklab()`/`color-mix()` conversion, and OAuth loopback bridge
 - `src-tauri-win7/`: Standalone Cargo workspace wrapping `apps/web/tauri/src-tauri` (`default-features = false`), static CRT (`+crt-static`), PE Subsystem `6.01`, COFF `win7_shims.c` thunks, DACL-isolated `D:\MacroData-Win7\<SID>`, and `auth_loopback.rs`
 - `installer/macro-win7.nsi`: Simplified Chinese NSIS x64 installer verifying SP1, `D:\` writability, and WebView2 109 (`109.0.1518.x`)
 - `scripts/check_win7_compat.py`: Static PE64 import/CRT/subsystem verifier and WebView2 109 frontend bundle inspector

@@ -216,7 +216,7 @@ def scan_module_contracts(module_root: pathlib.Path) -> dict[str, Any]:
     target_paths = [
         module_root / "deps-lock.json",
         module_root / "tauri.win7.conf.json",
-        module_root / "vite.win7.config.ts",
+        module_root / "vite.win7.config.mts",
     ]
     for sub in ("polyfills", "installer", "src-tauri-win7/src", "src-tauri-win7/c_shims"):
         folder = module_root / sub

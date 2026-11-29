@@ -84,7 +84,7 @@ class FormalWin7ClientTests(unittest.TestCase):
 
         # Confirm bespoke PoC UI is gone and official apps/web + src-tauri are reused
         self.assertFalse((MODULE_DIR / "ui").exists())
-        vite_cfg = (MODULE_DIR / "vite.win7.config.ts").read_text(encoding="utf-8")
+        vite_cfg = (MODULE_DIR / "vite.win7.config.mts").read_text(encoding="utf-8")
         self.assertIn("apps/web/vite.base.ts", vite_cfg)
         self.assertIn("chrome109", vite_cfg)
 
