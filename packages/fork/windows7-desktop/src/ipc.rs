@@ -848,8 +848,8 @@ mod tests {
 
         let temp = tempfile::tempdir().unwrap();
         let base = temp.path().join("MacroData-Win7");
-        let sid = "S-1-5-21-10-20-30-1001";
-        let store = IsolatedStorage::initialize_under_root(&base, sid).unwrap();
+        let sid = crate::win32_security::current_user_sid().unwrap();
+        let store = IsolatedStorage::initialize_under_root(&base, &sid).unwrap();
         let state = store.record_boot_and_load_state().unwrap();
         let ctrl = AppController::new(store, state);
         ctrl.set_webview_version("109.0.1518.140".to_string());
