@@ -1,0 +1,57 @@
+[package]
+name = "macro-win7-preview"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77.2"
+description = "Isolated Windows 7 SP1 x64 experimental mail client for Macro"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "MacroWin7Preview"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.21.7"
+serde = { version = "1.0.197", features = ["derive"] }
+serde_json = "1.0.115"
+sha2 = "0.10.8"
+ureq = { version = "=2.8.0", default-features = false, features = ["tls", "json", "gzip"] }
+url = "=2.4.1"
+uuid = { version = "=1.8.0", features = ["v4", "serde"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winapi = { version = "0.3.9", features = [
+  "accctrl",
+  "aclapi",
+  "combaseapi",
+  "commdlg",
+  "dpapi",
+  "errhandlingapi",
+  "fileapi",
+  "handleapi",
+  "libloaderapi",
+  "minwindef",
+  "objbase",
+  "processthreadsapi",
+  "sddl",
+  "securitybaseapi",
+  "shellapi",
+  "shlobj",
+  "shobjidl_core",
+  "synchapi",
+  "sysinfoapi",
+  "unknwnbase",
+  "winbase",
+  "wincrypt",
+  "windef",
+  "winerror",
+  "wingdi",
+  "winnt",
+  "winreg",
+  "winuser",
+] }
+
+[dev-dependencies]
+tempfile = "3.10.1"

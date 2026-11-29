@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Macro Win7 Preview</title>
+  <style>
+/*__INLINE_STYLES__*/
+  </style>
+</head>
+<body>
+  <div id="offline-banner" class="offline-banner hidden" role="status">
+    <span id="offline-banner-text">当前处于离线模式 · 正在读取本地安全缓存，待发送邮件已加入本地队列，网络恢复后将自动幂等补发。</span>
+    <button type="button" id="btn-retry-online" class="btn btn-sm btn-outline">立即重连同步</button>
+  </div>
+
+  <header class="topbar">
+    <div class="brand-group">
+      <span class="brand-badge">Win7 SP1 x64 试验版</span>
+      <h1 class="brand-title">Macro Win7 Preview</h1>
+      <span id="header-account" class="account-pill">未登录测试账号</span>
+    </div>
+    <div class="topbar-actions">
+      <select id="inbox-selector" class="native-select hidden" title="切换关联邮箱"></select>
+      <button type="button" id="btn-open-compose" class="btn btn-primary">写邮件</button>
+      <button type="button" id="btn-sync-now" class="btn btn-secondary">刷新同步</button>
+      <button type="button" id="btn-open-gate1" class="btn btn-secondary">关口 1 自检</button>
+      <button type="button" id="btn-open-settings" class="btn btn-secondary">环境与登录</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <nav class="folder-nav" aria-label="邮件文件夹">
+        <button type="button" class="nav-item active" data-view="inbox">收件箱</button>
+        <button type="button" class="nav-item" data-view="starred">已加星标</button>
+        <button type="button" class="nav-item" data-view="sent">已发送</button>
+        <button type="button" class="nav-item" data-view="drafts">本地草稿 <span id="badge-drafts" class="count-badge">0</span></button>
+        <button type="button" class="nav-item" data-view="outbox">发件队列 <span id="badge-outbox" class="count-badge">0</span></button>
+      </nav>
+      <div class="isolation-card">
+        <div class="isolation-title">硬隔离运行状态</div>
+        <div class="isolation-row"><span>应用 ID：</span><code>com.macro.app.win7.preview</code></div>
+        <div class="isolation-row"><span>数据目录：</span><code id="side-data-root">检测中...</code></div>
+        <div class="isolation-row"><span>启动计数：</span><strong id="side-boot-count">-</strong></div>
+        <div class="isolation-row"><span>自动更新：</span><span>已永久关闭</span></div>
+        <div class="isolation-row"><span>TLS / 沙箱：</span><span>严格开启</span></div>
+      </div>
+    </aside>
+
+    <section class="list-pane">
+      <div class="pane-header">
+        <span id="current-view-title">收件箱</span>
+        <span id="list-status-hint" class="muted-text">就绪</span>
+      </div>
+      <div id="thread-list" class="thread-list">
+        <div class="empty-state">请先点击右上角「环境与登录」连接独立测试后端并登录测试账号。</div>
+      </div>
+    </section>
+
+    <section class="detail-pane">
+      <div id="detail-placeholder" class="empty-state">选择左侧邮件会话查看正文与附件，或点击「写邮件」新建邮件。</div>
+      <div id="detail-content" class="detail-content hidden">
+        <div class="detail-header">
+          <h2 id="detail-subject" class="detail-subject"></h2>
+          <div id="detail-meta" class="detail-meta"></div>
+        </div>
+        <div id="detail-messages" class="detail-messages"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 首次启动引导 / 环境与测试账号登录弹窗 -->
+  <div id="modal-settings" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="settings-modal-title">欢迎使用 Macro Win7 Preview（简体中文引导）</h2>
+      </div>
+      <div class="modal-body">
+        <div class="notice-box">
+          <strong>安全与数据隔离声明：</strong>本客户端为 Windows 7 SP1 x64 独立试验版，数据独占存放在
+          <code id="guide-data-dir">D:\MacroData-Win7\&lt;SID&gt;</code>（仅当前系统用户与 SYSTEM 可访问），绝不读取或修改现有客户端数据，严禁连接生产环境或使用生产账号。
+        </div>
+
+        <div class="form-group">
+          <label for="input-backend-url">1. 独立测试环境后端地址（HTTPS 或本地 127.0.0.1）</label>
+          <div class="inline-row">
+            <input id="input-backend-url" type="url" class="text-input" placeholder="例如 https://mail-test.example.internal">
+            <button type="button" id="btn-save-backend" class="btn btn-secondary">保存并检测</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="form-group">
+          <label>2. 测试账号登录（优先浏览器授权返回客户端）</label>
+          <div class="inline-row">
+            <button type="button" id="btn-browser-sso" class="btn btn-primary">在系统浏览器中授权登录</button>
+            <button type="button" id="btn-register-protocol" class="btn btn-secondary">注册 macro-win7-preview:// 协议</button>
+          </div>
+          <p class="help-text">浏览器完成独立测试后端登录后会自动通过本地回环返回客户端；若手动复制了一次性会话授权码，可在下方直接兑换：</p>
+          <div class="inline-row">
+            <input id="input-session-code" type="text" class="text-input" placeholder="粘贴一次性 session_code 兑换登录">
+            <button type="button" id="btn-redeem-code" class="btn btn-secondary">兑换会话码</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>备用：独立测试环境邮箱密码直接登录</label>
+          <div class="inline-row">
+            <input id="input-login-email" type="email" class="text-input" placeholder="测试邮箱（如 tester@example.com）">
+            <input id="input-login-password" type="password" class="text-input" placeholder="测试账号密码">
+            <button type="button" id="btn-password-login" class="btn btn-secondary">登录</button>
+          </div>
+        </div>
+
+        <div id="auth-status-box" class="status-feedback hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-logout" class="btn btn-danger hidden">退出当前测试账号</button>
+        <button type="button" id="btn-close-settings" class="btn btn-secondary">关闭引导并进入工作台</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关口 1：Win7 最小壳与持久化恢复自检弹窗 -->
+  <div id="modal-gate1" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2>关口 1：Windows 7 SP1 x64 兼容性与持久化自检</h2>
+      </div>
+      <div class="modal-body">
+        <div class="kv-grid">
+          <div>操作系统：</div><div id="g1-os">-</div>
+          <div>WebView2 运行时：</div><div id="g1-wv2">-</div>
+          <div>当前用户 SID：</div><div id="g1-sid">-</div>
+          <div>独占数据目录：</div><div id="g1-dir">-</div>
+          <div>生效目录 DACL：</div><div id="g1-acl" class="mono-wrap">-</div>
+          <div>累计启动次数：</div><div id="g1-boots">-</div>
+          <div>上次持久化探针值：</div><div id="g1-last-probe">-</div>
+        </div>
+        <div class="form-group" style="margin-top:14px;">
+          <label for="input-gate1-probe">写入新的持久化恢复验证值（重启客户端后打开此窗口核对是否保留）：</label>
+          <div class="inline-row">
+            <input id="input-gate1-probe" type="text" class="text-input" placeholder="例如：Win7-VM-重启恢复验证-01">
+            <button type="button" id="btn-run-gate1" class="btn btn-primary">执行双向通信与写盘自检</button>
+          </div>
+        </div>
+        <pre id="gate1-report-output" class="report-pre">点击「执行双向通信与写盘自检」生成实时报告...</pre>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-close-gate1" class="btn btn-secondary">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 写邮件弹窗（实时持久化本地草稿 + 附件 + 断网幂等入队） -->
+  <div id="modal-compose" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel modal-panel-lg">
+      <div class="modal-header">
+        <h2 id="compose-title">撰写新邮件</h2>
+        <span id="draft-save-indicator" class="muted-text">草稿实时自动保存至本地 D 盘</span>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="compose-local-id">
+        <div class="form-group">
+          <input id="compose-to" type="text" class="text-input" placeholder="收件人（多个邮箱用英文逗号分隔）">
+        </div>
+        <div class="inline-row form-group">
+          <input id="compose-cc" type="text" class="text-input" placeholder="抄送 (Cc，可选)">
+          <input id="compose-bcc" type="text" class="text-input" placeholder="密送 (Bcc，可选)">
+        </div>
+        <div class="form-group">
+          <input id="compose-subject" type="text" class="text-input" placeholder="邮件主题">
+        </div>
+        <div class="form-group">
+          <textarea id="compose-body" class="textarea-input" rows="9" placeholder="请输入邮件正文（断网或关闭重启客户端均会自动保留草稿）..."></textarea>
+        </div>
+        <div class="attachment-bar">
+          <button type="button" id="btn-add-attachment" class="btn btn-secondary">添加本地附件</button>
+          <div id="compose-attachments" class="attachment-chips"></div>
+        </div>
+        <div id="compose-feedback" class="status-feedback hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-discard-draft" class="btn btn-danger">删除此草稿</button>
+        <button type="button" id="btn-close-compose" class="btn btn-secondary">保存草稿并关闭</button>
+        <button type="button" id="btn-send-mail" class="btn btn-primary">发送邮件（离线自动入队）</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script>
+//__INLINE_SCRIPT__
+  </script>
+</body>
+</html>

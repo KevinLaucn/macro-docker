@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "target_os": "Windows 7 SP1 x64 (NT 6.1 Build 7601)",
+  "app": {
+    "name": "Macro Win7 Preview",
+    "id": "com.macro.app.win7.preview",
+    "protocol_scheme": "macro-win7-preview",
+    "single_instance_mutex": "Local\\com.macro.app.win7.preview.single_instance",
+    "data_root": "D:\\MacroData-Win7"
+  },
+  "rust_toolchain": {
+    "channel": "1.77.2",
+    "target": "x86_64-pc-windows-msvc",
+    "crt_linkage": "static (+crt-static)",
+    "pe_subsystem_version": "6.01",
+    "rationale": "Rust 1.77.2 is the final official Tier-1 release supporting Windows 7 SP1 without importing Win10-only ProcessPrng or WaitOnAddress."
+  },
+  "webview2_sdk": {
+    "package": "Microsoft.Web.WebView2",
+    "version": "1.0.1518.46",
+    "chromium_milestone": 109,
+    "nuget_url": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.1518.46/microsoft.web.webview2.1.0.1518.46.nupkg",
+    "nupkg_sha256": "63020b2d569d09a2098ae1ca20dd4cc281885f794aa00fc8812c6ab52dd49618",
+    "loader_dll_relpath": "build/native/x64/WebView2Loader.dll",
+    "loader_dll_sha256": "cdd25193bb80a1128f9cd9867e901f9a9d746d8e49a82a326babd0abce07da05"
+  },
+  "webview2_runtime_win7_reference": {
+    "supported_branch": "109.0.1518.x",
+    "minimum_version": "109.0.1518.0",
+    "maximum_major_on_win7": 109,
+    "official_doc": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-supported-operating-systems",
+    "notes": "Chromium/WebView2 109 is the final branch supported by Microsoft on Windows 7 SP1 x64. Fixed Version Runtime 109.0.1518.x can be placed under <AppDir>\\WebView2Runtime-109 or installed system-wide."
+  }
+}
