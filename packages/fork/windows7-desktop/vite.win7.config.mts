@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { createAppViteConfig } from '../../../apps/web/vite.base.ts';
 
+const moduleDir = dirname(fileURLToPath(import.meta.url));
 const polyfillPath = resolve(
-  __dirname,
+  moduleDir,
   'polyfills/win7-webview109-init.js'
 );
 const polyfillSource = readFileSync(polyfillPath, 'utf-8');

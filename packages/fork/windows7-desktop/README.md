@@ -8,7 +8,7 @@
 ## 1. 架构设计与正式客户端 100% 复用
 
 1. **直接复用正式前端（`apps/web`）**：
-   - 通过 `vite.win7.config.ts` 直接包装 `apps/web/vite.base.ts`，保持与正式 Windows 客户端完全一致的简体中文首次启动引导、标准账号登录（`https://app.example.com`）、收件箱、邮件线程、回复、回复全部、转发、Lexical 富文本编辑器、附件上传/下载、草稿、离线缓存与发件队列。
+   - 通过 `vite.win7.config.mts` 直接包装 `apps/web/vite.base.ts`，保持与正式 Windows 客户端完全一致的简体中文首次启动引导、标准账号登录（`https://app.example.com`）、收件箱、邮件线程、回复、回复全部、转发、Lexical 富文本编辑器、附件上传/下载、草稿、离线缓存与发件队列。
    - 已彻底移除所有 `Preview` / `试验版` 标识、手工兑换会话码入口、测试后端地址输入框及自检工作台。
    - 构建目标设为 `chrome109` 与 LightningCSS `chrome: 109 << 16`，并在构建期首屏降级 `#boot-shell` 内联样式，同时注入 `polyfills/win7-webview109-init.js` 补齐 ES2023/ES2024 语言方法（`toSorted`、`toReversed`、`toSpliced`、`with`、`Object.groupBy`、`Map.groupBy`、`Promise.withResolvers`、`URL.canParse`、`URL.parse`、`Array.fromAsync`、Set 集合运算等）以及 Chromium 109 运行时 CSSOM `oklch()` / `oklab()` / `color-mix()` 动态色彩解析。
 

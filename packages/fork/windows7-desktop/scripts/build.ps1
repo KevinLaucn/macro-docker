@@ -114,7 +114,8 @@ try {
     $env:VITE_ENABLE_SPREADSHEETS = "true"
     $env:VITE_ENABLE_CHANNEL_TAGS = "true"
 
-    $win7ViteConfig = Join-Path $moduleDir "vite.win7.config.ts"
+    $env:NODE_OPTIONS = "--max-old-space-size=8192"
+    $win7ViteConfig = Join-Path $moduleDir "vite.win7.config.mts"
     bunx vite build -c $win7ViteConfig
     if ($LASTEXITCODE -ne 0) {
         throw "Frontend build for WebView2 109 failed with exit code $LASTEXITCODE"
