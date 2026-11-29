@@ -761,13 +761,13 @@ customizations:
   - apps/web/tauri/src-tauri/src/lib.rs
   tests:
   - conventions
-- id: WINDOWS7-DESKTOP-POC-001
-  title: Windows 7 SP1 x64 isolated experimental mail client PoC
-  rationale: Provide a strictly isolated Windows 7 SP1 x64 mail client experiment under packages/fork/windows7-desktop with its own CI artifact workflow, zero upstream source modifications, and isolated D:\MacroData-Win7\<SID> storage.
+- id: WINDOWS7-DESKTOP-001
+  title: Windows 7 SP1 x64 isolated formal desktop client
+  rationale: Reuse official apps/web and Tauri native host for Windows 7 SP1 x64 via isolated WebView2 109 build config, static CRT and COFF API compatibility shims, isolated D:\MacroData-Win7\<SID> storage, and dedicated CI artifact packaging without modifying upstream sources or official release pipelines.
   risk: low
   paths:
   - packages/fork/windows7-desktop/**
-  - ".github/workflows/windows7-desktop-poc.yml"
+  - ".github/workflows/windows7-desktop.yml"
   owned_paths: []
   tests:
   - conventions

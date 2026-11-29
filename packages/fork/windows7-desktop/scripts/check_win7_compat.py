@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Static Windows 7 SP1 x64 & Chromium 109 compatibility verifier.
+"""Static Windows 7 SP1 x64 & WebView2 109 (Chromium 109) compatibility verifier
+for the formal Macro Windows 7 desktop client.
 
-Enforces Gate 1 static compatibility contracts without requiring third-party packages:
-1. PE64 header verification: Machine == AMD64 (0x8664), OS & Subsystem version <= 6.1 (Win7).
-2. PE import table verification: rejects Windows 8/10+ DLLs (e.g. api-ms-win-core-synch-l1-2-0.dll,
-   api-ms-win-shcore-*, combase.dll) and Windows 8/10+ static symbols (e.g. ProcessPrng,
-   WaitOnAddress, WakeByAddressSingle, WakeByAddressAll, GetDpiForWindow, SetProcessDpiAwarenessContext,
-   RoInitialize, CreateFile2).
-3. VC Runtime check: flags dynamic vcruntime140*.dll / api-ms-win-crt-*.dll imports when static CRT
-   is required so bare Windows 7 SP1 machines without KB2999226 do not fail at loader time.
-4. Frontend Chromium 109 (WebView2 109) compatibility check: rejects Chrome 110+ JS/DOM APIs
-   (toSorted, toReversed, toSpliced, Object.groupBy, Promise.withResolvers, Popover API),
-   Chrome 111+ CSS features (color-mix, @property, @starting-style), and unsafe flags
-   (--no-sandbox, --ignore-certificate-errors, --disable-web-security).
-5. Isolation guardrails: ensures no Win7 client source references production MacroData or macro:// registration.
+Verifies:
+1. PE64 Header: Machine == AMD64 (0x8664), OS & Subsystem version <= 6.1 (Windows 7 SP1).
+2. PE Import Table:
+   - Zero Windows 8/10+ DLLs (`api-ms-win-core-synch-l1-2-0.dll`, `bcryptprimitives.dll`,
+     `api-ms-win-core-winrt-*.dll`, `combase.dll`, `shcore.dll`, `webauthn.dll`).
+   - Zero dynamic VC/UCRT runtime DLLs (`vcruntime140*.dll`, `msvcp140*.dll`,
+     `api-ms-win-crt-*.dll`, `ucrtbase.dll`).
+   - Zero Windows 8/10+ imported symbols (`ProcessPrng`, `WaitOnAddress`,
+     `WakeByAddressSingle`, `WakeByAddressAll`, `GetSystemTimePreciseAsFileTime`,
+     `CoIncrementMTAUsage`, `EventSetInformation`, `RoGetActivationFactory`,
+     `WebAuthNAuthenticatorGetAssertion`, `WebAuthNFreeAssertion`, `GetDpiForWindow`,
+     `SetProcessDpiAwarenessContext`, `CreateFile2`).
+3. Built Frontend Bundle (`--dist-dir`, when provided):
+   - Verifies `index.html` contains the injected `__MACRO_WIN7_COMPAT_INSTALLED__`
+     early compatibility runtime and has no raw `oklch(` / `color-mix(` in `#boot-shell`.
+   - Verifies all `.wasm` files have valid WebAssembly v1 headers.
+4. Module Source & Installer Guardrails:
+   - Rejects any leftover `Preview` / `试验版` branding in Win7 product configs or installer.
+   - Rejects any registration of `macro://` or reference to `com.macro.app.prod`.
+   - Rejects disabling Chromium sandbox or TLS certificate verification.
 """
 from __future__ import annotations
 
@@ -29,16 +37,16 @@ from typing import Any
 IMAGE_FILE_MACHINE_AMD64 = 0x8664
 PE32_PLUS_MAGIC = 0x20B
 
-# DLLs that do not exist on clean Windows 7 SP1 x64 or require Win8+/UCRT updates when dynamically linked.
 FORBIDDEN_WIN8_PLUS_DLLS = {
     "api-ms-win-core-synch-l1-2-0.dll",
     "api-ms-win-core-path-l1-1-0.dll",
     "api-ms-win-core-winrt-l1-1-0.dll",
     "api-ms-win-core-winrt-string-l1-1-0.dll",
     "api-ms-win-shcore-scaling-l1-1-1.dll",
+    "bcryptprimitives.dll",
     "combase.dll",
     "shcore.dll",
-    "onedrive.dll",
+    "webauthn.dll",
 }
 
 DYNAMIC_CRT_DLL_PREFIXES = (
@@ -48,12 +56,18 @@ DYNAMIC_CRT_DLL_PREFIXES = (
     "ucrtbase.dll",
 )
 
-# Functions absent on Windows 7 SP1 (must never be statically imported; DPI helpers must use GetProcAddress).
 FORBIDDEN_WIN8_PLUS_IMPORTS = {
     "ProcessPrng",
     "WaitOnAddress",
     "WakeByAddressSingle",
     "WakeByAddressAll",
+    "GetSystemTimePreciseAsFileTime",
+    "CoIncrementMTAUsage",
+    "EventSetInformation",
+    "RoGetActivationFactory",
+    "WindowsCreateStringReference",
+    "WebAuthNAuthenticatorGetAssertion",
+    "WebAuthNFreeAssertion",
     "GetDpiForWindow",
     "GetDpiForSystem",
     "SetProcessDpiAwarenessContext",
@@ -61,35 +75,10 @@ FORBIDDEN_WIN8_PLUS_IMPORTS = {
     "AdjustWindowRectExForDpi",
     "GetSystemMetricsForDpi",
     "RoInitialize",
-    "RoGetActivationFactory",
-    "WindowsCreateStringReference",
     "CreateFile2",
-    "GetSystemTimePreciseAsFileTime",
     "PrefetchVirtualMemory",
     "DiscardVirtualMemory",
 }
-
-# Chrome 110+ JS/CSS features unsupported in WebView2 109 (Chromium 109).
-CHROMIUM_110_PLUS_JS_PATTERNS = [
-    (r"\.\s*toSorted\s*\(", "Array.prototype.toSorted (Chrome 110+)"),
-    (r"\.\s*toReversed\s*\(", "Array.prototype.toReversed (Chrome 110+)"),
-    (r"\.\s*toSpliced\s*\(", "Array.prototype.toSpliced (Chrome 110+)"),
-    (r"\bObject\.groupBy\s*\(", "Object.groupBy (Chrome 117+)"),
-    (r"\bMap\.groupBy\s*\(", "Map.groupBy (Chrome 117+)"),
-    (r"\bPromise\.withResolvers\s*\(", "Promise.withResolvers (Chrome 119+)"),
-    (r"\.\s*showPopover\s*\(", "HTMLElement.showPopover (Chrome 114+)"),
-    (r"\.\s*hidePopover\s*\(", "HTMLElement.hidePopover (Chrome 114+)"),
-    (r"\bIterator\.from\s*\(", "Iterator helpers (Chrome 122+)"),
-]
-
-CHROMIUM_110_PLUS_CSS_PATTERNS = [
-    (r"\bcolor-mix\s*\(", "CSS color-mix() (Chrome 111+)"),
-    (r"@property\b", "CSS @property rule (Tailwind v4 / Chrome 111+ convention)"),
-    (r"@starting-style\b", "CSS @starting-style (Chrome 117+)"),
-    (r"\btext-wrap\s*:\s*balance\b", "CSS text-wrap: balance (Chrome 114+)"),
-    (r"\boklch\s*\(", "CSS oklch() color function (Chrome 111+)"),
-    (r"\boklab\s*\(", "CSS oklab() color function (Chrome 111+)"),
-]
 
 FORBIDDEN_SECURITY_BYPASS_PATTERNS = [
     (r"--no-sandbox\b", "Disabling Chromium sandbox is strictly prohibited"),
@@ -112,8 +101,7 @@ def _rva_to_offset(rva: int, sections: list[tuple[str, int, int, int, int]]) -> 
     for _name, virt_addr, virt_size, raw_ptr, raw_size in sections:
         span = max(virt_size, raw_size)
         if virt_addr <= rva < virt_addr + span:
-            offset = raw_ptr + (rva - virt_addr)
-            return offset
+            return raw_ptr + (rva - virt_addr)
     return None
 
 
@@ -166,7 +154,7 @@ def inspect_pe(path: pathlib.Path, allow_dynamic_crt: bool = False) -> dict[str,
 
     imports: dict[str, list[str]] = {}
     if num_rva_and_sizes >= 2:
-        import_dir_rva, import_dir_size = struct.unpack_from("<II", data, opt_offset + 112 + 8)
+        import_dir_rva, import_dir_size = struct.unpack_from("<II", data, opt_offset + 120)
         if import_dir_rva != 0 and import_dir_size != 0:
             desc_off = _rva_to_offset(import_dir_rva, sections)
             if desc_off is not None:
@@ -220,83 +208,106 @@ def inspect_pe(path: pathlib.Path, allow_dynamic_crt: bool = False) -> dict[str,
     }
 
 
-def scan_ui_and_sources(module_root: pathlib.Path) -> dict[str, Any]:
+def scan_module_contracts(module_root: pathlib.Path) -> dict[str, Any]:
     errors: list[str] = []
-    ui_dir = module_root / "ui"
-    src_dir = module_root / "src"
-    installer_dir = module_root / "installer"
+    checked: list[str] = []
 
-    checked_files: list[str] = []
-    wasm_files = list(ui_dir.rglob("*.wasm")) if ui_dir.exists() else []
-    for wasm_file in wasm_files:
-        raw = wasm_file.read_bytes()
-        if len(raw) < 8 or raw[:4] != b"\x00asm" or raw[4:8] != b"\x01\x00\x00\x00":
-            errors.append(f"Invalid WASM binary header in {wasm_file}")
+    # Check product branding & isolation in configs, installer, polyfills, and Rust wrapper
+    target_paths = [
+        module_root / "deps-lock.json",
+        module_root / "tauri.win7.conf.json",
+        module_root / "vite.win7.config.ts",
+    ]
+    for sub in ("polyfills", "installer", "src-tauri-win7/src", "src-tauri-win7/c_shims"):
+        folder = module_root / sub
+        if folder.exists():
+            target_paths.extend(sorted(p for p in folder.rglob("*") if p.is_file()))
 
-    if ui_dir.exists():
-        for js_file in sorted(ui_dir.rglob("*.js")):
-            text = js_file.read_text(encoding="utf-8")
-            checked_files.append(str(js_file.relative_to(module_root)))
-            for pat, desc in CHROMIUM_110_PLUS_JS_PATTERNS:
-                if re.search(pat, text):
-                    errors.append(f"{js_file.name}: uses {desc}, incompatible with WebView2 109")
-        for css_file in sorted(ui_dir.rglob("*.css")):
-            text = css_file.read_text(encoding="utf-8")
-            checked_files.append(str(css_file.relative_to(module_root)))
-            for pat, desc in CHROMIUM_110_PLUS_CSS_PATTERNS:
-                if re.search(pat, text):
-                    errors.append(f"{css_file.name}: uses {desc}, incompatible with WebView2 109")
-        for html_file in sorted(ui_dir.rglob("*.html")):
-            text = html_file.read_text(encoding="utf-8")
-            checked_files.append(str(html_file.relative_to(module_root)))
-            if 'lang="zh-CN"' not in text:
-                errors.append(f"{html_file.name}: must declare lang=\"zh-CN\" for Simplified Chinese UI")
-
-    # Security & isolation scan across src/, ui/, installer/
-    for folder in (src_dir, ui_dir, installer_dir):
-        if not folder.exists():
+    for file_path in target_paths:
+        if not file_path.exists():
+            errors.append(f"Missing expected module file: {file_path.relative_to(module_root)}")
             continue
-        for file_path in sorted(folder.rglob("*")):
-            if not file_path.is_file():
-                continue
-            text = file_path.read_text(encoding="utf-8", errors="ignore")
-            for pat, desc in FORBIDDEN_SECURITY_BYPASS_PATTERNS:
-                if re.search(pat, text):
-                    errors.append(f"{file_path.relative_to(module_root)}: {desc}")
-            # Ensure existing macro:// scheme is never registered in installer or registry code
-            if re.search(r"Software\\Classes\\macro(?![-a-zA-Z0-9])", text):
-                errors.append(f"{file_path.relative_to(module_root)}: must never register existing macro:// scheme")
-            if re.search(r"com\.macro\.app\.prod", text):
-                errors.append(
-                    f"{file_path.relative_to(module_root)}: must never reference existing client ID com.macro.app.prod"
-                )
+        rel = str(file_path.relative_to(module_root))
+        checked.append(rel)
+        text = file_path.read_text(encoding="utf-8", errors="ignore")
+
+        for pat, desc in FORBIDDEN_SECURITY_BYPASS_PATTERNS:
+            if re.search(pat, text):
+                errors.append(f"{rel}: {desc}")
+
+        if re.search(r"Software\\Classes\\macro(?![-a-zA-Z0-9])", text):
+            errors.append(f"{rel}: must never register existing macro:// scheme")
+
+        if re.search(r"com\.macro\.app\.prod", text):
+            errors.append(f"{rel}: must never reference existing client ID com.macro.app.prod")
+
+        if file_path.name in ("tauri.win7.conf.json", "macro-win7.nsi"):
+            if re.search(r"\bPreview\b|试验版", text, re.I):
+                errors.append(f"{rel}: formal Windows 7 client must not carry Preview/试验版 branding")
+
+    return {"checked_files": checked, "errors": errors}
+
+
+def scan_built_frontend_dist(dist_dir: pathlib.Path) -> dict[str, Any]:
+    errors: list[str] = []
+    index_html = dist_dir / "index.html"
+    if not index_html.is_file():
+        return {"dist_dir": str(dist_dir), "wasm_count": 0, "errors": ["Missing dist/index.html"]}
+
+    html_text = index_html.read_text(encoding="utf-8", errors="ignore")
+    if "__MACRO_WIN7_COMPAT_INSTALLED__" not in html_text:
+        errors.append("dist/index.html is missing the injected Win7 WebView2 109 runtime polyfill")
+
+    # Verify `#boot-shell` inline CSS was lowered for frame-0 paint on Chromium 109
+    style_match = re.search(r"<style>(.*?)</style>", html_text, re.S)
+    if style_match:
+        boot_css = style_match.group(1)
+        if "oklch(" in boot_css or "color-mix(" in boot_css:
+            errors.append("dist/index.html #boot-shell inline <style> still contains raw oklch()/color-mix()")
+
+    wasm_files = sorted(dist_dir.rglob("*.wasm"))
+    for wasm_path in wasm_files:
+        header = wasm_path.read_bytes()[:8]
+        if header != b"\x00asm\x01\x00\x00\x00":
+            errors.append(f"Invalid WASM v1 binary header in {wasm_path.relative_to(dist_dir)}")
+
+    manifest_path = dist_dir / "bundle-manifest.json"
+    if not manifest_path.is_file():
+        errors.append("Missing dist/bundle-manifest.json required by Tauri native host")
 
     return {
-        "checked_ui_files": checked_files,
+        "dist_dir": str(dist_dir),
         "wasm_count": len(wasm_files),
+        "js_chunk_count": len(list(dist_dir.rglob("*.js"))),
+        "css_asset_count": len(list(dist_dir.rglob("*.css"))),
         "errors": errors,
     }
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify Windows 7 SP1 x64 & Chromium 109 compatibility")
+    parser = argparse.ArgumentParser(description="Verify formal Macro Windows 7 client compatibility")
     parser.add_argument("--module-root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[1])
+    parser.add_argument("--dist-dir", type=pathlib.Path, default=None, help="Built apps/web/dist directory")
     parser.add_argument("--pe", type=pathlib.Path, action="append", default=[], help="PE binary (.exe/.dll) to verify")
     parser.add_argument("--report-out", type=pathlib.Path, default=None, help="Write JSON verification report")
     args = parser.parse_args()
 
     module_root = args.module_root.resolve()
-    ui_report = scan_ui_and_sources(module_root)
+    mod_report = scan_module_contracts(module_root)
+    dist_report = scan_built_frontend_dist(args.dist_dir.resolve()) if args.dist_dir else None
     pe_reports = [inspect_pe(p.resolve()) for p in args.pe]
 
-    all_errors = list(ui_report["errors"])
+    all_errors = list(mod_report["errors"])
+    if dist_report:
+        all_errors.extend(dist_report["errors"])
     for rep in pe_reports:
         for err in rep["errors"]:
             all_errors.append(f"{pathlib.Path(rep['path']).name}: {err}")
 
     report = {
         "module_root": str(module_root),
-        "ui_and_security": ui_report,
+        "module_contracts": mod_report,
+        "frontend_bundle": dist_report,
         "pe_binaries": pe_reports,
         "passed": len(all_errors) == 0,
         "errors": all_errors,
@@ -312,8 +323,9 @@ def main() -> int:
         return 1
 
     print(
-        f"[OK] Win7 SP1 x64 & Chromium 109 static verification passed "
-        f"(UI files={len(ui_report['checked_ui_files'])}, PE binaries={len(pe_reports)})"
+        f"[OK] Formal Win7 SP1 x64 & WebView2 109 verification passed "
+        f"(module_files={len(mod_report['checked_files'])}, "
+        f"frontend_checked={dist_report is not None}, pe_binaries={len(pe_reports)})"
     )
     return 0
 

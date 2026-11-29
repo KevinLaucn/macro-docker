@@ -1,72 +1,45 @@
-# Macro Win7 Preview — Windows 7 SP1 x64 独立邮件客户端试验版
+# Macro (Windows 7 SP1 x64) 正式桌面客户端
 
-本目录为 `KevinLaucn/macro-docker` 中完全解耦隔离的 **Windows 7 Service Pack 1 x64** 邮件客户端试验实现。
+本目录（`packages/fork/windows7-desktop/`）承载面向 **Windows 7 SP1 x64** 的正式 Macro 桌面客户端兼容构建、原生宿主包装器、WebView2 109 前端适配与简体中文 NSIS 安装程序。
 
-## 1. 兼容性评估结论与技术选型（关口 1 架构依据）
+- **正式客户端基线（`origin/main`）**：`f10f206963b6a03edfbacb2a4050d71f1720dd4c`
+- **对照试验分支基线（`codex/win7-client-poc`）**：`c13d7ff9b2d5e4e346980e6a136ff5661cc4d93b`
 
-1. **原生宿主与 VC Runtime 边界**：
-   - Rust 自 `1.78.0` 起标准库静态导入 Windows 8/10 专属符号 `ProcessPrng` (`bcryptprimitives.dll`) 与 `WaitOnAddress` (`api-ms-win-core-synch-l1-2-0.dll`)，在 Windows 7 SP1 上会在加载期直接报错退出。
-   - 本模块独立锁定 **`Rust 1.77.2`**（官方最后一个 Tier-1 支持 Windows 7 SP1 的版本），并在 `.cargo/config.toml` 中开启 **`+crt-static`** 与 **`/SUBSYSTEM:WINDOWS,6.01`**，消除裸机 Win7 SP1 缺失 `vcruntime140.dll` 或未安装 `KB2999226 (UCRT)` 补丁的问题。
-   - 高版本 DPI API 全部禁用静态导入，仅通过 `GetProcAddress` 动态调用 Win7 原生 `SetProcessDPIAware`。
-2. **WebView2 109 与前端兼容边界**：
-   - Microsoft Edge WebView2 对 Windows 7 SP1 的最终支持分支为 **`109.0.1518.x`**（对应官方 NuGet SDK `Microsoft.Web.WebView2` `1.0.1518.46`，`WebView2Loader.dll` SHA256 锁定为 `cdd25193bb80a1128f9cd9867e901f9a9d746d8e49a82a326babd0abce07da05`，PE 子系统版本 `5.2`，仅导入 `KERNEL32.dll`）。
-   - 经静态扫描确认，共享主前端 `apps/web` 要求 `chrome >= 111`（Tailwind CSS v4 产物含 `color-mix(in oklab, ...)` 与 `@property`，业务代码调用 Chrome 110+ 的 `Array.prototype.toSorted()` / `toReversed()`），无法直接在 Chromium 109 中完整运行。
-   - 因此按隔离要求在本模块 `ui/` 内提供面向 Chromium 109 严格验证的**简体中文精简邮件工作台**（ES2020 + 标准 CSS3，并通过 `scripts/check_win7_compat.py` 强制门禁校验）。
-3. **TLS 与沙箱红线**：
-   - 原生网络层采用 `ureq + rustls + webpki-roots`（现代 TLS 1.2/1.3 栈，不依赖 Win7 旧版 Schannel），**严格开启服务端证书链与主机名校验**；
-   - WebView2 保持默认 Chromium 沙箱开启，邮件 HTML 正文置于 `<iframe sandbox="">` 无脚本沙箱中渲染。
+## 1. 架构设计与正式客户端 100% 复用
 
-## 2. 硬隔离清单
+1. **直接复用正式前端（`apps/web`）**：
+   - 通过 `vite.win7.config.ts` 直接包装 `apps/web/vite.base.ts`，保持与正式 Windows 客户端完全一致的简体中文首次启动引导、标准账号登录（`https://app.example.com`）、收件箱、邮件线程、回复、回复全部、转发、Lexical 富文本编辑器、附件上传/下载、草稿、离线缓存与发件队列。
+   - 已彻底移除所有 `Preview` / `试验版` 标识、手工兑换会话码入口、测试后端地址输入框及自检工作台。
+   - 构建目标设为 `chrome109` 与 LightningCSS `chrome: 109 << 16`，并在构建期首屏降级 `#boot-shell` 内联样式，同时注入 `polyfills/win7-webview109-init.js` 补齐 ES2023/ES2024 语言方法（`toSorted`、`toReversed`、`toSpliced`、`with`、`Object.groupBy`、`Map.groupBy`、`Promise.withResolvers`、`URL.canParse`、`URL.parse`、`Array.fromAsync`、Set 集合运算等）以及 Chromium 109 运行时 CSSOM `oklch()` / `oklab()` / `color-mix()` 动态色彩解析。
 
-| 维度 | Win7 试验版取值 | 与现有客户端隔离方式 |
-| --- | --- | --- |
-| 应用名称 | `Macro Win7 Preview` | 独立窗口标题、开始菜单目录与桌面快捷方式 |
-| 应用 ID | `com.macro.app.win7.preview` | 独立 AppUserModelID 与注册表键，不触碰 `com.macro.app.prod` |
-| 安装目录 | `%LOCALAPPDATA%\Programs\MacroWin7Preview` | 独立目录与独立卸载程序 `Uninstall-MacroWin7Preview.exe` |
-| 单实例锁 | `Local\com.macro.app.win7.preview.single_instance` | 可与现有客户端同时运行、独立安装与卸载 |
-| 数据与缓存目录 | `D:\MacroData-Win7\<Windows 用户 SID>` | 受保护 DACL `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;<SID>)` 仅当前用户与 SYSTEM 可访问；D 盘不可用时弹出中文错误退出，绝不静默切换目录 |
-| 浏览器配置/Cookie | `D:\MacroData-Win7\<SID>\webview2-profile` | 独立 WebView2 `userDataFolder`，不共享 Cookie 或 IndexedDB |
-| 登录授权与协议 | 浏览器回环回调优先；可选 `macro-win7-preview://` | 绝不注册现有 `macro://`；内置生产域名拦截，禁止连接生产后端 |
-| 自动更新 | `false`（永久关闭） | 无后台更新检查，独立 CI 仅产出 Actions Artifact，不上传正式 Release |
+2. **直接复用正式原生宿主与插件（`apps/web/tauri/src-tauri`）**：
+   - 采用与 `apps/web/tauri/desktop-cef` 相同的独立 Cargo Workspace 包装模式（`src-tauri-win7/`），以 `default-features = false` 直接链接正式 `app_lib`、`graphql_cache_plugin`（Turso SQLite 离线缓存）、`tauri-plugin-http`、`tauri-plugin-websocket`、`navigation_plugin` 等核心插件。
+   - **PE64 与 CRT 兼容**：启用静态 VC/UCRT 链接（`+crt-static` + `/NODEFAULTLIB:msvcrt.lib`），设置链接器 `/SUBSYSTEM:WINDOWS,6.01`，并通过 `src-tauri-win7/c_shims/win7_shims.c`（`_WIN32_WINNT=0x0601`）以 `/WHOLEARCHIVE:win7_shims.lib` 提供正式客户端在 Rust 1.94 下引入的全部 10 个非 Win7 API 兼容转发桩（`ProcessPrng` → `RtlGenRandom`、`GetSystemTimePreciseAsFileTime` → `GetSystemTimeAsFileTime`、`WaitOnAddress` / `WakeByAddress*` → Win7 Keyed Hash + `SRWLOCK`/`CONDITION_VARIABLE`、`CoIncrementMTAUsage` → `CoInitializeEx`、`EventSetInformation`、WinRT 与 WebAuthn 安全降级桩）。
+   - **安全红线**：保留完整 `rustls` TLS 证书与主机名严格校验，保留 WebView2 渲染沙箱，严禁 `--no-sandbox` 或 `--ignore-certificate-errors`。
 
-## 3. 本地检查与构建命令
+3. **完全隔离的安装、协议与用户数据**：
+   - **应用标识**：`com.macro.app.win7`（与正式 Win10+ 客户端 `com.macro.app.prod` 独立）
+   - **安装目录**：`%LOCALAPPDATA%\Programs\MacroWin7`（主程序 `MacroWin7.exe`，卸载程序 `Uninstall-MacroWin7.exe`）
+   - **快捷方式与卸载显示名**：`Macro (Windows 7)`（主窗口标题：`Macro`）
+   - **单实例互斥体**：`Local\com.macro.app.win7.single_instance`
+   - **自定义协议与浏览器回跳**：仅在当前用户 `HKCU\Software\Classes\macro-win7` 注册 `macro-win7://`，绝不触碰 `macro://`。针对服务端 OAuth 重定向白名单，`auth_loopback.rs` 自动在 `127.0.0.1` 临时端口启动一次性本地回调监听，将浏览器授权回跳无感桥接回客户端内部路由。
+   - **自动更新**：桌面自更新与 OTA 热更新通道均显式关闭（`desktop-update.enabled = false`、`auto_apply_update` 关闭）。
+   - **数据目录与权限**：所有离线缓存（`graphql-cache\cache.turso`）、原生 Cookie、日志与 WebView2 用户配置全部收敛在 `D:\MacroData-Win7\<Windows 用户 SID>\`，并通过 `SetNamedSecurityInfoW` 施加受保护 DACL `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;<SID>)`（阻断继承，仅允许当前登录用户与 `SYSTEM` 完全控制）。当 `D:\` 不存在或不可写时，弹出明确简体中文错误提示并退出，绝不静默回退到 `C:\`、`%APPDATA%` 或读取 `D:\MacroData`。
 
-### 跨平台静态兼容门禁与单测（macOS / Linux）
+## 2. 验证命令
 
-```bash
-bash packages/fork/windows7-desktop/scripts/build.sh
-```
+- 仓库静态契约、PE64 导入表扫描器与 WebView2 109 Polyfill 单元测试（无需本地重型编译）：
+  `bash packages/fork/windows7-desktop/scripts/build.sh`
+- Windows 构建机完整打包与静态兼容门禁：
+  `pwsh -File packages/fork/windows7-desktop/scripts/build.ps1`
 
-### Windows 完整构建与 NSIS 安装包生成
+## 3. 干净 Windows 7 SP1 x64 实机/虚拟机验收清单
 
-```powershell
-pwsh -ExecutionPolicy Bypass -File packages/fork/windows7-desktop/scripts/build.ps1
-```
+GitHub Actions 仅完成 x64 安装包构建、SHA256 固化与 PE64/前端静态兼容门禁检查。最终签收必须在已安装 SHA-2 代码签名支持更新（KB4474419 / KB4490628）、TLS 1.2 系统默认启用更新（KB3140245）及 Microsoft Edge WebView2 Evergreen Runtime `109.0.1518.x` 的干净 Windows 7 SP1 x64 实机或虚拟机上逐项执行：
 
-产物位于 `packages/fork/windows7-desktop/dist/`：
-- `Macro-Win7-Preview-0.1.0-x64-setup.exe`（简体中文 NSIS 安装包）
-- `MacroWin7Preview.exe` + `WebView2Loader.dll`
-- `build-manifest.json`（锁定版本与构建元数据清单）
-- `win7-static-compat-report.json`（PE 导入表、Subsystem 6.1、静态 CRT 与 Chromium 109 扫描报告）
-- `verification-summary.json`（静态门禁与 Win7 VM 验收状态）
-- `SHA256SUMS.txt`
-
-## 4. Windows 7 SP1 x64 虚拟机两道关口实机验收步骤
-
-> **前置准备**：在干净的 Windows 7 SP1 x64 虚拟机中挂载可读写的 `D:` 分区，并安装微软官方最终版 WebView2 Runtime `109.0.1518.x` x64（或将 Fixed Version Runtime 109 解压至安装目录下的 `WebView2Runtime-109` 文件夹）。
-
-### 关口 1：最小壳、中文引导与持久化恢复验收
-1. 运行 `Macro-Win7-Preview-0.1.0-x64-setup.exe`，确认安装界面为简体中文，默认安装路径为 `%LOCALAPPDATA%\Programs\MacroWin7Preview`。
-2. 启动 `Macro Win7 Preview`，确认弹出简体中文首次启动引导，核对显示的当前用户 SID 与 `D:\MacroData-Win7\<SID>`。
-3. 在 Windows 命令行执行 `icacls "D:\MacroData-Win7\<SID>"`，确认仅 `NT AUTHORITY\SYSTEM` 与当前登录用户拥有 `(OI)(CI)(F)` 权限且继承已阻断。
-4. 点击右上角「关口 1 自检」，输入自定义中文探针文本并点击「执行双向通信与写盘自检」，确认 JSON 报告返回 `ipc_roundtrip_ok: true`、`persistence_write_read_ok: true`。
-5. 完全退出并重新启动客户端，再次打开「关口 1 自检」，确认启动次数 `+1` 且上次写入的中文探针值完整保留。
-6. 卸载或临时移除 `D:` 盘符后启动客户端，确认弹出简体中文错误提示并退出，且 `C:\`、`%APPDATA%`、`D:\MacroData` 未产生任何新目录。
-
-### 关口 2：独立测试后端邮件收发、离线缓存、草稿恢复与并装隔离验收
-1. 在「环境与登录」中填入独立测试后端 HTTPS 地址（尝试输入生产域名如 `https://macro.com` 应被中文安全拦截），使用浏览器授权返回（或测试账号登录）完成登录。
-2. **收件与附件下载**：点击「刷新同步」拉取收件箱会话，点开带附件邮件查看正文并下载保存附件。
-3. **断网读缓存**：断开 VM 网卡，重启客户端，确认顶部显示离线横幅，已缓存的邮件列表与已打开过的邮件正文均可离线正常阅读。
-4. **草稿重启恢复**：断网或联网状态下点击「写邮件」，填写收件人、主题、正文并添加本地附件，等待 1 秒后直接结束进程；重新启动客户端进入「本地草稿」，确认草稿与附件完整恢复。
-5. **断网发送与重连幂等补发**：保持 VM 断网，点击草稿的「发送邮件」，确认进入「发件队列（离线排队中）」；恢复 VM 网络连接并点击「立即重连同步」（或触发自动联网事件），确认队列状态变为「已成功发送」，且测试收件箱仅收到 **1 封**邮件（无重复投递）。
-6. **并装与卸载互不干扰**：在同一台机器同时安装现有客户端与 `Macro Win7 Preview`，同时运行两者，随后运行 `Uninstall-MacroWin7Preview.exe` 卸载试验版，确认现有客户端的程序目录、快捷方式、`macro://` 协议与 `D:\MacroData` 数据毫发无损。
+1. 安装 `Macro-windows7-x64-setup.exe`、启动客户端、核验简体中文首次引导、完成浏览器账号授权回跳登录、退出重启客户端后保持已登录状态。
+2. 使用授权验收账号实际执行收信、发信、回复全部与转发，在对端邮箱核对投递内容、收件人与线程归属一致。
+3. 上传常见附件发送并从收到的邮件下载打开附件，核对文件字节大小、SHA256 与内容完整无损。
+4. 断开网络后仍可正常打开并阅读已缓存邮件线程；离线编辑带附件草稿，退出并重启客户端后草稿正文与附件完整恢复。
+5. 离线点击发送进入发件队列，恢复网络连接后自动完成补发，对端仅收到唯一一封邮件（幂等无重复投递）。
+6. 在同一台机器或对照环境验证与正式 Windows 客户端并装、同时启动、分别卸载互不影响（注册表、快捷方式、`macro://` 协议与 `D:\MacroData` 零污染）。
