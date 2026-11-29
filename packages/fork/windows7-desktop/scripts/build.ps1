@@ -143,7 +143,7 @@ $setupName = "Macro-Win7-Preview-$appVersion-x64-setup.exe"
 $setupOut = Join-Path $distDir $setupName
 $nsiScript = Join-Path $moduleDir "installer\macro-win7-preview.nsi"
 
-& $makensisPath "/DAPP_VERSION=$appVersion" "/DSTAGE_DIR=$stageDir" "/DOUT_SETUP_PATH=$setupOut" $nsiScript
+& $makensisPath "/INPUTCHARSET" "UTF8" "/DAPP_VERSION=$appVersion" "/DSTAGE_DIR=$stageDir" "/DOUT_SETUP_PATH=$setupOut" $nsiScript
 if ($LASTEXITCODE -ne 0 -or !(Test-Path $setupOut)) {
     throw "NSIS installer build failed."
 }
