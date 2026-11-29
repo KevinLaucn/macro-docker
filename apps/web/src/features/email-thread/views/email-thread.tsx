@@ -44,9 +44,10 @@ export function EmailThreadView(props: EmailThreadViewProps) {
     restore: (draft) => {
       context.drafts.restoreDraftForMessage(draft);
       if (!draft.replying_to_id) return;
-      if (isTouchDevice())
+      // PRIVATE-HOOK: email_reply_dialog:restore
+      const active = context.mobileReplyComposer.messageId();
+      if (!active || active === draft.replying_to_id)
         context.mobileReplyComposer.openForMessage(draft.replying_to_id);
-      else context.messages.setReplyingToMessageId(draft.replying_to_id);
     },
     reportError: viewContext.compose.notices.reportError,
   });
@@ -63,23 +64,14 @@ export function EmailThreadView(props: EmailThreadViewProps) {
     leaveHiddenChip,
     setUserOpenedMiddle,
   } = navigation;
-  const {
-    info: emailReplyInfo,
-    inFlow: replyInputInFlow,
-    mobileMessage: mobileBottomReplyMessage,
-  } = createThreadReplyArea({
-    threadId: props.threadId,
-    isTouch: threadContext.isTouch,
-    messages: context.messages.list,
-    allMessages: context.messages.unfiltered,
-    canCompose: () => context.permissions().canReply,
-    drafts: context.drafts,
-    bottomReply: {
-      open: context.messages.bottomReplyOpen,
-      setOpen: context.messages.setBottomReplyOpen,
-    },
-    mobileReply: context.mobileReplyComposer,
-  });
+  const { info: emailReplyInfo, mobileMessage: mobileBottomReplyMessage } =
+    createThreadReplyArea({
+      messages: context.messages.list,
+      allMessages: context.messages.unfiltered,
+      canCompose: () => context.permissions().canReply,
+      drafts: context.drafts,
+      mobileReply: context.mobileReplyComposer,
+    });
   return (
     <Show when={!threadContext.viewerLoading()}>
       <Switch>
@@ -150,7 +142,12 @@ export function EmailThreadView(props: EmailThreadViewProps) {
                         <EmailThreadTitle
                           onCopy={viewContext.copySubject}
                           // PRIVATE-HOOK: email_translation:thread-title
-                          title={getTranslatedThreadTitle(props.threadId(), title()) ?? ''}
+                          title={
+                            getTranslatedThreadTitle(
+                              props.threadId(),
+                              title()
+                            ) ?? ''
+                          }
                           copyReveal="hover"
                           trailing={props.titleTrailing}
                           class="text-2xl"
@@ -178,7 +175,7 @@ export function EmailThreadView(props: EmailThreadViewProps) {
                     navigation.setMarkdownDomRef(el);
                   }}
                   title={props.title}
-                  underScrollsBottom={!replyInputInFlow()}
+                  underScrollsBottom
                   showMiddleMessages={showMiddleMessages()}
                   hiddenChipFocused={context.messages.hiddenChipFocused()}
                   allowRowHover={!keyboardSelecting()}
@@ -202,13 +199,10 @@ export function EmailThreadView(props: EmailThreadViewProps) {
                   />
                 )}
               </Show>
-              <Show when={isTouchDevice()}>
-                <MobileEmailCompose
-                  markdownDomRef={(el) => {
-                    navigation.setMarkdownDomRef(el);
-                  }}
-                />
-              </Show>
+              {/* PRIVATE-HOOK: email_reply_dialog:mount */}
+              <MobileEmailCompose
+                markdownDomRef={(el) => navigation.setMarkdownDomRef(el)}
+              />
             </div>
           </EmailFormContextProvider>
         </Match>

@@ -12,59 +12,36 @@ function setup(permissions = { isOwner: true, canReply: true }) {
     permissions: () => permissions,
     replyRequest: { set: vi.fn() },
     mobileReplyComposer: { openForMessage: vi.fn() },
-    messages: {
-      setBottomReplyOpen: vi.fn(),
-      setExpandedBodyId: vi.fn(),
-      setFocused: vi.fn(),
-      setReplyingToMessageId: vi.fn(),
-    },
   };
   return { ctx, state: ctx as unknown as EmailThreadState };
 }
 
 describe('openEmailReplyComposerForMessage', () => {
-  // Tablets are touch at desktop widths. The inline reply input never renders
-  // on touch, so replying there must open the full-screen composer.
-  it('opens the full-screen composer on touch', () => {
-    const { ctx, state } = setup();
-
-    openEmailReplyComposerForMessage({
-      ctx: state,
-      isTouch: true,
-      message: message('last'),
-      replyType: 'reply-all',
-      isLastMessage: true,
-    });
-
-    expect(ctx.replyRequest.set).toHaveBeenCalledWith('last', 'reply-all');
-    expect(ctx.mobileReplyComposer.openForMessage).toHaveBeenCalledWith('last');
-    expect(ctx.messages.setBottomReplyOpen).not.toHaveBeenCalled();
-  });
-
-  it('opens the inline reply input without touch', () => {
-    const { ctx, state } = setup();
-
-    openEmailReplyComposerForMessage({
-      ctx: state,
-      isTouch: false,
-      message: message('last'),
-      replyType: 'forward',
-      isLastMessage: true,
-    });
-
-    expect(ctx.mobileReplyComposer.openForMessage).not.toHaveBeenCalled();
-    expect(ctx.messages.setBottomReplyOpen).toHaveBeenCalledWith(true);
-  });
+  it.each(['reply', 'reply-all', 'forward'] as const)(
+    'opens the same composer for %s on the requested message',
+    (replyType) => {
+      const { ctx, state } = setup();
+      expect(
+        openEmailReplyComposerForMessage({
+          ctx: state,
+          message: message('target'),
+          replyType,
+        })
+      ).toBe(true);
+      expect(ctx.replyRequest.set).toHaveBeenCalledWith('target', replyType);
+      expect(ctx.mobileReplyComposer.openForMessage).toHaveBeenCalledWith(
+        'target'
+      );
+    }
+  );
 
   it('lets an edit recipient of a shared thread reply but not forward', () => {
     const { ctx, state } = setup({ isOwner: false, canReply: true });
     const open = (replyType: 'reply-all' | 'forward') =>
       openEmailReplyComposerForMessage({
         ctx: state,
-        isTouch: false,
         message: message('last'),
         replyType,
-        isLastMessage: true,
       });
 
     expect(open('forward')).toBe(false);
@@ -78,10 +55,8 @@ describe('openEmailReplyComposerForMessage', () => {
 
     const opened = openEmailReplyComposerForMessage({
       ctx: state,
-      isTouch: true,
       message: message('last'),
       replyType: 'reply-all',
-      isLastMessage: true,
     });
 
     expect(opened).toBe(false);

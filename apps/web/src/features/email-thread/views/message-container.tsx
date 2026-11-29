@@ -1,6 +1,5 @@
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
-import { FloatingInputLoader } from '@core/component/FloatingInputLoader';
-import { createMemo, createSignal, Match, Show, Switch } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import type { EmailMessageAction } from '../../email-message/components/message-actions';
 import { isPersonalMessage } from '../../email-message/core/is-personal-message';
 import { EmailMessageView } from '../../email-message/views/email-message';
@@ -17,7 +16,6 @@ import {
   scrollFocusedCardIntoView,
 } from '../primitives/scroll-to-message';
 import { BottomReplyButtons } from './bottom-reply-buttons';
-import { ThreadReplyInput } from './thread-reply-input';
 
 interface MessageContainerProps {
   message: EmailMessage;
@@ -44,56 +42,12 @@ export function MessageContainer(props: MessageContainerProps) {
     return draft;
   });
 
-  const [showReplyInternal, setShowReplyInternal] =
-    createSignal<boolean>(false);
-
-  const showReply = () =>
-    showReplyInternal() ||
-    context.messages.replyingToMessageId() === props.message.db_id;
-
-  const showInlineReplyInput = createMemo(() => {
-    if (isTouchDevice()) return false;
-    if (!props.isLastMessage) return showReply() || !!draftChild();
-    return context.messages.bottomReplyOpen() || !!draftChild();
-  });
-
-  const showDesktopLastReplyControls = createMemo(
-    () =>
-      props.isLastMessage &&
-      !!props.message.db_id &&
-      !isTouchDevice() &&
-      context.drafts.initialDraftsSettled()
-  );
-
-  // Touch replies open full screen, so a saved one would otherwise be invisible.
-  const touchDraft = () =>
-    isTouchDevice() && context.permissions().canReply
-      ? draftChild()
-      : undefined;
-
-  const showInlineReplyArea = createMemo(
-    () =>
-      context.permissions().canReply &&
-      (showInlineReplyInput() || showDesktopLastReplyControls())
-  );
-
-  const setShowReply = (value: boolean | ((prev: boolean) => boolean)) => {
-    const newValue =
-      typeof value === 'function' ? value(showReplyInternal()) : value;
-    setShowReplyInternal(newValue);
-    if (
-      !newValue &&
-      context.messages.replyingToMessageId() === props.message.db_id
-    ) {
-      context.messages.setReplyingToMessageId(undefined);
-    }
-    // Reply/Reply-All/Forward actions on the last message open the bottom
-    // reply input (the inline reply only renders for non-last messages).
-    if (props.isLastMessage) {
-      context.messages.setBottomReplyOpen(newValue);
-    }
-  };
-
+  const showDesktopLastReplyControls = () =>
+    context.permissions().canReply &&
+    props.isLastMessage &&
+    !!props.message.db_id &&
+    !isTouchDevice() &&
+    context.drafts.initialDraftsSettled();
   const hiddenActions = () => {
     const hidden: EmailMessageAction[] = [];
     const showReplyAll = offersReplyAll(
@@ -165,14 +119,12 @@ export function MessageContainer(props: MessageContainerProps) {
                 ctx: context,
                 message: props.message,
                 replyType,
-                isLastMessage: props.isLastMessage,
-                setShowReply,
-                isTouch: threadContext.isTouch(),
               })
           : undefined
       }
     >
-      <Show when={touchDraft()}>
+      {/* PRIVATE-HOOK: email_reply_dialog:draft-preview */}
+      <Show when={context.permissions().canReply && draftChild()}>
         {(draft) => (
           <div class="-mx-4 mt-3 border-t border-edge-muted px-4">
             <DraftReplyPreview
@@ -186,32 +138,9 @@ export function MessageContainer(props: MessageContainerProps) {
           </div>
         )}
       </Show>
-      <Show when={showInlineReplyArea()}>
-        <div class="relative -mx-4 mb-0 border-t border-edge-frame mt-4">
-          <Show when={props.isLastMessage && !isTouchDevice()}>
-            <FloatingInputLoader
-              isLoading={context.query.isFetching}
-              loadingText="Loading messages"
-            />
-          </Show>
-          <div class="px-4">
-            <Switch>
-              <Match when={showInlineReplyInput()}>
-                <ThreadReplyInput
-                  replyingTo={() => props.message}
-                  setShowReply={setShowReply}
-                  draft={draftChild()}
-                  markdownDomRef={
-                    props.isLastMessage ? props.markdownDomRef : undefined
-                  }
-                  unframed
-                />
-              </Match>
-              <Match when={props.isLastMessage && !isTouchDevice()}>
-                <BottomReplyButtons lastMessage={props.message} />
-              </Match>
-            </Switch>
-          </div>
+      <Show when={showDesktopLastReplyControls()}>
+        <div class="relative -mx-4 mt-4 border-t border-edge-frame px-4">
+          <BottomReplyButtons lastMessage={props.message} />
         </div>
       </Show>
     </EmailMessageView>

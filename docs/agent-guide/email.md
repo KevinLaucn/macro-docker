@@ -2,12 +2,12 @@
 
 ## Thread motion
 
-Message cards animate their height when expanding or collapsing a message or
-its inline reply draft. Hidden messages unfold with the shared collapse
+Message cards animate their height when expanding or collapsing a message
+or its saved draft preview. Hidden messages unfold with the shared collapse
 transition. Check repeated toggles during motion: the card should continue from
 its visible height and settle to natural sizing, with no clipped editor or
 attachments. Resizing the viewport and enabling reduced motion should settle
-immediately. Touch replies keep their existing drawer behavior.
+immediately. Replies open in a separate dialog.
 
 For an isolated check without account data, open
 `/src/features/email-message/browser-test/motion.html` on the Vite server. It
@@ -806,12 +806,12 @@ new thread or clear its highlight. Closing the split cancels pending positioning
 The thread's **Share** dialog forwards it to people or channels at **Can edit**
 by default; its access dropdown also offers **Can view**, and the People tab
 changes an existing recipient between the two. Edit lets a recipient reply:
-they get Reply, Reply all, and the inline reply box, sending from an inbox of
+they get Reply, Reply all, and the reply dialog, sending from an inbox of
 their own (their primary unless they pick another in From), never the owner's.
 Forward stays with the owner, since it re-sends attachments held in the
 owner's inbox. The reply starts a thread in their inbox and threads under the original
 for every other participant through `In-Reply-To`/`References`; the owner's
-thread is untouched. View recipients read without a reply box, and only the
+thread is untouched. View recipients have read-only access, and only the
 owner keeps tags and side-panel edits. To verify, share a thread from one
 account at each level, open it from a second account under Shared, reply at
 edit, and check the reply arrives in the first account's conversation.
@@ -841,24 +841,16 @@ someone Reply doesn't: a To or Cc recipient other than the sender and the
 inbox the reply sends from (with its aliases). A reply to a message that inbox
 sent already goes to everyone, so it has no Reply all; a message from another
 of the viewer's inboxes counts as someone else's, as it does in the composer.
-Replies appear inline on desktop and in a full-screen composer on touch devices,
-including tablets. Reply, Reply all, and Forward use the same grouped header
-actions as new email: attach, schedule, and send. The schedule clock matches
-Attach's touch icon size. The Back control returns to the thread; when a reply
-has content, choose Save Draft or Delete Draft. Escape
-and Android Back follow the same close flow, including Escape with a header
-button focused. Closing an empty reply discards its local/server draft and
-removes its Draft preview from the thread. Saving must finish before leaving;
-a failed local save keeps the composer and draft options open. The message list
-stays mounted underneath so closing a reply preserves its scroll position.
-On touch, a saved reply shows as a **Draft** row with its opening words under the
-message it answers (which stays expanded); tapping it reopens the draft.
-Opening a thread whose last message has a reply draft opens the composer once;
-after Back → Save Draft it stays closed while the save finishes, until the
-**Draft** row is tapped or the thread is opened again.
-On desktop, a saved reply that reappears with its thread (opening it, stepping
-to it with j/k, the reading pane following the list) stays unfocused, so the
-next j moves on instead of typing into it; `r` or a click continues it.
+Reply, Reply all, and Forward open a centered dialog in the desktop browser
+and app. Narrow windows use a full-screen composer. The editor keeps its
+recipient, attachment, signature, scheduling, and send controls. The desktop
+close button saves a nonempty reply and closes the dialog. The full-screen
+Back control offers Save Draft and Delete Draft. Closing with a save waits
+for local persistence. A failed local save keeps the editor open.
+A saved **Draft** preview appears under the message it answers. Open it to
+continue editing. Browsing a thread with a draft leaves the dialog closed.
+Undo Send reopens the original reply if its thread is current and no other
+reply is open. The message list stays mounted underneath.
 Desktop draft bodies and app-controlled message text use 15px, matching channels.
 HTML messages with preserved sender typography retain their explicit sizes.
 Desktop reply actions sit together at the bottom right: discard, attach, schedule,
@@ -1530,8 +1522,8 @@ gives the full send time, with secondary **View message** on the left and primar
 **Undo** on the right in their own row below it; a rescheduled email shows
 **Email rescheduled** with **View message**. Undo cancels the captured draft in
 the captured inbox and restores its editable body, envelope, and attachments; it must
-not overwrite a newer reply. View message opens the scheduled thread, or scrolls an
-inline reply back into view.
+not overwrite a newer reply. View message opens the scheduled thread or
+brings the mounted editor into view.
 The Email view's **Scheduled** tab lists only server-confirmed scheduled drafts,
 soonest first across the selected inboxes, as ordinary email rows: the recipients,
 subject, and snippet, with a clock-and-time badge (for example **Tomorrow, 2:12

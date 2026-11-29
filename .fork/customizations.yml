@@ -772,3 +772,37 @@ customizations:
   tests:
   - conventions
   - workflow-lint
+- id: EMAIL-REPLY-DIALOG-001
+  title: Shared email reply dialog
+  rationale: Route reply actions through a fork-owned dialog while preserving the original editor and draft lifecycle.
+  risk: medium
+  paths:
+  - packages/fork/email-reply-dialog/**
+  - apps/web/src/features/email-thread/**
+  - apps/web/src/features/email-compose/**
+  - apps/web/src/index.css
+  - docs/agent-guide/email.md
+  - docs/architecture/email.md
+  owned_paths:
+  - apps/web/src/features/email-compose/browser-test/recipient-hotkeys-fixture.tsx
+  - apps/web/src/features/email-compose/views/reply-input.tsx
+  - apps/web/src/features/email-thread/primitives/email-thread-state.test.ts
+  - apps/web/src/features/email-thread/primitives/email-thread-state.ts
+  - apps/web/src/features/email-thread/primitives/reply-actions.test.ts
+  - apps/web/src/features/email-thread/primitives/reply-actions.ts
+  - apps/web/src/features/email-thread/primitives/thread-navigation.test.ts
+  - apps/web/src/features/email-thread/primitives/thread-navigation.ts
+  - apps/web/src/features/email-thread/primitives/thread-reply-area.test.ts
+  - apps/web/src/features/email-thread/primitives/thread-reply-area.ts
+  - apps/web/src/features/email-thread/views/bottom-reply-buttons.tsx
+  - apps/web/src/features/email-thread/views/email-thread.tsx
+  - apps/web/src/features/email-thread/views/message-container.tsx
+  - apps/web/src/features/email-thread/views/mobile-email-compose.test.tsx
+  - apps/web/src/features/email-thread/views/mobile-email-compose.tsx
+  - apps/web/src/features/email-thread/views/thread-reply-input.tsx
+  - apps/web/src/index.css
+  - docs/agent-guide/email.md
+  - docs/architecture/email.md
+  tests:
+  - conventions
+  - web

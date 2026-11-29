@@ -72,11 +72,9 @@ export function BottomReplyButtons(props: {
       const messageId = props.lastMessage.db_id;
       if (!messageId) return;
       openEmailReplyComposerForMessage({
-        isTouch: viewContext.thread.isTouch(),
         ctx,
         message: props.lastMessage,
         replyType: type,
-        isLastMessage: true,
       });
     });
 

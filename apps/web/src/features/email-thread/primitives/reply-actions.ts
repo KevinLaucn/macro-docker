@@ -7,7 +7,6 @@ import { canReplyAll } from '@app/features/email-compose/core/recipient-conversi
 import type { ReplyType } from '@app/features/email-compose/core/reply-type';
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
 
-import type { Setter } from 'solid-js';
 import type { EmailThreadState } from './email-thread-state';
 
 /**
@@ -30,14 +29,8 @@ export function offersReplyAll(
 
 export function openEmailReplyComposerForMessage(args: {
   ctx: EmailThreadState;
-  /** Touch layouts reply in the full-screen composer; the inline reply input only
-   * renders for non-touch. Phone width alone is not the gate: tablets are
-   * touch at desktop widths. */
-  isTouch: boolean;
   message: EmailMessage;
   replyType: ReplyType;
-  isLastMessage?: boolean;
-  setShowReply?: Setter<boolean>;
 }) {
   const messageId = args.message.db_id;
   if (!messageId) return false;
@@ -54,23 +47,7 @@ export function openEmailReplyComposerForMessage(args: {
   // the registry key includes a seed only the composer knows.
   args.ctx.replyRequest.set(messageId, args.replyType);
 
-  if (args.isTouch) {
-    args.ctx.mobileReplyComposer.openForMessage(messageId);
-    return true;
-  }
-
-  if (args.setShowReply) {
-    args.setShowReply(true);
-    return true;
-  }
-
-  if (args.isLastMessage) {
-    args.ctx.messages.setBottomReplyOpen(true);
-  } else {
-    args.ctx.messages.setExpandedBodyId(messageId, true);
-    args.ctx.messages.setFocused(messageId);
-    args.ctx.messages.setReplyingToMessageId(messageId);
-  }
-
+  // PRIVATE-HOOK: email_reply_dialog:open
+  args.ctx.mobileReplyComposer.openForMessage(messageId);
   return true;
 }

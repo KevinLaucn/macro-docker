@@ -65,8 +65,9 @@ may import a block package, `@core/block`, or block-related signal modules.
 - `email-compose/email-compose.tsx` supplies the production compose context and split-host
   callbacks to `views/email-compose.tsx`. Desktop mounts it in the Email view's
   `mail-compose` route (`email-view/components/EmailComposeRouteView.tsx`);
-  touch keeps the `email-compose` component split. Inline replies use
-  `views/reply-input.tsx` with explicit capabilities and a reply session.
+  touch keeps the `email-compose` component split. The reply dialog in
+  `packages/fork/email-reply-dialog` hosts `views/reply-input.tsx` with
+  explicit capabilities and a reply session.
   `email-thread/views/thread-reply-input.tsx` owns the keyed reply lifetime;
   `email-compose/primitives/reply-composer.ts` owns the compose workflow.
 - `block-email/EmailBlockAdapter.tsx` translates block focus, keyboard scope,
