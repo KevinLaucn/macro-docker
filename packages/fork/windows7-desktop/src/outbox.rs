@@ -453,12 +453,12 @@ mod tests {
     fn recovers_draft_across_restart_and_resends_on_reconnect_without_duplication() {
         let temp = tempfile::tempdir().unwrap();
         let base = temp.path().join("MacroData-Win7");
-        let sid = "S-1-5-21-10-20-30-1001";
+        let sid = crate::win32_security::current_user_sid().unwrap();
         let attachment_file = temp.path().join("sample.txt");
         std::fs::write(&attachment_file, b"hello win7").unwrap();
 
         // 1. Save draft and enqueue while offline
-        let store1 = IsolatedStorage::initialize_under_root(&base, sid).unwrap();
+        let store1 = IsolatedStorage::initialize_under_root(&base, &sid).unwrap();
         let outbox1 = OutboxCoordinator::new(store1);
         let saved_draft = outbox1
             .save_draft(LocalDraft {
@@ -501,7 +501,7 @@ mod tests {
         assert_eq!(*transport.actual_provider_deliveries.borrow(), 0);
 
         // 2. Simulate process restart: draft and queued item both survive!
-        let store2 = IsolatedStorage::initialize_under_root(&base, sid).unwrap();
+        let store2 = IsolatedStorage::initialize_under_root(&base, &sid).unwrap();
         let outbox2 = OutboxCoordinator::new(store2);
         assert_eq!(outbox2.list_drafts().unwrap().len(), 1);
         assert_eq!(outbox2.list_outbox().unwrap().len(), 1);

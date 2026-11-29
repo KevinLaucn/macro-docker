@@ -251,9 +251,9 @@ mod tests {
     fn persists_state_encrypted_session_and_survives_restart() {
         let temp = tempfile::tempdir().unwrap();
         let base = temp.path().join("MacroData-Win7");
-        let sid = "S-1-5-21-1000-2000-3000-1001";
+        let sid = crate::win32_security::current_user_sid().unwrap();
 
-        let store1 = IsolatedStorage::initialize_under_root(&base, sid).unwrap();
+        let store1 = IsolatedStorage::initialize_under_root(&base, &sid).unwrap();
         let mut st1 = store1.record_boot_and_load_state().unwrap();
         assert_eq!(st1.boot_count, 1);
         st1.gate1_probe_value = "重启持久化验证通过-001".to_string();
@@ -269,7 +269,7 @@ mod tests {
             .unwrap();
 
         // Simulate app restart
-        let store2 = IsolatedStorage::initialize_under_root(&base, sid).unwrap();
+        let store2 = IsolatedStorage::initialize_under_root(&base, &sid).unwrap();
         let st2 = store2.record_boot_and_load_state().unwrap();
         assert_eq!(st2.boot_count, 2);
         assert_eq!(st2.gate1_probe_value, "重启持久化验证通过-001");
