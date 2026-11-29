@@ -6,8 +6,11 @@ fn main() {
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let target_env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
-    if target_os == "windows" && target_env == "msvc" {
-        // Scope Subsystem 6.01 strictly to the final GUI binary so host build.rs scripts keep CONSOLE subsystem.
+    let profile = std::env::var("PROFILE").unwrap_or_default();
+    if target_os == "windows" && target_env == "msvc" && profile == "release" {
+        // Apply Win7 GUI subsystem 6.01 + Rust's standard CRT entrypoint strictly on release binary
+        // so `cargo test` harness binaries remain CONSOLE subsystem and link cleanly.
         println!("cargo:rustc-link-arg-bin=MacroWin7Preview=/SUBSYSTEM:WINDOWS,6.01");
+        println!("cargo:rustc-link-arg-bin=MacroWin7Preview=/ENTRY:mainCRTStartup");
     }
 }
