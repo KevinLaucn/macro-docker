@@ -2,27 +2,27 @@
 
 ## What it is
 
-Isolated Windows 7 SP1 x64 experimental mail client (`Macro Win7 Preview`, `com.macro.app.win7.preview`). Targets the Rust 1.77.2 Win7 Tier-1 floor, static VC Runtime (`+crt-static`), PE Subsystem `6.01`, and Microsoft Edge WebView2 `109.0.1518.x` (`WebView2Loader.dll` `1.0.1518.46`).
+Formal Macro Windows 7 SP1 x64 desktop client (`Macro (Windows 7)`, app ID `com.macro.app.win7`, baseline `main` commit `f10f206963b6a03edfbacb2a4050d71f1720dd4c`). Directly reuses the official `apps/web` frontend and `apps/web/tauri/src-tauri` (`app_lib`) native host, adding only Windows 7 SP1 x64 PE/CRT/WebView2 109 compatibility shims and isolated storage (`D:\MacroData-Win7\<SID>`).
 
 ## Start here
 
-- `src/main.rs`: Win7 DPI probe, isolated single-instance mutex, Chinese fatal dialog on unavailable `D:\MacroData-Win7\<SID>`
-- `src/storage.rs`: Protected DACL (`SYSTEM` + current user SID only), DPAPI session encryption, atomic JSON persistence
-- `src/outbox.rs`: Crash-resilient local drafts and idempotent outbox recovery across network drops
-- `scripts/check_win7_compat.py`: Static PE64 import/subsystem/CRT inspector and Chromium 109 JS/CSS gate
+- `vite.win7.config.ts` & `polyfills/win7-webview109-init.js`: Builds `apps/web` for WebView2 109 (`chrome109`), injects ES2023+/ES2024 intrinsics, runtime CSSOM `oklch()`/`oklab()`/`color-mix()` conversion, and OAuth loopback bridge
+- `src-tauri-win7/`: Standalone Cargo workspace wrapping `apps/web/tauri/src-tauri` (`default-features = false`), static CRT (`+crt-static`), PE Subsystem `6.01`, COFF `win7_shims.c` thunks, DACL-isolated `D:\MacroData-Win7\<SID>`, and `auth_loopback.rs`
+- `installer/macro-win7.nsi`: Simplified Chinese NSIS x64 installer verifying SP1, `D:\` writability, and WebView2 109 (`109.0.1518.x`)
+- `scripts/check_win7_compat.py`: Static PE64 import/CRT/subsystem verifier and WebView2 109 frontend bundle inspector
 
 ## Scope
 
-- Owns: All Windows 7 SP1 x64 client host code, Chromium-109-compatible Chinese mail UI, NSIS installer, and static compatibility checks
-- Not here: Windows 10+ Tauri desktop client → `packages/fork/windows-desktop`; shared web bundle → `apps/web`
+- Owns: All Windows 7 SP1 x64 compatibility wrappers, polyfills, C COFF shims, NSIS installer, and static/unit verification tests
+- Not here: Official web UI/mail business logic → `apps/web`; shared Tauri host & cache plugins → `apps/web/tauri`; Windows 10+ packaging → `packages/fork/windows-desktop`
 
 ## Checks
 
 - `bash packages/fork/windows7-desktop/scripts/build.sh`
-- On Windows builder: `pwsh -File packages/fork/windows7-desktop/scripts/build.ps1`
+- On Windows CI runner: `pwsh -File packages/fork/windows7-desktop/scripts/build.ps1`
 
 ## Gotchas
 
-- Do not upgrade `rust-toolchain.toml` past `1.77.2`: Rust 1.78+ `std` imports Win10-only `ProcessPrng` and `WaitOnAddress`.
-- Never fall back to `C:\`, `%APPDATA%`, or `D:\MacroData` when `D:\MacroData-Win7\<SID>` fails; surface a Chinese error and exit.
-- Never register `macro://`, disable Chromium sandbox, or skip `rustls` TLS certificate verification.
+- Never duplicate mail UI, send/receive logic, or GraphQL/Turso cache code here; always reuse `apps/web` and `apps/web/tauri/src-tauri`.
+- Never fall back to `C:\`, `%APPDATA%`, or `D:\MacroData` when `D:\MacroData-Win7\<SID>` is unavailable; display the Simplified Chinese fatal error dialog and exit.
+- Never register `macro://`, carry `Preview` branding, disable Chromium sandbox, or bypass TLS certificate verification.

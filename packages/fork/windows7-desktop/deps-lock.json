@@ -1,34 +1,43 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "baseline_main_sha": "f10f206963b6a03edfbacb2a4050d71f1720dd4c",
+  "poc_reference_branch": "codex/win7-client-poc",
+  "poc_reference_sha": "c13d7ff9b2d5e4e346980e6a136ff5661cc4d93b",
   "target_os": "Windows 7 SP1 x64 (NT 6.1 Build 7601)",
   "app": {
-    "name": "Macro Win7 Preview",
-    "id": "com.macro.app.win7.preview",
-    "protocol_scheme": "macro-win7-preview",
-    "single_instance_mutex": "Local\\com.macro.app.win7.preview.single_instance",
-    "data_root": "D:\\MacroData-Win7"
+    "product_name": "Macro Win7",
+    "window_title": "Macro",
+    "shortcut_name": "Macro (Windows 7)",
+    "exe_name": "MacroWin7.exe",
+    "id": "com.macro.app.win7",
+    "protocol_scheme": "macro-win7",
+    "single_instance_mutex": "Local\\com.macro.app.win7.single_instance",
+    "install_dir": "$LOCALAPPDATA\\Programs\\MacroWin7",
+    "data_root": "D:\\MacroData-Win7",
+    "backend_origin": "https://chat.chnprints.com",
+    "auto_update_enabled": false
   },
-  "rust_toolchain": {
-    "channel": "1.77.2",
-    "target": "x86_64-pc-windows-msvc",
+  "toolchain": {
+    "rust_channel": "1.94.0",
+    "rust_target": "x86_64-pc-windows-msvc",
     "crt_linkage": "static (+crt-static)",
     "pe_subsystem_version": "6.01",
-    "rationale": "Rust 1.77.2 is the final official Tier-1 release supporting Windows 7 SP1 without importing Win10-only ProcessPrng or WaitOnAddress."
+    "win7_shim_library": "win7_shims.lib (static COFF __imp_* thunks for Win8/10 symbols)"
   },
-  "webview2_sdk": {
-    "package": "Microsoft.Web.WebView2",
-    "version": "1.0.1518.46",
-    "chromium_milestone": 109,
-    "nuget_url": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.1518.46/microsoft.web.webview2.1.0.1518.46.nupkg",
-    "nupkg_sha256": "63020b2d569d09a2098ae1ca20dd4cc281885f794aa00fc8812c6ab52dd49618",
-    "loader_dll_relpath": "build/native/x64/WebView2Loader.dll",
-    "loader_dll_sha256": "cdd25193bb80a1128f9cd9867e901f9a9d746d8e49a82a326babd0abce07da05"
+  "frontend": {
+    "source": "apps/web (shared official frontend)",
+    "vite_config": "packages/fork/windows7-desktop/vite.win7.config.ts",
+    "js_target": "chrome109",
+    "css_target": "chrome109 (LightningCSS + runtime OKLCH/OKLab/color-mix CSSOM resolver)",
+    "runtime_polyfill": "packages/fork/windows7-desktop/polyfills/win7-webview109-init.js"
   },
-  "webview2_runtime_win7_reference": {
-    "supported_branch": "109.0.1518.x",
+  "webview2": {
+    "supported_win7_runtime_branch": "109.0.1518.x",
     "minimum_version": "109.0.1518.0",
-    "maximum_major_on_win7": 109,
-    "official_doc": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-supported-operating-systems",
-    "notes": "Chromium/WebView2 109 is the final branch supported by Microsoft on Windows 7 SP1 x64. Fixed Version Runtime 109.0.1518.x can be placed under <AppDir>\\WebView2Runtime-109 or installed system-wide."
+    "sdk_nuget_package": "Microsoft.Web.WebView2",
+    "sdk_version": "1.0.1518.46",
+    "nupkg_url": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.1518.46/microsoft.web.webview2.1.0.1518.46.nupkg",
+    "nupkg_sha256": "63020b2d569d09a2098ae1ca20dd4cc281885f794aa00fc8812c6ab52dd49618",
+    "loader_dll_sha256": "cdd25193bb80a1128f9cd9867e901f9a9d746d8e49a82a326babd0abce07da05"
   }
 }
