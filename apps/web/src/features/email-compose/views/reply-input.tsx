@@ -83,6 +83,7 @@ type ReplyInputViewProps = Omit<
   markdownDomRef?: (ref: HTMLDivElement) => void | HTMLDivElement;
   unframed?: boolean;
   mobileCompose?: {
+    fullscreen?: Accessor<boolean>;
     portalMount: Accessor<HTMLDivElement | undefined>;
     onClose: () => void;
     registerClose: (handler: () => void) => void;
@@ -240,15 +241,6 @@ function LoadedReplyInputView(props: ReplyInputViewProps) {
     });
   };
   const [draftBackMenuOpen, setDraftBackMenuOpen] = createSignal(false);
-  const requestClose = () => {
-    // The full-screen dialog owns Escape; dismiss the nested draft choices first.
-    if (draftBackMenuOpen()) {
-      setDraftBackMenuOpen(false);
-      return;
-    }
-    if (collectDraft()) setDraftBackMenuOpen(true);
-    else fireAndForget(deleteDraftAndReset(), 'email-compose');
-  };
   const saveAndClose = async () => {
     try {
       await state.flushLocal();
@@ -258,6 +250,20 @@ function LoadedReplyInputView(props: ReplyInputViewProps) {
     }
     setDraftBackMenuOpen(false);
     props.mobileCompose?.onClose();
+  };
+  const requestClose = () => {
+    // Dismiss the nested draft choices before closing the full-screen editor.
+    if (draftBackMenuOpen()) {
+      setDraftBackMenuOpen(false);
+      return;
+    }
+    if (!collectDraft()) {
+      fireAndForget(deleteDraftAndReset(), 'email-compose');
+    } else if (isMobileCompose()) {
+      setDraftBackMenuOpen(true);
+    } else {
+      fireAndForget(saveAndClose(), 'email-compose');
+    }
   };
   const reloadForRecovery = async () => {
     try {
@@ -269,9 +275,12 @@ function LoadedReplyInputView(props: ReplyInputViewProps) {
     reloadApp('user_recovery');
   };
   onMount(() => props.mobileCompose?.registerClose(requestClose));
-  const isMobileCompose = () => props.mobileCompose !== undefined;
+  // PRIVATE-HOOK: email_reply_dialog:layout
+  const hasReplyDialog = () => props.mobileCompose !== undefined;
+  const isMobileCompose = () =>
+    props.mobileCompose?.fullscreen?.() ?? hasReplyDialog();
   const composePortalScope = () =>
-    isMobileCompose() ? ('local' as const) : undefined;
+    hasReplyDialog() ? ('local' as const) : undefined;
   // File sharing and editor plugin wiring belong to this view. The controller only
   // needs to know when editor content has changed and requires another save.
   const editorConfig = buildConfig('markdown')
@@ -407,10 +416,8 @@ function LoadedReplyInputView(props: ReplyInputViewProps) {
         scopeId: composeHotkeyScope,
         description: 'Close reply',
         keyDownHandler: () => {
-          if (isMobileCompose()) {
-            requestClose();
-            return true;
-          }
+          // The dialog owns Escape, including while its draft choices are open.
+          if (hasReplyDialog()) return false;
           const draft = collectDraft();
           const isEmpty = draft === null;
 
@@ -730,7 +737,7 @@ function LoadedReplyInputView(props: ReplyInputViewProps) {
                   ? 'Use `@` to reference files'
                   : `${state.replyType() === 'forward' ? 'Forward' : 'Reply'} — @mention to share or cc people`
               }
-              portalScope={isMobileCompose() ? 'local' : 'split'}
+              portalScope={hasReplyDialog() ? 'local' : 'split'}
               refFn={(el) => props.markdownDomRef?.(el)}
               onConnect={handleEditorConnect}
             />
@@ -882,9 +889,7 @@ function LoadedReplyInputView(props: ReplyInputViewProps) {
         />
       </Show>
       <Show when={!isMobileCompose()}>
-        {/* The desktop reply sits in its message card; the bar spans the card's
-          padding so it reads as the card's footer, like the standalone
-          composer's drawer. */}
+        {/* Span the editor padding so the schedule bar reads as its footer. */}
         <EmailScheduleBar
           state={scheduleState()}
           operation={scheduleOperation()}

@@ -147,29 +147,27 @@ describe('thread state with an injected source', () => {
       }
     }));
 
-  it('does not move an open bottom reply to a newly sent message', () =>
-    createRoot((dispose) => {
-      try {
-        const parent = message('parent');
-        const [snapshot, setSnapshot] = createSignal(thread([parent]));
-        const state = createEmailThreadState(
-          createThreadContext({ thread: snapshot })
-        );
-        state.messages.setBottomReplyOpen(true);
-        expect(state.messages.bottomReplyOpen()).toBe(true);
-        setSnapshot(thread([{ ...parent, body_text: 'Refreshed' }]));
-        expect(state.messages.bottomReplyOpen()).toBe(true);
-        setSnapshot(thread([parent, message('sent')]));
-        expect(state.messages.bottomReplyOpen()).toBe(false);
-        // Replying to the new message still requires a deliberate action.
-        state.messages.setBottomReplyOpen(true);
-        expect(state.messages.bottomReplyOpen()).toBe(true);
-        setSnapshot(thread([message('sent')], { db_id: 'another-thread' }));
-        expect(state.messages.bottomReplyOpen()).toBe(false);
-      } finally {
-        dispose();
-      }
-    }));
+  it('holds the selected reply target through new mail and clears it when switching threads', () => {
+    const parent = message('parent');
+    const { dispose, state, setSnapshot } = createRoot((dispose) => {
+      const [snapshot, setSnapshot] = createSignal(thread([parent]));
+      const state = createEmailThreadState(
+        createThreadContext({ thread: snapshot })
+      );
+      return { dispose, state, setSnapshot };
+    });
+    try {
+      state.mobileReplyComposer.openForMessage('parent');
+      setSnapshot(thread([parent, message('sent')]));
+      expect(state.mobileReplyComposer.messageId()).toBe('parent');
+      setSnapshot(thread([parent], { db_id: 'another-thread' }));
+      expect(state.mobileReplyComposer.open()).toBe(false);
+      setSnapshot(thread([parent]));
+      expect(state.mobileReplyComposer.open()).toBe(false);
+    } finally {
+      dispose();
+    }
+  });
 
   it('keeps a newly restored canonical reply ahead of the unchanged local source handle', () =>
     createRoot((dispose) => {

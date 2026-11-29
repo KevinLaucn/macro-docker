@@ -1,6 +1,12 @@
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { Accessor } from 'solid-js';
-import { createEffect, createMemo, createSignal, on } from 'solid-js';
+import {
+  createComputed,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+} from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { EmailRecipient } from '../../email-compose/core/email-recipient';
 import type { ReplyType } from '../../email-compose/core/reply-type';
@@ -56,17 +62,12 @@ export type EmailThreadState = {
     expandedBodyIds: Record<string, boolean>;
     setExpandedBodyId: (id: string, expanded: boolean) => void;
     isBodyExpanded: (id: string) => boolean;
-    replyingToMessageId: Accessor<string | undefined>;
-    setReplyingToMessageId: (id: string | undefined) => void;
-    bottomReplyOpen: Accessor<boolean>;
-    setBottomReplyOpen: (open: boolean) => void;
     // Sender emails (lowercased) with a CATEGORY_PERSONAL message in the thread
     personalSenders: Accessor<Set<string>>;
   };
   mobileReplyComposer: {
     open: Accessor<boolean>;
     messageId: Accessor<string | undefined>;
-    setOpen: (open: boolean) => void;
     openForMessage: (id: string) => void;
     close: () => void;
   };
@@ -139,35 +140,19 @@ export function createEmailThreadState(
   const [focusedMessageId, setFocusedMessageId] = createSignal<string>();
   const [hiddenChipFocused, setHiddenChipFocused] = createSignal(false);
   const [hoveredStop, setHoveredStop] = createSignal<HoveredThreadStop>();
-  const [replyingToMessageId, setReplyingToMessageId] = createSignal<string>();
-  const [bottomReplyTarget, setBottomReplyTarget] = createSignal<{
+  // PRIVATE-HOOK: email_reply_dialog:target
+  const [replyTarget, setReplyTarget] = createSignal<{
     threadId: string;
     messageId: string;
   }>();
-  // An open reply belongs to the selected message, even when sending adds
-  // a new last message to the thread.
-  const bottomReplyOpen = () => {
-    const target = bottomReplyTarget();
-    const thread = selected();
-    return (
-      !!target &&
-      target.threadId === thread?.db_id &&
-      target.messageId === thread.filtered.at(-1)?.db_id
-    );
+  const replyThreadId = createMemo(threadContext.source.id);
+  const replyTargetId = () => {
+    const target = replyTarget();
+    return target?.threadId === replyThreadId() ? target?.messageId : undefined;
   };
-  const setBottomReplyOpen = (open: boolean) => {
-    const thread = selected();
-    const messageId = thread?.filtered.at(-1)?.db_id;
-    setBottomReplyTarget(
-      open && thread && messageId
-        ? { threadId: thread.db_id, messageId }
-        : undefined
-    );
-  };
-  const [mobileReplyComposerOpen, setMobileReplyComposerOpen] =
-    createSignal(false);
-  const [mobileReplyComposerMessageId, setMobileReplyComposerMessageId] =
-    createSignal<string>();
+  createComputed(
+    on(replyThreadId, () => setReplyTarget(undefined), { defer: true })
+  );
   const [replyRequest, setReplyRequest] = createSignal<{
     messageId: string;
     replyType: ReplyType;
@@ -328,23 +313,15 @@ export function createEmailThreadState(
       expandedBodyIds: expandedMessageBodyIds,
       setExpandedBodyId: setExpandedMessageBodyIds,
       isBodyExpanded: (id: string) => expandedMessageBodyIds[id] ?? false,
-      replyingToMessageId,
-      setReplyingToMessageId,
-      bottomReplyOpen,
-      setBottomReplyOpen,
     },
     mobileReplyComposer: {
-      open: mobileReplyComposerOpen,
-      messageId: mobileReplyComposerMessageId,
-      setOpen: setMobileReplyComposerOpen,
-      openForMessage: (id: string) => {
-        setMobileReplyComposerMessageId(id);
-        setMobileReplyComposerOpen(true);
+      open: () => replyTargetId() !== undefined,
+      messageId: replyTargetId,
+      openForMessage: (messageId) => {
+        const threadId = selected()?.db_id;
+        if (threadId) setReplyTarget({ threadId, messageId });
       },
-      close: () => {
-        setMobileReplyComposerOpen(false);
-        setMobileReplyComposerMessageId(undefined);
-      },
+      close: () => setReplyTarget(undefined),
     },
     replyRequest: {
       messageId: () => replyRequest()?.messageId,

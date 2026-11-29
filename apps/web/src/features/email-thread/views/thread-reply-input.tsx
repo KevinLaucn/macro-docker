@@ -23,6 +23,7 @@ interface ThreadReplyInputProps {
   markdownDomRef?: (ref: HTMLDivElement) => void | HTMLDivElement;
   unframed?: boolean;
   mobileCompose?: {
+    fullscreen?: Accessor<boolean>;
     portalMount: Accessor<HTMLDivElement | undefined>;
     onClose: () => void;
     registerClose: (handler: () => void) => void;
