@@ -1,10 +1,8 @@
-import { type Accessor, createEffect, createMemo } from 'solid-js';
+import { type Accessor, createMemo } from 'solid-js';
 import type { EmailMessage } from '../../email-message/core/email-message';
 
-/** Owns bottom/full-screen reply placement independently of thread navigation. */
+/** Selects the bottom reply action and standalone draft, without opening an editor. */
 export function createThreadReplyArea(options: {
-  threadId: Accessor<string>;
-  isTouch: Accessor<boolean>;
   messages: Accessor<EmailMessage[]>;
   allMessages: Accessor<EmailMessage[]>;
   canCompose: Accessor<boolean>;
@@ -12,48 +10,10 @@ export function createThreadReplyArea(options: {
     getDraftForMessage(id: string): EmailMessage | undefined;
     initialDraftsSettled: Accessor<boolean>;
   };
-  bottomReply: { open: Accessor<boolean>; setOpen(open: boolean): void };
   mobileReply: {
     open: Accessor<boolean>;
-    openForMessage(id: string): void;
-    close(): void;
   };
 }) {
-  // On thread change: collapse the bottom reply, then re-evaluate auto-open
-  // for the current thread's last message. Single effect to avoid an
-  // ordering race between separate "reset on thread change" and "auto-open
-  // on draft" effects (Solid runs effects in declaration order on first
-  // mount, which can let the reset clobber the auto-open if both data
-  // sources are synchronously available).
-  let prevThreadId: string | undefined;
-  // Once the full-screen composer has been shown in this thread, closing it
-  // is final: Save Draft updates the draft, and reopening on that change
-  // would keep the user in the composer.
-  let mobileReplyShown = false;
-  createEffect(() => {
-    if (options.mobileReply.open()) mobileReplyShown = true;
-  });
-  createEffect(() => {
-    const tid = options.threadId();
-    if (prevThreadId !== tid) {
-      prevThreadId = tid;
-      mobileReplyShown = false;
-      options.bottomReply.setOpen(false);
-      options.mobileReply.close();
-    }
-    const filtered = options.messages();
-    const lastMessage = filtered.at(-1);
-    if (!lastMessage?.db_id) return;
-    if (options.drafts.getDraftForMessage(lastMessage.db_id)) {
-      if (options.isTouch()) {
-        if (!mobileReplyShown)
-          options.mobileReply.openForMessage(lastMessage.db_id);
-      } else {
-        options.bottomReply.setOpen(true);
-      }
-    }
-  });
-
   const emailReplyInfo = createMemo(() => {
     const filtered = options.messages();
 
@@ -90,17 +50,6 @@ export function createThreadReplyArea(options: {
     return emailReplyInfo();
   };
 
-  // The expanded compose input, as opposed to the collapsed reply buttons
-  // (which float in the mobile accessory region).
-  const replyInputOpen = () =>
-    options.bottomReply.open() || emailReplyInfo()?.replyingTo == null;
-
-  // Whether the compose input is rendered in normal flow. Touch never puts it
-  // there — phones and tablets compose in the drawer — so the message list
-  // keeps its under-scroll inset even while `bottomReply` is latched open.
-  const replyInputInFlow = () =>
-    !options.isTouch() && Boolean(replyArea() && replyInputOpen());
-
   const mobileBottomReplyMessage = createMemo(() => {
     if (options.mobileReply.open()) return;
     return replyArea()?.replyingTo;
@@ -108,7 +57,6 @@ export function createThreadReplyArea(options: {
 
   return {
     info: emailReplyInfo,
-    inFlow: replyInputInFlow,
     mobileMessage: mobileBottomReplyMessage,
   };
 }

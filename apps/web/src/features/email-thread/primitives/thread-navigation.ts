@@ -438,7 +438,6 @@ export function createThreadNavigation(
 
     return {
       message,
-      isLastMessage: messages.at(-1)?.db_id === message.db_id,
     };
   };
 
@@ -470,10 +469,8 @@ export function createThreadNavigation(
 
     return openEmailReplyComposerForMessage({
       ctx: context,
-      isTouch: threadContext.isTouch(),
       message: target.message,
       replyType,
-      isLastMessage: target.isLastMessage,
     });
   };
 
@@ -534,10 +531,8 @@ export function createThreadNavigation(
 
       return openEmailReplyComposerForMessage({
         ctx: context,
-        isTouch: threadContext.isTouch(),
         message: target.message,
         replyType: 'reply-all',
-        isLastMessage: target.isLastMessage,
       });
     }
 
@@ -572,12 +567,6 @@ export function createThreadNavigation(
         return true;
       }
       return false;
-    }
-
-    // If there's an active reply, just clear it (don't collapse the message)
-    if (context.messages.replyingToMessageId() === focusedId) {
-      context.messages.setReplyingToMessageId(undefined);
-      return true;
     }
 
     const target = getHotkeyTarget();

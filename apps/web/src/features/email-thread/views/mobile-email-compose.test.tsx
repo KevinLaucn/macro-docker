@@ -28,6 +28,8 @@ const [messageId, setMessageId] = createSignal<string>();
 const [savedText, setSavedText] = createSignal('Saved reply');
 const [fetching, setFetching] = createSignal(false);
 const parent = message('parent');
+const other = message('other');
+let pendingSave: Promise<void> | undefined;
 const state = {
   mobileReplyComposer: {
     open,
@@ -39,7 +41,9 @@ const state = {
     },
   },
   permissions: () => ({ isOwner: true, canReply: true }),
-  messages: { unfiltered: () => [parent], setBottomReplyOpen: vi.fn() },
+  messages: { unfiltered: () => [parent, other] },
+  replyRequest: { clear: vi.fn() },
+  thread: () => ({ db_id: 'thread' }),
   drafts: {
     getDraftForMessage: () =>
       message('draft', { is_draft: true, body_text: savedText() }),
@@ -81,7 +85,10 @@ vi.mock('./thread-reply-input', () => ({
           mount={props.mobileCompose?.portalMount()}
           open={menuOpen()}
           onOpenChange={setMenuOpen}
-          onSave={async () => props.mobileCompose?.onClose()}
+          onSave={async () => {
+            await pendingSave;
+            props.mobileCompose?.onClose();
+          }}
           onDelete={async () => {
             setSavedText('');
             props.mobileCompose?.onClose();
@@ -102,6 +109,9 @@ beforeEach(() => {
   setMessageId(undefined);
   setSavedText('Saved reply');
   setFetching(false);
+  pendingSave = undefined;
+  vi.stubGlobal('innerWidth', 390);
+  window.dispatchEvent(new Event('resize'));
   vi.stubGlobal('scrollTo', vi.fn());
   vi.stubGlobal(
     'ResizeObserver',
@@ -116,6 +126,7 @@ afterEach(() => {
   cleanup();
   motionStyles.remove();
   vi.unstubAllGlobals();
+  window.dispatchEvent(new Event('resize'));
 });
 
 function mount() {
@@ -147,7 +158,7 @@ it('opens at full screen, keeps the editor during refresh, and returns to the sa
   fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Save Draft' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(state.messages.setBottomReplyOpen).toHaveBeenCalledWith(false);
+  expect(state.replyRequest.clear).toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
   expect(
     (screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement)
@@ -173,4 +184,18 @@ it('routes Escape to draft choices and dismisses those before the composer', asy
   fireEvent.keyDown(document, { key: 'Escape' });
   fireEvent.click(await screen.findByRole('button', { name: 'Save Draft' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('keeps the next reply open when a previous save finishes late', async () => {
+  const save = Promise.withResolvers<void>();
+  pendingSave = save.promise;
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Save Draft' }));
+  setMessageId('other');
+  save.resolve();
+  await save.promise;
+  expect(state.mobileReplyComposer.messageId()).toBe('other');
+  expect(screen.getByRole('dialog', { name: 'Reply composer' })).toBeTruthy();
 });

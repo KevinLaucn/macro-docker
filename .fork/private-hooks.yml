@@ -4,6 +4,41 @@ version: 1
 # Keep hooks small: marker + the expected one-line import/call/router/component
 # entry that connects upstream code to private feature modules.
 hooks:
+  - id: email_reply_dialog_open
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/primitives/reply-actions.ts
+    marker: "// PRIVATE-HOOK: email_reply_dialog:open"
+    expected: "args.ctx.mobileReplyComposer.openForMessage(messageId);"
+  - id: email_reply_dialog_target
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/primitives/email-thread-state.ts
+    marker: "// PRIVATE-HOOK: email_reply_dialog:target"
+    expected: "const [replyTarget, setReplyTarget] = createSignal<{"
+  - id: email_reply_dialog_draft_preview
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/views/message-container.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_dialog:draft-preview */}"
+    expected: "<Show when={context.permissions().canReply && draftChild()}>"
+  - id: email_reply_dialog_restore
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/views/email-thread.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:restore"
+    expected: "const active = context.mobileReplyComposer.messageId();"
+  - id: email_reply_dialog_mount
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/views/email-thread.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_dialog:mount */}"
+    expected: "<MobileEmailCompose"
+  - id: email_reply_dialog_shell
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/views/mobile-email-compose.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:shell"
+    expected: "import { ReplyDialog } from"
+  - id: email_reply_dialog_layout
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:layout"
+    expected: "const hasReplyDialog = () => props.mobileCompose !== undefined;"
   - id: email_realtime_reader_import
     customization: EMAIL-REALTIME-001
     file: apps/web/src/lib/queries/email/graphql/thread.ts
@@ -369,7 +404,7 @@ hooks:
     customization: EMAIL-TRANSLATION-001
     file: apps/web/src/features/email-thread/views/email-thread.tsx
     marker: "// PRIVATE-HOOK: email_translation:thread-title"
-    expected: "title={getTranslatedThreadTitle(props.threadId(), title()) ?? ''}"
+    expected: "getTranslatedThreadTitle("
     context:
       - "<EmailThreadTitle"
   - id: email_translation_thread

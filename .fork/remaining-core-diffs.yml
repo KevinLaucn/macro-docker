@@ -92,6 +92,11 @@ diffs:
   - I18N-ZH-CN-001
   hooks: []
   override: false
+- file: apps/web/src/features/email-compose/browser-test/recipient-hotkeys-fixture.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
 - file: apps/web/src/features/email-compose/context/compose-capabilities.ts
   owners:
   - WINDOWS-DESKTOP-EXPERIMENT-001
@@ -130,6 +135,12 @@ diffs:
   - WINDOWS-DESKTOP-EXPERIMENT-001
   hooks:
   - windows_desktop_send_progress_failed_reason_extract
+  override: false
+- file: apps/web/src/features/email-compose/views/reply-input.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_layout
   override: false
 - file: apps/web/src/features/email-message/attachment-action-adapter.ts
   owners:
@@ -211,11 +222,49 @@ diffs:
   - email_translation_body_markdown
   - email_translation_body_state
   override: false
+- file: apps/web/src/features/email-thread/primitives/email-thread-state.test.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/primitives/email-thread-state.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_target
+  override: false
+- file: apps/web/src/features/email-thread/primitives/reply-actions.test.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/primitives/reply-actions.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_open
+  override: false
+- file: apps/web/src/features/email-thread/primitives/thread-navigation.test.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
 - file: apps/web/src/features/email-thread/primitives/thread-navigation.ts
   owners:
+  - EMAIL-REPLY-DIALOG-001
   - EMAIL-TRANSLATION-001
   hooks:
   - email_translation_thread_keyboard
+  override: false
+- file: apps/web/src/features/email-thread/primitives/thread-reply-area.test.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/primitives/thread-reply-area.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
   override: false
 - file: apps/web/src/features/email-thread/queries/thread-source.ts
   owners:
@@ -223,18 +272,48 @@ diffs:
   hooks:
   - email_read_receipts_map_is_sent
   override: false
+- file: apps/web/src/features/email-thread/views/bottom-reply-buttons.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
 - file: apps/web/src/features/email-thread/views/email-thread.tsx
   owners:
+  - EMAIL-REPLY-DIALOG-001
   - EMAIL-TRANSLATION-001
   hooks:
+  - email_reply_dialog_mount
+  - email_reply_dialog_restore
   - email_translation_thread
   - email_translation_thread_title
+  override: false
+- file: apps/web/src/features/email-thread/views/message-container.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_draft_preview
   override: false
 - file: apps/web/src/features/email-thread/views/message-list.tsx
   owners:
   - EMAIL-TRANSLATION-001
   hooks:
   - email_translation_mobile_thread_title
+  override: false
+- file: apps/web/src/features/email-thread/views/mobile-email-compose.test.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/views/mobile-email-compose.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_shell
+  override: false
+- file: apps/web/src/features/email-thread/views/thread-reply-input.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
   override: false
 - file: apps/web/src/features/email-view/components/EmailControls.tsx
   owners:
@@ -410,6 +489,7 @@ diffs:
   override: false
 - file: apps/web/src/index.css
   owners:
+  - EMAIL-REPLY-DIALOG-001
   - READ-RECEIPTS-001
   hooks: []
   override: false
@@ -759,6 +839,16 @@ diffs:
 - file: docker/websocket-service.Dockerfile
   owners:
   - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: docs/agent-guide/email.md
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: docs/architecture/email.md
+  owners:
+  - EMAIL-REPLY-DIALOG-001
   hooks: []
   override: false
 - file: nix-support/node_modules-hashes.json
