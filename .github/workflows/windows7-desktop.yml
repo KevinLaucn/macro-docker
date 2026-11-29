@@ -37,6 +37,11 @@ jobs:
           toolchain: "1.94.0"
           targets: x86_64-pc-windows-msvc
 
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "packages/fork/windows7-desktop/src-tauri-win7 -> packages/fork/windows7-desktop/target"
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:

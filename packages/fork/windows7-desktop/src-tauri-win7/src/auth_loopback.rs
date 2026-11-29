@@ -36,23 +36,17 @@ pub fn rewrite_macro_callback_to_loopback(raw_auth_url: &str, port: u16) -> Resu
         let mut serializer = parsed.query_pairs_mut();
         serializer.clear();
         for (key, val) in pairs {
-            if (key == "original_url" || key == "redirect_uri") && val.starts_with("macro:") {
+            if key == "original_url" || key == "redirect_uri" {
                 if let Some(rewritten) = macro_uri_to_localhost(&val, port) {
                     serializer.append_pair(&key, &rewritten);
                     changed = true;
                     continue;
                 }
-            }
-            // Handle double-encoded `macro%3A%2F%2F...` if present
-            if key == "original_url" || key == "redirect_uri" {
                 if let Ok(decoded_once) = Url::parse(&percent_decode_str(&val)) {
-                    if decoded_once.scheme() == "macro" {
-                        if let Some(rewritten) = macro_uri_to_localhost(decoded_once.as_str(), port)
-                        {
-                            serializer.append_pair(&key, &rewritten);
-                            changed = true;
-                            continue;
-                        }
+                    if let Some(rewritten) = macro_uri_to_localhost(decoded_once.as_str(), port) {
+                        serializer.append_pair(&key, &rewritten);
+                        changed = true;
+                        continue;
                     }
                 }
             }
@@ -68,7 +62,13 @@ pub fn rewrite_macro_callback_to_loopback(raw_auth_url: &str, port: u16) -> Resu
 
 fn macro_uri_to_localhost(macro_uri: &str, port: u16) -> Option<String> {
     let parsed = Url::parse(macro_uri).ok()?;
-    if parsed.scheme() != "macro" && parsed.scheme() != WIN7_SCHEME {
+    let is_tauri_origin = (parsed.scheme() == "http" || parsed.scheme() == "https")
+        && parsed.host_str() == Some("tauri.localhost");
+    if parsed.scheme() != "macro"
+        && parsed.scheme() != WIN7_SCHEME
+        && parsed.scheme() != "tauri"
+        && !is_tauri_origin
+    {
         return None;
     }
     let route = extract_route_from_custom_scheme(&parsed);
@@ -91,17 +91,18 @@ fn macro_uri_to_localhost(macro_uri: &str, port: u16) -> Option<String> {
 pub fn extract_route_from_custom_scheme(url: &Url) -> ParsedRouteTarget {
     let host_seg = url.host_str().unwrap_or_default();
     let raw_path = url.path();
-    let normalized_path = if !host_seg.is_empty() && host_seg != "localhost" {
-        if raw_path.is_empty() || raw_path == "/" {
-            format!("/{}", host_seg)
+    let normalized_path =
+        if !host_seg.is_empty() && host_seg != "localhost" && host_seg != "tauri.localhost" {
+            if raw_path.is_empty() || raw_path == "/" {
+                format!("/{}", host_seg)
+            } else {
+                format!("/{}{}", host_seg, raw_path)
+            }
+        } else if raw_path.is_empty() {
+            "/".to_string()
         } else {
-            format!("/{}{}", host_seg, raw_path)
-        }
-    } else if raw_path.is_empty() {
-        "/".to_string()
-    } else {
-        raw_path.to_string()
-    };
+            raw_path.to_string()
+        };
 
     ParsedRouteTarget {
         path: normalized_path,

@@ -337,9 +337,12 @@
     return (
       rawUrl.indexOf("original_url=macro%3A%2F%2F") !== -1 ||
       rawUrl.indexOf("original_url=macro://") !== -1 ||
+      rawUrl.indexOf("original_url=tauri%3A%2F%2F") !== -1 ||
+      rawUrl.indexOf("original_url=tauri://") !== -1 ||
+      rawUrl.indexOf("original_url=http%3A%2F%2Ftauri.localhost") !== -1 ||
+      rawUrl.indexOf("original_url=http://tauri.localhost") !== -1 ||
       rawUrl.indexOf("redirect_uri=macro%3A%2F%2F") !== -1 ||
-      rawUrl.indexOf("redirect_uri=macro://") !== -1 ||
-      rawUrl.indexOf("state=") !== -1 && rawUrl.indexOf("accounts.google.com") !== -1
+      rawUrl.indexOf("redirect_uri=macro://") !== -1
     );
   }
 
@@ -351,22 +354,23 @@
         origInvoke("plugin:event|emit", { event: "win7://flush-launch-link", payload: {} });
       }
       if (
-        cmd === "plugin:opener|open_url" &&
+        (cmd === "plugin:opener|open_url" || cmd === "open_external_url") &&
         args &&
         typeof args.url === "string" &&
-        (args.url.indexOf("original_url=macro%3A%2F%2F") !== -1 ||
-          args.url.indexOf("original_url=macro://") !== -1 ||
-          args.url.indexOf("redirect_uri=macro%3A%2F%2F") !== -1 ||
-          args.url.indexOf("redirect_uri=macro://") !== -1)
+        isMacroDeepLinkCallbackUrl(args.url)
       ) {
-        return origInvoke(
-          "plugin:event|emit",
-          {
-            event: "win7://open-auth-loopback",
-            payload: { url: args.url }
-          },
-          options
-        );
+        return Promise.resolve(
+          origInvoke(
+            "plugin:event|emit",
+            {
+              event: "win7://open-auth-loopback",
+              payload: { url: args.url }
+            },
+            options
+          )
+        ).then(function () {
+          return cmd === "open_external_url" ? true : null;
+        });
       }
       return origInvoke(cmd, args, options);
     };
