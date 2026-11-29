@@ -761,3 +761,14 @@ customizations:
   - apps/web/tauri/src-tauri/src/lib.rs
   tests:
   - conventions
+- id: WINDOWS7-DESKTOP-POC-001
+  title: Windows 7 SP1 x64 isolated experimental mail client PoC
+  rationale: Provide a strictly isolated Windows 7 SP1 x64 mail client experiment under packages/fork/windows7-desktop with its own CI artifact workflow, zero upstream source modifications, and isolated D:\MacroData-Win7\<SID> storage.
+  risk: low
+  paths:
+  - packages/fork/windows7-desktop/**
+  - ".github/workflows/windows7-desktop-poc.yml"
+  owned_paths: []
+  tests:
+  - conventions
+  - workflow-lint
