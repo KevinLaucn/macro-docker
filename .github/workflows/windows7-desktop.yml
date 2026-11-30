@@ -41,6 +41,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: "packages/fork/windows7-desktop/src-tauri-win7 -> packages/fork/windows7-desktop/target"
+          save-if: "true"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
