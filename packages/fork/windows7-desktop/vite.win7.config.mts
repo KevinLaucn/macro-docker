@@ -11,6 +11,10 @@ const polyfillPath = resolve(
 );
 const polyfillSource = readFileSync(polyfillPath, 'utf-8');
 const authBridge = resolve(moduleDir, 'auth-tauri-core.ts');
+const loginPicker = resolve(moduleDir, 'login-picker.tsx');
+const authView = normalizePath(
+  resolve(moduleDir, '../../../apps/web/src/features/auth/views/auth-view.tsx')
+);
 const bridgeImporters = new Set(
   ['lib/core/auth/native-auth.ts', 'lib/tauri/navigation.ts'].map((path) =>
     normalizePath(resolve(moduleDir, '../../../apps/web/src', path))
@@ -22,10 +26,17 @@ function win7AuthBridgePlugin(): Plugin {
     name: 'win7-auth-bridge',
     enforce: 'pre',
     resolveId(source, importer) {
+      if (!importer) return;
+      const importerPath = normalizePath(importer.split('?')[0]);
+      if (
+        source === '../components/login-picker' &&
+        importerPath === authView
+      ) {
+        return loginPicker;
+      }
       if (
         source === '@tauri-apps/api/core' &&
-        importer &&
-        bridgeImporters.has(normalizePath(importer.split('?')[0]))
+        bridgeImporters.has(importerPath)
       ) {
         return authBridge;
       }
