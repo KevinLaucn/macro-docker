@@ -1,17 +1,26 @@
 /*
  * Windows 7 SP1 x64 (NT 6.1) Native Import Compatibility Shims.
  *
- * Compiled with `_WIN32_WINNT = 0x0601` so this translation unit only calls genuine
- * Windows 7 SP1 kernel32 / advapi32 / ole32 primitives, while exporting `__imp_*`
- * pointers that satisfy Rust 1.94 `std`, `tokio`, `parking_lot`, `tracing`, and
- * unused Win10 Passkey/WinRT plugin imports without emitting Win8/Win10 PE imports.
+ * Compiled with `_WIN32_WINNT = 0x0601` and static CRT (`/MT`) so this translation unit
+ * only calls genuine Windows 7 SP1 kernel32 / advapi32 / ole32 primitives, while exporting
+ * `__imp_*` pointers that satisfy Rust 1.94 `std`, `tokio`, `parking_lot`, `tracing`,
+ * `windows-core` 0.62 (`combase.dll` raw-dylib bindings), and unused Win10 Passkey/WinRT
+ * plugin imports without emitting any Win8/Win10 PE imports.
  */
 #define _WIN32_WINNT 0x0601
 #define WINVER 0x0601
 #define WIN32_LEAN_AND_MEAN
+#define _OLE32_
 #include <windows.h>
-#include <objbase.h>
 #include <stdint.h>
+
+#ifndef COINIT_MULTITHREADED
+#define COINIT_MULTITHREADED 0x0
+#endif
+
+#ifndef CLSCTX_INPROC_SERVER
+#define CLSCTX_INPROC_SERVER 0x1
+#endif
 
 /* Win7 native RtlGenRandom exported by advapi32.dll as SystemFunction036 */
 BOOLEAN WINAPI SystemFunction036(PVOID RandomBuffer, ULONG RandomBufferLength);
@@ -166,7 +175,6 @@ VOID WINAPI win7_shim_WakeByAddressSingle(PVOID Address) {
     b = bucket_for_address(Address);
     AcquireSRWLockExclusive(&b->lock);
     ReleaseSRWLockExclusive(&b->lock);
-    /* Multiple addresses can share a hash bucket; wake all waiters in this bucket so no wake is lost. */
     WakeAllConditionVariable(&b->cv);
 }
 
@@ -183,14 +191,95 @@ VOID WINAPI win7_shim_WakeByAddressAll(PVOID Address) {
     WakeAllConditionVariable(&b->cv);
 }
 
-/* --- 4. CoIncrementMTAUsage (replaces Win8 ole32 import) --- */
-typedef HRESULT (WINAPI *PFN_CoIncrementMTAUsage)(PVOID *pCookie);
-static INIT_ONCE g_mta_init = INIT_ONCE_STATIC_INIT;
-static PFN_CoIncrementMTAUsage g_pfn_co_mta = NULL;
+/* --- 4. OLE32 / COM Base Forwarding (replaces Win8 combase.dll raw-dylib imports) --- */
+typedef HRESULT (WINAPI *PFN_CoInitializeEx)(LPVOID, DWORD);
+typedef LPVOID  (WINAPI *PFN_CoTaskMemAlloc)(SIZE_T);
+typedef VOID    (WINAPI *PFN_CoTaskMemFree)(LPVOID);
+typedef HRESULT (WINAPI *PFN_CoCreateFreeThreadedMarshaler)(PVOID, PVOID*);
+typedef HRESULT (WINAPI *PFN_CoCreateInstance)(const GUID*, PVOID, DWORD, const GUID*, PVOID*);
+typedef HRESULT (WINAPI *PFN_CoIncrementMTAUsage)(PVOID*);
+typedef HRESULT (WINAPI *PFN_RoGetAgileReference)(DWORD, const GUID*, PVOID, PVOID*);
+
+static INIT_ONCE g_ole_init = INIT_ONCE_STATIC_INIT;
+static PFN_CoInitializeEx g_pfn_CoInitializeEx = NULL;
+static PFN_CoTaskMemAlloc g_pfn_CoTaskMemAlloc = NULL;
+static PFN_CoTaskMemFree g_pfn_CoTaskMemFree = NULL;
+static PFN_CoCreateFreeThreadedMarshaler g_pfn_CoCreateFTM = NULL;
+static PFN_CoCreateInstance g_pfn_CoCreateInstance = NULL;
+static PFN_CoIncrementMTAUsage g_pfn_CoIncrementMTA = NULL;
+static PFN_RoGetAgileReference g_pfn_RoGetAgileRef = NULL;
+
+static BOOL CALLBACK init_ole_cb(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+    HMODULE ole = GetModuleHandleW(L"ole32.dll");
+    HMODULE combase;
+    if (!ole) {
+        ole = LoadLibraryW(L"ole32.dll");
+    }
+    if (ole) {
+        g_pfn_CoInitializeEx = (PFN_CoInitializeEx)GetProcAddress(ole, "CoInitializeEx");
+        g_pfn_CoTaskMemAlloc = (PFN_CoTaskMemAlloc)GetProcAddress(ole, "CoTaskMemAlloc");
+        g_pfn_CoTaskMemFree = (PFN_CoTaskMemFree)GetProcAddress(ole, "CoTaskMemFree");
+        g_pfn_CoCreateFTM = (PFN_CoCreateFreeThreadedMarshaler)GetProcAddress(
+            ole, "CoCreateFreeThreadedMarshaler"
+        );
+        g_pfn_CoCreateInstance = (PFN_CoCreateInstance)GetProcAddress(ole, "CoCreateInstance");
+        g_pfn_CoIncrementMTA = (PFN_CoIncrementMTAUsage)GetProcAddress(ole, "CoIncrementMTAUsage");
+    }
+    combase = GetModuleHandleW(L"combase.dll");
+    if (combase) {
+        if (!g_pfn_CoIncrementMTA) {
+            g_pfn_CoIncrementMTA = (PFN_CoIncrementMTAUsage)GetProcAddress(
+                combase, "CoIncrementMTAUsage"
+            );
+        }
+        g_pfn_RoGetAgileRef = (PFN_RoGetAgileReference)GetProcAddress(
+            combase, "RoGetAgileReference"
+        );
+    }
+    (void)once; (void)param; (void)ctx;
+    return TRUE;
+}
+
+LPVOID WINAPI win7_shim_CoTaskMemAlloc(SIZE_T cb) {
+    InitOnceExecuteOnce(&g_ole_init, init_ole_cb, NULL, NULL);
+    if (g_pfn_CoTaskMemAlloc) {
+        return g_pfn_CoTaskMemAlloc(cb);
+    }
+    return HeapAlloc(GetProcessHeap(), 0, cb);
+}
+
+VOID WINAPI win7_shim_CoTaskMemFree(LPVOID pv) {
+    if (!pv) {
+        return;
+    }
+    InitOnceExecuteOnce(&g_ole_init, init_ole_cb, NULL, NULL);
+    if (g_pfn_CoTaskMemFree) {
+        g_pfn_CoTaskMemFree(pv);
+    } else {
+        HeapFree(GetProcessHeap(), 0, pv);
+    }
+}
+
+HRESULT WINAPI win7_shim_CoCreateFreeThreadedMarshaler(PVOID punkOuter, PVOID *ppunkMarshal) {
+    InitOnceExecuteOnce(&g_ole_init, init_ole_cb, NULL, NULL);
+    if (g_pfn_CoCreateFTM) {
+        return g_pfn_CoCreateFTM(punkOuter, ppunkMarshal);
+    }
+    if (ppunkMarshal) {
+        *ppunkMarshal = NULL;
+    }
+    return E_NOTIMPL;
+}
+
+/* MTA keepalive fallback for CoIncrementMTAUsage on Win7 SP1 */
+static INIT_ONCE g_mta_thread_init = INIT_ONCE_STATIC_INIT;
 
 static DWORD WINAPI win7_mta_keepalive_thread(LPVOID param) {
-    HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    HRESULT hr = E_FAIL;
     HANDLE ready_ev = (HANDLE)param;
+    if (g_pfn_CoInitializeEx) {
+        hr = g_pfn_CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    }
     if (ready_ev) {
         SetEvent(ready_ev);
     }
@@ -200,26 +289,17 @@ static DWORD WINAPI win7_mta_keepalive_thread(LPVOID param) {
     return 0;
 }
 
-static BOOL CALLBACK init_mta_cb(PINIT_ONCE once, PVOID param, PVOID *ctx) {
-    HMODULE ole = GetModuleHandleW(L"ole32.dll");
-    if (!ole) {
-        ole = LoadLibraryW(L"ole32.dll");
-    }
-    if (ole) {
-        g_pfn_co_mta = (PFN_CoIncrementMTAUsage)GetProcAddress(ole, "CoIncrementMTAUsage");
-    }
-    if (!g_pfn_co_mta) {
-        HANDLE ev = CreateEventW(NULL, TRUE, FALSE, NULL);
-        HANDLE th = CreateThread(NULL, 0, win7_mta_keepalive_thread, ev, 0, NULL);
-        if (th) {
-            if (ev) {
-                WaitForSingleObject(ev, 5000);
-            }
-            CloseHandle(th);
-        }
+static BOOL CALLBACK start_mta_keepalive_cb(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+    HANDLE ev = CreateEventW(NULL, TRUE, FALSE, NULL);
+    HANDLE th = CreateThread(NULL, 0, win7_mta_keepalive_thread, ev, 0, NULL);
+    if (th) {
         if (ev) {
-            CloseHandle(ev);
+            WaitForSingleObject(ev, 5000);
         }
+        CloseHandle(th);
+    }
+    if (ev) {
+        CloseHandle(ev);
     }
     (void)once; (void)param; (void)ctx;
     return TRUE;
@@ -229,11 +309,198 @@ HRESULT WINAPI win7_shim_CoIncrementMTAUsage(PVOID *pCookie) {
     if (!pCookie) {
         return E_INVALIDARG;
     }
-    InitOnceExecuteOnce(&g_mta_init, init_mta_cb, NULL, NULL);
-    if (g_pfn_co_mta) {
-        return g_pfn_co_mta(pCookie);
+    InitOnceExecuteOnce(&g_ole_init, init_ole_cb, NULL, NULL);
+    if (g_pfn_CoIncrementMTA) {
+        return g_pfn_CoIncrementMTA(pCookie);
     }
+    InitOnceExecuteOnce(&g_mta_thread_init, start_mta_keepalive_cb, NULL, NULL);
     *pCookie = (PVOID)(uintptr_t)1;
+    return S_OK;
+}
+
+/* Genuine Win7 IAgileReference implementation backed by ole32 StdGlobalInterfaceTable */
+static const GUID WIN7_IID_IUnknown = {
+    0x00000000, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}
+};
+static const GUID WIN7_IID_IAgileObject = {
+    0x94ea2b94, 0xe9cc, 0x49e0, {0xc0, 0xff, 0xee, 0x64, 0xca, 0x8f, 0x5b, 0x90}
+};
+static const GUID WIN7_IID_IAgileReference = {
+    0xc03f6a43, 0x65a4, 0x9818, {0x98, 0x7e, 0xe0, 0xb8, 0x10, 0xd2, 0xa6, 0xf2}
+};
+static const GUID WIN7_CLSID_StdGlobalInterfaceTable = {
+    0x00000323, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}
+};
+static const GUID WIN7_IID_IGlobalInterfaceTable = {
+    0x00000146, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}
+};
+
+static int guid_equals(const GUID *a, const GUID *b) {
+    const uint64_t *pa = (const uint64_t *)a;
+    const uint64_t *pb = (const uint64_t *)b;
+    return pa[0] == pb[0] && pa[1] == pb[1];
+}
+
+typedef struct Win7IGlobalInterfaceTable Win7IGlobalInterfaceTable;
+typedef struct {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(Win7IGlobalInterfaceTable *This, const GUID *riid, void **ppv);
+    ULONG   (STDMETHODCALLTYPE *AddRef)(Win7IGlobalInterfaceTable *This);
+    ULONG   (STDMETHODCALLTYPE *Release)(Win7IGlobalInterfaceTable *This);
+    HRESULT (STDMETHODCALLTYPE *RegisterInterfaceInGlobal)(
+        Win7IGlobalInterfaceTable *This, void *pUnk, const GUID *riid, DWORD *pdwCookie
+    );
+    HRESULT (STDMETHODCALLTYPE *RevokeInterfaceFromGlobal)(
+        Win7IGlobalInterfaceTable *This, DWORD dwCookie
+    );
+    HRESULT (STDMETHODCALLTYPE *GetInterfaceFromGlobal)(
+        Win7IGlobalInterfaceTable *This, DWORD dwCookie, const GUID *riid, void **ppv
+    );
+} Win7IGlobalInterfaceTableVtbl;
+
+struct Win7IGlobalInterfaceTable {
+    const Win7IGlobalInterfaceTableVtbl *lpVtbl;
+};
+
+typedef struct Win7AgileRef Win7AgileRef;
+typedef struct {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(Win7AgileRef *This, const GUID *riid, void **ppv);
+    ULONG   (STDMETHODCALLTYPE *AddRef)(Win7AgileRef *This);
+    ULONG   (STDMETHODCALLTYPE *Release)(Win7AgileRef *This);
+    HRESULT (STDMETHODCALLTYPE *Resolve)(Win7AgileRef *This, const GUID *riid, void **ppvObjectReference);
+} Win7IAgileReferenceVtbl;
+
+struct Win7AgileRef {
+    const Win7IAgileReferenceVtbl *lpVtbl;
+    volatile LONG ref_count;
+    DWORD cookie;
+    Win7IGlobalInterfaceTable *git;
+};
+
+static HRESULT STDMETHODCALLTYPE win7_agile_QueryInterface(
+    Win7AgileRef *This, const GUID *riid, void **ppv
+) {
+    if (!ppv) {
+        return E_POINTER;
+    }
+    if (!riid) {
+        *ppv = NULL;
+        return E_INVALIDARG;
+    }
+    if (guid_equals(riid, &WIN7_IID_IUnknown) ||
+        guid_equals(riid, &WIN7_IID_IAgileReference) ||
+        guid_equals(riid, &WIN7_IID_IAgileObject)) {
+        InterlockedIncrement(&This->ref_count);
+        *ppv = This;
+        return S_OK;
+    }
+    *ppv = NULL;
+    return E_NOINTERFACE;
+}
+
+static ULONG STDMETHODCALLTYPE win7_agile_AddRef(Win7AgileRef *This) {
+    return (ULONG)InterlockedIncrement(&This->ref_count);
+}
+
+static ULONG STDMETHODCALLTYPE win7_agile_Release(Win7AgileRef *This) {
+    LONG count = InterlockedDecrement(&This->ref_count);
+    if (count == 0) {
+        if (This->git) {
+            if (This->cookie != 0) {
+                This->git->lpVtbl->RevokeInterfaceFromGlobal(This->git, This->cookie);
+            }
+            This->git->lpVtbl->Release(This->git);
+        }
+        HeapFree(GetProcessHeap(), 0, This);
+    }
+    return (ULONG)count;
+}
+
+static HRESULT STDMETHODCALLTYPE win7_agile_Resolve(
+    Win7AgileRef *This, const GUID *riid, void **ppvObjectReference
+) {
+    if (!ppvObjectReference) {
+        return E_POINTER;
+    }
+    *ppvObjectReference = NULL;
+    if (!riid || !This->git || This->cookie == 0) {
+        return E_INVALIDARG;
+    }
+    return This->git->lpVtbl->GetInterfaceFromGlobal(
+        This->git, This->cookie, riid, ppvObjectReference
+    );
+}
+
+static const Win7IAgileReferenceVtbl g_win7_agile_vtbl = {
+    win7_agile_QueryInterface,
+    win7_agile_AddRef,
+    win7_agile_Release,
+    win7_agile_Resolve
+};
+
+static INIT_ONCE g_git_init = INIT_ONCE_STATIC_INIT;
+static Win7IGlobalInterfaceTable *g_git_singleton = NULL;
+
+static BOOL CALLBACK init_git_cb(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+    if (g_pfn_CoCreateInstance) {
+        g_pfn_CoCreateInstance(
+            &WIN7_CLSID_StdGlobalInterfaceTable,
+            NULL,
+            CLSCTX_INPROC_SERVER,
+            &WIN7_IID_IGlobalInterfaceTable,
+            (void **)&g_git_singleton
+        );
+    }
+    (void)once; (void)param; (void)ctx;
+    return TRUE;
+}
+
+HRESULT WINAPI win7_shim_RoGetAgileReference(
+    DWORD options,
+    const GUID *riid,
+    PVOID pUnk,
+    PVOID *ppAgileReference
+) {
+    DWORD cookie = 0;
+    HRESULT hr;
+    Win7AgileRef *obj;
+
+    if (!ppAgileReference) {
+        return E_POINTER;
+    }
+    *ppAgileReference = NULL;
+    if (!riid || !pUnk) {
+        return E_INVALIDARG;
+    }
+
+    InitOnceExecuteOnce(&g_ole_init, init_ole_cb, NULL, NULL);
+    if (g_pfn_RoGetAgileRef) {
+        return g_pfn_RoGetAgileRef(options, riid, pUnk, ppAgileReference);
+    }
+
+    InitOnceExecuteOnce(&g_git_init, init_git_cb, NULL, NULL);
+    if (!g_git_singleton) {
+        return E_NOINTERFACE;
+    }
+
+    hr = g_git_singleton->lpVtbl->RegisterInterfaceInGlobal(
+        g_git_singleton, pUnk, riid, &cookie
+    );
+    if (FAILED(hr)) {
+        return hr;
+    }
+
+    obj = (Win7AgileRef *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(Win7AgileRef));
+    if (!obj) {
+        g_git_singleton->lpVtbl->RevokeInterfaceFromGlobal(g_git_singleton, cookie);
+        return E_OUTOFMEMORY;
+    }
+    obj->lpVtbl = &g_win7_agile_vtbl;
+    obj->ref_count = 1;
+    obj->cookie = cookie;
+    obj->git = g_git_singleton;
+    g_git_singleton->lpVtbl->AddRef(g_git_singleton);
+
+    *ppAgileReference = obj;
     return S_OK;
 }
 
@@ -265,7 +532,7 @@ ULONG WINAPI win7_shim_EventSetInformation(
 }
 
 /* --- 6. RoGetActivationFactory (WinRT stub on Win7) --- */
-HRESULT WINAPI win7_shim_RoGetActivationFactory(PVOID activatableClassId, REFIID iid, PVOID *factory) {
+HRESULT WINAPI win7_shim_RoGetActivationFactory(PVOID activatableClassId, const GUID *iid, PVOID *factory) {
     (void)activatableClassId;
     (void)iid;
     if (factory) {
@@ -302,7 +569,11 @@ const void * __imp_GetSystemTimePreciseAsFileTime = (const void *)&win7_shim_Get
 const void * __imp_WaitOnAddress = (const void *)&win7_shim_WaitOnAddress;
 const void * __imp_WakeByAddressSingle = (const void *)&win7_shim_WakeByAddressSingle;
 const void * __imp_WakeByAddressAll = (const void *)&win7_shim_WakeByAddressAll;
+const void * __imp_CoTaskMemAlloc = (const void *)&win7_shim_CoTaskMemAlloc;
+const void * __imp_CoTaskMemFree = (const void *)&win7_shim_CoTaskMemFree;
+const void * __imp_CoCreateFreeThreadedMarshaler = (const void *)&win7_shim_CoCreateFreeThreadedMarshaler;
 const void * __imp_CoIncrementMTAUsage = (const void *)&win7_shim_CoIncrementMTAUsage;
+const void * __imp_RoGetAgileReference = (const void *)&win7_shim_RoGetAgileReference;
 const void * __imp_EventSetInformation = (const void *)&win7_shim_EventSetInformation;
 const void * __imp_RoGetActivationFactory = (const void *)&win7_shim_RoGetActivationFactory;
 const void * __imp_WebAuthNAuthenticatorGetAssertion = (const void *)&win7_shim_WebAuthNAuthenticatorGetAssertion;
