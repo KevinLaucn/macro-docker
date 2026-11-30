@@ -172,6 +172,53 @@ class FormalWin7ClientTests(unittest.TestCase):
         proc = subprocess.run(["bun", "-e", script], capture_output=True, text=True, timeout=15)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
+    @unittest.skipUnless(shutil.which("bun"), "requires bun to exercise the OAuth adapter")
+    def test_auth_adapter_uses_read_only_tauri_invoke_without_replacing_it(self):
+        adapter = MODULE_DIR / "auth-tauri-core.ts"
+        script = """
+        import assert from "node:assert/strict";
+        import { mock } from "bun:test";
+        const handlers = new Map();
+        const calls = [];
+        let launched = true;
+        mock.module("@tauri-apps/api/event", () => ({
+          async listen(name, callback) {
+            handlers.set(name, callback);
+            return () => handlers.delete(name);
+          },
+          async emit(name, payload) {
+            calls.push([name, payload]);
+            if (name === "win7://open-auth-loopback") {
+              handlers.get("win7://auth-launch-" + payload.requestId)({ payload: launched });
+            }
+          },
+        }));
+        const originalInvoke = (command, args) => {
+          calls.push([command, args]);
+          return Promise.resolve("original");
+        };
+        globalThis.window = { __TAURI_INTERNALS__: {} };
+        Object.defineProperty(window.__TAURI_INTERNALS__, "invoke", { value: originalInvoke });
+        const { invoke } = await import(%s);
+        const url = new URL("https://app.example.test/auth/login/sso?idp_name=google_gmail");
+        url.searchParams.set("original_url", "macro:///login?redirect=%%2Fmail");
+        await invoke("plugin:opener|open_url", { url: url.href });
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0][0], "win7://open-auth-loopback");
+        assert.equal(calls[0][1].url, url.href);
+        assert.equal(handlers.size, 0);
+        assert.equal(window.__TAURI_INTERNALS__.invoke, originalInvoke);
+        launched = false;
+        await assert.rejects(invoke("plugin:opener|open_url", { url: url.href }));
+        assert.equal(handlers.size, 0);
+        assert.equal(await invoke("plugin:opener|open_url", { url: "https://example.test/" }), "original");
+        await invoke("flush_launch_deep_link");
+        assert.deepEqual(calls.slice(-2).map(([name]) => name),
+          ["win7://flush-launch-link", "flush_launch_deep_link"]);
+        """ % json.dumps(adapter.as_posix())
+        proc = subprocess.run(["bun", "-e", script], cwd=MODULE_DIR, capture_output=True, text=True, timeout=15)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
     def test_isolated_identity_paths_and_nsis_installer_contracts(self):
         lock = json.loads((MODULE_DIR / "deps-lock.json").read_text(encoding="utf-8"))
         self.assertEqual(lock["baseline_main_sha"], "f10f206963b6a03edfbacb2a4050d71f1720dd4c")
