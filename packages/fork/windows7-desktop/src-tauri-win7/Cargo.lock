@@ -290,9 +290,6 @@ dependencies = [
  "serde_json",
  "serde_qs",
  "sha2 0.10.9",
- "specta",
- "specta-serde",
- "specta-typescript",
  "staged_upload_constants",
  "tauri",
  "tauri-build",
@@ -3086,14 +3083,11 @@ version = "0.1.0"
 dependencies = [
  "cache-core",
  "cache-turso",
- "pollster",
  "predicate-index",
  "serde",
  "serde_json",
  "soup-filter-cache-adapter",
- "soup-filter-projection",
  "tauri",
- "tempfile",
  "tokio",
  "tracing",
 ]
@@ -4302,6 +4296,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "macro-desktop-win7"
+version = "0.1.0"
+dependencies = [
+ "app",
+ "cc",
+ "navigation_plugin",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tempfile",
+ "url",
+ "winapi",
+]
+
+[[package]]
 name = "macro_bundle_updater_plugin"
 version = "0.1.0"
 dependencies = [
@@ -4317,9 +4327,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "specta",
- "specta-serde",
- "specta-typescript",
  "strum 0.27.2",
  "tauri",
  "tauri-plugin-device-info",
@@ -5797,12 +5804,6 @@ dependencies = [
  "rustix",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "pollster"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f3a9f18d041e6d0e102a0a46750538147e5e8992d3b4873aaafee2520b00ce3"
 
 [[package]]
 name = "polyval"
@@ -7373,25 +7374,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.117",
-]
-
-[[package]]
-name = "specta-serde"
-version = "0.0.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee8a72b755ddb8949fd8f17c5db43f0e8a806ea587d9bc602ee3f73240c00029"
-dependencies = [
- "specta",
- "specta-macros",
-]
-
-[[package]]
-name = "specta-typescript"
-version = "0.0.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "639404ee95557f2f8b7e4cb773ffefd45304c7ab8ba21ac83b69051595e083c0"
-dependencies = [
- "specta",
 ]
 
 [[package]]

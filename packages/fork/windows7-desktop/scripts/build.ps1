@@ -2,7 +2,7 @@
 .SYNOPSIS
     Builds and verifies the formal Macro Windows 7 SP1 x64 desktop client.
 .DESCRIPTION
-    1. Builds the shared official `apps/web` frontend via `vite.win7.config.ts` targeting
+    1. Builds the shared official `apps/web` frontend via `vite.win7.config.mts` targeting
        WebView2 109 (`chrome109`) with injected ES2023+/CSS `oklch`/`color-mix` compatibility
        and self-host feature parity (`https://chat.chnprints.com`).
     2. Compiles and unit-tests the isolated `src-tauri-win7` wrapper around official `src-tauri`
@@ -149,17 +149,12 @@ $env:AWS_LC_SYS_STATIC = "1"
 
 Push-Location $wrapperDir
 try {
-    cargo update -w
-    if ($LASTEXITCODE -ne 0) {
-        throw "Failed to sync workspace lockfile for macro-desktop-win7"
-    }
-
-    cargo test --bin MacroWin7 --target x86_64-pc-windows-msvc
+    cargo test --locked --bin MacroWin7 --target x86_64-pc-windows-msvc
     if ($LASTEXITCODE -ne 0) {
         throw "Rust Win7 host unit tests failed"
     }
 
-    cargo build --release --bin MacroWin7 --features custom-protocol --target x86_64-pc-windows-msvc
+    cargo build --locked --release --bin MacroWin7 --features custom-protocol --target x86_64-pc-windows-msvc
     if ($LASTEXITCODE -ne 0) {
         throw "Cargo release build for MacroWin7.exe failed"
     }
