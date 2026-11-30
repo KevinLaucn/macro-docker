@@ -12,9 +12,14 @@ const polyfillPath = resolve(
 const polyfillSource = readFileSync(polyfillPath, 'utf-8');
 const authBridge = resolve(moduleDir, 'auth-tauri-core.ts');
 const loginPicker = resolve(moduleDir, 'login-picker.tsx');
+const authContext = resolve(moduleDir, 'auth-context.ts');
+const sessionTransport = resolve(moduleDir, 'auth-session-transport.ts');
+const webSource = resolve(moduleDir, '../../../apps/web/src');
 const authView = normalizePath(
-  resolve(moduleDir, '../../../apps/web/src/features/auth/views/auth-view.tsx')
+  resolve(webSource, 'features/auth/views/auth-view.tsx')
 );
+const authEntry = normalizePath(resolve(webSource, 'features/auth/auth.tsx'));
+const safeFetch = normalizePath(resolve(webSource, 'lib/core/util/safeFetch.ts'));
 const bridgeImporters = new Set(
   ['lib/core/auth/native-auth.ts', 'lib/tauri/navigation.ts'].map((path) =>
     normalizePath(resolve(moduleDir, '../../../apps/web/src', path))
@@ -33,6 +38,12 @@ function win7AuthBridgePlugin(): Plugin {
         importerPath === authView
       ) {
         return loginPicker;
+      }
+      if (source === './create-app-auth-context' && importerPath === authEntry) {
+        return authContext;
+      }
+      if (source === './platformFetch' && importerPath === safeFetch) {
+        return sessionTransport;
       }
       if (
         source === '@tauri-apps/api/core' &&

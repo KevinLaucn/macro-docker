@@ -219,6 +219,102 @@ class FormalWin7ClientTests(unittest.TestCase):
         proc = subprocess.run(["bun", "-e", script], cwd=MODULE_DIR, capture_output=True, text=True, timeout=15)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
+    @unittest.skipUnless(shutil.which("bun"), "requires bun to exercise session exchange")
+    def test_win7_session_exchange_shares_one_request_and_distinguishes_failures(self):
+        auth_context = MODULE_DIR / "auth-context.ts"
+        transport = MODULE_DIR / "auth-session-transport.ts"
+        script = """
+        import assert from "node:assert/strict";
+        import { mock } from "bun:test";
+        const authContextPath = %s;
+        const transportPath = %s;
+        const web = %s + "/";
+        const authHost = "https://app.example.test/auth";
+        const exchangeCalls = [];
+        let completed = 0;
+        let settle;
+        mock.module(web + "features/auth/create-app-auth-context", () => ({
+          createAppAuthContext: () => ({
+            async completeLogin() { completed += 1; },
+          }),
+        }));
+        mock.module(web + "lib/service-clients/service-auth/client", () => ({
+          authServiceClient: {
+            sessionLogin(args) {
+              exchangeCalls.push(args);
+              return new Promise((resolve) => { settle = resolve; });
+            },
+          },
+        }));
+        mock.module(web + "lib/core/constant/servers", () => ({
+          SERVER_HOSTS: { "auth-service": authHost },
+        }));
+        let response = new Response(JSON.stringify({ token: "synthetic" }));
+        const wireCalls = [];
+        mock.module(web + "lib/core/util/platformFetch", () => ({
+          platformFetch(url, options) {
+            wireCalls.push({ url, options });
+            return response ? Promise.resolve(response) : new Promise(() => {});
+          },
+        }));
+        const { createAppAuthContext } = await import(authContextPath);
+        const manualAuth = createAppAuthContext();
+        const automaticAuth = createAppAuthContext();
+        const { platformFetch } = await import(transportPath);
+        const code = "A".repeat(25);
+        const manual = manualAuth.redeemSessionToken(code);
+        const automatic = automaticAuth.redeemSessionToken(code);
+        assert.equal(manual, automatic);
+        assert.deepEqual(exchangeCalls, [{ session_code: code }]);
+        settle({ isOk: () => true });
+        assert.equal(await manual, true);
+        assert.equal(completed, 1);
+
+        const invalid = manualAuth.redeemSessionToken(code);
+        settle({ isOk: () => false, error: [
+          { code: "HTTP_ERROR", message: "HTTP error! status: 400" },
+        ] });
+        assert.equal(await invalid, false);
+
+        const offline = manualAuth.redeemSessionToken(code);
+        settle({ isOk: () => false, error: [{ code: "NETWORK_ERROR" }] });
+        await assert.rejects(offline, /Session exchange failed/);
+
+        const sessionUrl = authHost + "/session/login/" + code;
+        const exchanged = await platformFetch(sessionUrl, { credentials: "include" });
+        assert.equal(exchanged.status, 200);
+        assert.deepEqual(await exchanged.json(), { token: "synthetic" });
+        assert.equal(wireCalls[0].options.method, "GET");
+        assert.equal(wireCalls[0].options.credentials, "include");
+        assert.equal(wireCalls[0].options.connectTimeout, 5000);
+
+        const normalOptions = { method: "POST" };
+        await platformFetch(authHost + "/jwt/refresh", normalOptions);
+        assert.equal(wireCalls[1].options, normalOptions);
+
+        response = undefined;
+        const realSetTimeout = globalThis.setTimeout;
+        globalThis.setTimeout = (callback) => realSetTimeout(callback, 0);
+        try {
+          await assert.rejects(platformFetch(sessionUrl), { name: "TimeoutError" });
+          assert.equal(wireCalls[2].options.signal.aborted, true);
+          let stream;
+          response = new Response(new ReadableStream({
+            start(controller) { stream = controller; },
+          }));
+          await assert.rejects(platformFetch(sessionUrl), { name: "TimeoutError" });
+          assert.equal(wireCalls[3].options.signal.aborted, true);
+          stream.close();
+        } finally {
+          globalThis.setTimeout = realSetTimeout;
+        }
+        """ % tuple(
+            json.dumps(path.as_posix())
+            for path in (auth_context, transport, REPO_ROOT / "apps/web/src")
+        )
+        proc = subprocess.run(["bun", "-e", script], cwd=MODULE_DIR, capture_output=True, text=True, timeout=15)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
     def test_isolated_identity_paths_and_nsis_installer_contracts(self):
         lock = json.loads((MODULE_DIR / "deps-lock.json").read_text(encoding="utf-8"))
         self.assertEqual(lock["baseline_main_sha"], "f10f206963b6a03edfbacb2a4050d71f1720dd4c")
