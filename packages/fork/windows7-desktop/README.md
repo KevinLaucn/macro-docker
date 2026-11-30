@@ -23,6 +23,7 @@
    - **快捷方式与卸载显示名**：`Macro (Windows 7)`（主窗口标题：`Macro`）
    - **单实例互斥体**：`Local\com.macro.app.win7.single_instance`
    - **浏览器登录回跳**：Google 登录通过 Win7 专用 IPC 进入本机监听器。客户端在 `127.0.0.1` 的临时端口监听，并在启动浏览器前把回跳地址改为 `localhost`。监听在收到本次请求的回跳后关闭，最长等待 5 分钟。
+   - **手动登录**：如果浏览器已显示一次性登录码但客户端没有自动登录，在 Win7 登录页展开「使用一次性登录码」，粘贴后会自动兑换。登录码只可使用一次，有效期为 5 分钟。
    - **自定义协议**：安装程序仅为当前用户注册 `macro-win7://`。
    - **自动更新**：桌面自更新与 OTA 热更新通道均显式关闭（`desktop-update.enabled = false`、`auto_apply_update` 关闭）。
    - **数据目录与权限**：所有离线缓存（`graphql-cache\cache.turso`）、原生 Cookie、日志与 WebView2 用户配置全部收敛在 `D:\MacroData-Win7\<Windows 用户 SID>\`，并通过 `SetNamedSecurityInfoW` 施加受保护 DACL `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;<SID>)`（阻断继承，仅允许当前登录用户与 `SYSTEM` 完全控制）。当 `D:\` 不存在或不可写时，弹出明确简体中文错误提示并退出，绝不静默回退到 `C:\`、`%APPDATA%` 或读取 `D:\MacroData`。

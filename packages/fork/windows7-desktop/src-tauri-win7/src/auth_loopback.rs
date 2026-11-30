@@ -245,14 +245,37 @@ fn receive_loopback_callback<R: Runtime>(
             continue;
         };
         emit_route_to_main_window(app, &route);
-        let html = "<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>Macro</title><p>已将授权结果交还给 Macro 客户端。您可以关闭此浏览器标签页。</p></html>";
+        let html = browser_result_page(&route);
         let response = format!(
-            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; base-uri 'none'; frame-ancestors 'none'\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
             html.len(),
         );
         let _ = stream.write_all(response.as_bytes());
         return;
     }
+}
+
+fn is_session_code(value: &str) -> bool {
+    value.len() == 25 && value.bytes().all(|byte| byte.is_ascii_alphanumeric())
+}
+
+fn browser_result_page(route: &ParsedRouteTarget) -> String {
+    let code = if route.path == "/login" {
+        url::form_urlencoded::parse(route.query.as_bytes())
+            .filter(|(key, _)| key == "token")
+            .last()
+            .map(|(_, value)| value)
+            .filter(|value| is_session_code(value))
+    } else {
+        None
+    };
+    let body = match code {
+        Some(code) => format!(
+            "<h1>已收到浏览器授权结果</h1><p>如果客户端没有自动登录，请复制下方登录码，在 Macro 登录页选择「使用一次性登录码」并粘贴。登录码 5 分钟内有效，使用后即失效。</p><label for='code'>一次性登录码</label> <input id='code' value='{code}' size='28' readonly autocomplete='off'>"
+        ),
+        None => "<p>已将授权结果交给 Macro 客户端。请回到客户端查看结果。</p>".into(),
+    };
+    format!("<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>Macro</title><main>{body}</main></html>")
 }
 
 fn parse_loopback_request(
@@ -288,9 +311,9 @@ fn parse_loopback_request(
         return None;
     }
     if url.path() == "/login"
-        && !query
-            .iter()
-            .any(|(key, value)| matches!(key.as_str(), "token" | "sso_error") && !value.is_empty())
+        && !query.iter().any(|(key, value)| {
+            (key == "token" && is_session_code(value)) || (key == "sso_error" && !value.is_empty())
+        })
     {
         return None;
     }
@@ -375,10 +398,16 @@ mod tests {
     fn only_delivers_matching_loopback_request() {
         let callback = Url::parse("http://localhost:54321/login").unwrap();
         let valid =
-            "GET /login?redirect=%2Fmail&_macro_win7_request=request&token=example HTTP/1.1";
+            "GET /login?redirect=%2Fmail&_macro_win7_request=request&token=Ab0123456789ABCDEFGHIJKLM HTTP/1.1";
         let route = parse_loopback_request(valid, &callback, "request").unwrap();
         assert_eq!(route.path, "/login");
-        assert_eq!(route.query, "redirect=%2Fmail&token=example");
+        assert_eq!(
+            route.query,
+            "redirect=%2Fmail&token=Ab0123456789ABCDEFGHIJKLM"
+        );
+        let page = browser_result_page(&route);
+        assert!(page.contains("Ab0123456789ABCDEFGHIJKLM"));
+        assert!(!page.contains("_macro_win7_request"));
         assert!(parse_loopback_request(valid, &callback, "other").is_none());
         assert!(
             parse_loopback_request("GET /favicon.ico HTTP/1.1", &callback, "request").is_none()
@@ -392,6 +421,17 @@ mod tests {
                 .query,
             "sso_error=denied"
         );
+    }
+
+    #[test]
+    fn browser_page_never_displays_unvalidated_query_values() {
+        let route = ParsedRouteTarget {
+            path: "/login".into(),
+            query: "token=%27%3E%3Cscript%3E&redirect=%2Fmail".into(),
+            fragment: None,
+        };
+        assert!(!browser_result_page(&route).contains("<script>"));
+        assert!(!browser_result_page(&route).contains("id='code'"));
     }
 
     #[test]
