@@ -1,17 +1,20 @@
 use navigation_plugin::NavigatePayload;
 use serde::Deserialize;
-use std::io::{Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{AppHandle, Emitter, Listener, Manager, Runtime};
 use url::Url;
 
 pub const WIN7_SCHEME: &str = "macro-win7";
+const REQUEST_PARAM: &str = "_macro_win7_request";
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct LoopbackOpenPayload {
     url: String,
+    request_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,43 +27,49 @@ pub struct ParsedRouteTarget {
 /// Rewrites `macro://...` callback parameters in an OAuth / Gmail-link URL to
 /// `http://localhost:<port>/...`, which `authentication_service` (`sso.rs:88`)
 /// natively allows without touching or hijacking a co-installed client's `macro://` registry key.
-pub fn rewrite_macro_callback_to_loopback(raw_auth_url: &str, port: u16) -> Result<String, String> {
+fn rewrite_macro_callback_to_loopback(
+    raw_auth_url: &str,
+    port: u16,
+    request_id: &str,
+) -> Result<(Url, Url), String> {
     let mut parsed = Url::parse(raw_auth_url).map_err(|e| format!("无效的登录授权 URL：{}", e))?;
+    if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("登录授权地址必须使用 HTTPS".into());
+    }
     let pairs: Vec<(String, String)> = parsed
         .query_pairs()
         .map(|(k, v)| (k.into_owned(), v.into_owned()))
         .collect();
 
-    let mut changed = false;
+    let mut callback = None;
     {
         let mut serializer = parsed.query_pairs_mut();
         serializer.clear();
         for (key, val) in pairs {
             if key == "original_url" || key == "redirect_uri" {
-                if let Some(rewritten) = macro_uri_to_localhost(&val, port) {
-                    serializer.append_pair(&key, &rewritten);
-                    changed = true;
-                    continue;
-                }
-                if let Ok(decoded_once) = Url::parse(&percent_decode_str(&val)) {
-                    if let Some(rewritten) = macro_uri_to_localhost(decoded_once.as_str(), port) {
-                        serializer.append_pair(&key, &rewritten);
-                        changed = true;
-                        continue;
+                let rewritten = macro_uri_to_localhost(&val, port)
+                    .or_else(|| macro_uri_to_localhost(&percent_decode_str(&val), port));
+                if let Some(mut rewritten) = rewritten {
+                    if callback.is_some() {
+                        return Err("登录授权地址包含多个回跳地址".into());
                     }
+                    rewritten
+                        .query_pairs_mut()
+                        .append_pair(REQUEST_PARAM, request_id);
+                    serializer.append_pair(&key, rewritten.as_str());
+                    callback = Some(rewritten);
+                    continue;
                 }
             }
             serializer.append_pair(&key, &val);
         }
     }
 
-    if !changed {
-        return Ok(raw_auth_url.to_string());
-    }
-    Ok(parsed.into())
+    let callback = callback.ok_or_else(|| "登录授权地址缺少客户端回跳".to_string())?;
+    Ok((parsed, callback))
 }
 
-fn macro_uri_to_localhost(macro_uri: &str, port: u16) -> Option<String> {
+fn macro_uri_to_localhost(macro_uri: &str, port: u16) -> Option<Url> {
     let parsed = Url::parse(macro_uri).ok()?;
     let is_tauri_origin = (parsed.scheme() == "http" || parsed.scheme() == "https")
         && parsed.host_str() == Some("tauri.localhost");
@@ -72,17 +81,11 @@ fn macro_uri_to_localhost(macro_uri: &str, port: u16) -> Option<String> {
         return None;
     }
     let route = extract_route_from_custom_scheme(&parsed);
-    let mut out = format!("http://localhost:{}{}", port, route.path);
+    let mut out = Url::parse(&format!("http://localhost:{port}{}", route.path)).ok()?;
     if !route.query.is_empty() {
-        out.push('?');
-        out.push_str(&route.query);
+        out.set_query(Some(&route.query));
     }
-    if let Some(frag) = route.fragment {
-        if !frag.is_empty() {
-            out.push('#');
-            out.push_str(&frag);
-        }
-    }
+    out.set_fragment(route.fragment.as_deref());
     Some(out)
 }
 
@@ -170,9 +173,29 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 else {
                     return;
                 };
+                if payload.request_id.len() != 36
+                    || !payload
+                        .request_id
+                        .bytes()
+                        .all(|b| b.is_ascii_hexdigit() || b == b'-')
+                {
+                    return;
+                }
                 let app_for_thread = handle.clone();
                 std::thread::spawn(move || {
-                    let _ = start_loopback_browser_flow(app_for_thread, &payload.url);
+                    let launch = launch_loopback_browser(&payload);
+                    let _ = app_for_thread.emit(
+                        &format!("win7://auth-launch-{}", payload.request_id),
+                        launch.is_ok(),
+                    );
+                    if let Ok((listener, callback)) = launch {
+                        receive_loopback_callback(
+                            &app_for_thread,
+                            listener,
+                            &callback,
+                            &payload.request_id,
+                        );
+                    }
                 });
             });
 
@@ -181,49 +204,99 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .build()
 }
 
-fn start_loopback_browser_flow<R: Runtime>(app: AppHandle<R>, raw_url: &str) -> Result<(), String> {
+fn launch_loopback_browser(payload: &LoopbackOpenPayload) -> Result<(TcpListener, Url), String> {
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    let launch_url = rewrite_macro_callback_to_loopback(raw_url, port)?;
+    let (launch_url, callback) =
+        rewrite_macro_callback_to_loopback(&payload.url, port, &payload.request_id)?;
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    open_in_system_browser(launch_url.as_str())?;
+    Ok((listener, callback))
+}
 
-    open_in_system_browser(&launch_url)?;
-
-    // Accept callback from system browser (wait up to 5 minutes)
-    let _ = listener.set_nonblocking(false);
-    if let Ok((mut stream, _)) = listener.accept() {
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
-        let mut buf = [0u8; 8192];
-        let n = stream.read(&mut buf).unwrap_or(0);
-        if n > 0 {
-            let first_line = String::from_utf8_lossy(&buf[..n])
-                .lines()
-                .next()
-                .unwrap_or("")
-                .to_string();
-            let req_target = first_line.split_whitespace().nth(1).unwrap_or("/login");
-            let full_callback = format!("http://localhost:{}{}", port, req_target);
-
-            let html = "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><title>Macro</title>\
-                <style>body{font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif;background:#f8fafc;color:#0f172a;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}\
-                .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:32px 40px;text-align:center;box-shadow:0 8px 24px rgba(15,23,42,.08)}\
-                h2{margin:0 0 10px;font-size:20px}p{margin:0;color:#475569;font-size:14px}</style></head>\
-                <body><div class='card'><h2>账号授权已完成</h2><p>已自动返回 Macro 客户端，您现在可以关闭此浏览器标签页。</p></div>\
-                <script>setTimeout(function(){window.close();},1200);</script></body></html>";
-            let http_resp = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                html.len(),
-                html
-            );
-            let _ = stream.write_all(http_resp.as_bytes());
-            let _ = stream.flush();
-
-            if let Ok(parsed_cb) = Url::parse(&full_callback) {
-                let route = extract_route_from_custom_scheme(&parsed_cb);
-                emit_route_to_main_window(&app, &route);
+fn receive_loopback_callback<R: Runtime>(
+    app: &AppHandle<R>,
+    listener: TcpListener,
+    callback: &Url,
+    request_id: &str,
+) {
+    let deadline = Instant::now() + Duration::from_secs(300);
+    while Instant::now() < deadline {
+        let mut stream = match listener.accept() {
+            Ok((stream, _)) => stream,
+            Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
             }
+            Err(_) => return,
+        };
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+        let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+        let mut request = String::new();
+        let mut reader = BufReader::new(&stream).take(8192);
+        let route = reader
+            .read_line(&mut request)
+            .ok()
+            .and_then(|_| parse_loopback_request(&request, callback, request_id));
+        let Some(route) = route else {
+            let _ = stream.write_all(
+                b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+            continue;
+        };
+        emit_route_to_main_window(app, &route);
+        let html = "<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>Macro</title><p>已将授权结果交还给 Macro 客户端。您可以关闭此浏览器标签页。</p></html>";
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
+            html.len(),
+        );
+        let _ = stream.write_all(response.as_bytes());
+        return;
+    }
+}
+
+fn parse_loopback_request(
+    request: &str,
+    callback: &Url,
+    request_id: &str,
+) -> Option<ParsedRouteTarget> {
+    let mut parts = request.split_whitespace();
+    if parts.next()? != "GET" {
+        return None;
+    }
+    let target = parts.next()?;
+    if !target.starts_with('/') || target.starts_with("//") {
+        return None;
+    }
+    let mut url = callback.join(target).ok()?;
+    if url.origin() != callback.origin() || url.path() != callback.path() {
+        return None;
+    }
+    let mut received_request_id = false;
+    let mut query = Vec::new();
+    for (key, value) in url.query_pairs().into_owned() {
+        if key == REQUEST_PARAM {
+            if received_request_id || value != request_id {
+                return None;
+            }
+            received_request_id = true;
+        } else {
+            query.push((key, value));
         }
     }
-    Ok(())
+    if !received_request_id {
+        return None;
+    }
+    if url.path() == "/login"
+        && !query
+            .iter()
+            .any(|(key, value)| matches!(key.as_str(), "token" | "sso_error") && !value.is_empty())
+    {
+        return None;
+    }
+    url.query_pairs_mut().clear().extend_pairs(query);
+    url.set_fragment(callback.fragment());
+    Some(extract_route_from_custom_scheme(&url))
 }
 
 fn emit_route_to_main_window<R: Runtime>(app: &AppHandle<R>, route: &ParsedRouteTarget) {
@@ -280,19 +353,45 @@ mod tests {
     #[test]
     fn rewrites_macro_login_and_inbox_callbacks_to_localhost() {
         let sso = "https://app.example.com/auth/login/sso?idp_name=google&original_url=macro%3A%2F%2F%2Flogin%3Fredirect%3D%252Fmail";
-        let out = rewrite_macro_callback_to_loopback(sso, 54321).unwrap();
-        let parsed = Url::parse(&out).unwrap();
+        let (parsed, callback) = rewrite_macro_callback_to_loopback(sso, 54321, "request").unwrap();
         let orig = parsed
             .query_pairs()
             .find(|(k, _)| k == "original_url")
             .unwrap()
             .1
             .into_owned();
-        assert_eq!(orig, "http://localhost:54321/login?redirect=%2Fmail");
+        assert_eq!(
+            orig,
+            "http://localhost:54321/login?redirect=%2Fmail&_macro_win7_request=request"
+        );
+        assert_eq!(orig, callback.as_str());
 
         let link = "https://app.example.com/auth/oauth/redirect?original_url=macro%3A%2F%2F%2Finbox-link-callback";
-        let out_link = rewrite_macro_callback_to_loopback(link, 54322).unwrap();
-        assert!(out_link.contains("http%3A%2F%2Flocalhost%3A54322%2Finbox-link-callback"));
+        let (_, callback) = rewrite_macro_callback_to_loopback(link, 54322, "request").unwrap();
+        assert_eq!(callback.path(), "/inbox-link-callback");
+    }
+
+    #[test]
+    fn only_delivers_matching_loopback_request() {
+        let callback = Url::parse("http://localhost:54321/login").unwrap();
+        let valid =
+            "GET /login?redirect=%2Fmail&_macro_win7_request=request&token=example HTTP/1.1";
+        let route = parse_loopback_request(valid, &callback, "request").unwrap();
+        assert_eq!(route.path, "/login");
+        assert_eq!(route.query, "redirect=%2Fmail&token=example");
+        assert!(parse_loopback_request(valid, &callback, "other").is_none());
+        assert!(
+            parse_loopback_request("GET /favicon.ico HTTP/1.1", &callback, "request").is_none()
+        );
+        let incomplete = "GET /login?_macro_win7_request=request HTTP/1.1";
+        assert!(parse_loopback_request(incomplete, &callback, "request").is_none());
+        let denied = "GET /login?_macro_win7_request=request&sso_error=denied HTTP/1.1";
+        assert_eq!(
+            parse_loopback_request(denied, &callback, "request")
+                .unwrap()
+                .query,
+            "sso_error=denied"
+        );
     }
 
     #[test]

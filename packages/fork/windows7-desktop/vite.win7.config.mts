@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, normalizePath, type Plugin } from 'vite';
 import { createAppViteConfig } from '../../../apps/web/vite.base.ts';
 
 const moduleDir = dirname(fileURLToPath(import.meta.url));
@@ -10,6 +10,28 @@ const polyfillPath = resolve(
   'polyfills/win7-webview109-init.js'
 );
 const polyfillSource = readFileSync(polyfillPath, 'utf-8');
+const authBridge = resolve(moduleDir, 'auth-tauri-core.ts');
+const bridgeImporters = new Set(
+  ['lib/core/auth/native-auth.ts', 'lib/tauri/navigation.ts'].map((path) =>
+    normalizePath(resolve(moduleDir, '../../../apps/web/src', path))
+  )
+);
+
+function win7AuthBridgePlugin(): Plugin {
+  return {
+    name: 'win7-auth-bridge',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (
+        source === '@tauri-apps/api/core' &&
+        importer &&
+        bridgeImporters.has(normalizePath(importer.split('?')[0]))
+      ) {
+        return authBridge;
+      }
+    },
+  };
+}
 
 /**
  * Adapts the official `apps/web` bundle for WebView2 109 (Chromium 109) on Windows 7 SP1:
@@ -87,7 +109,11 @@ export default defineConfig((env) => {
         },
       },
     },
-    plugins: [...(baseConfig.plugins ?? []), win7WebView109CompatPlugin()],
+    plugins: [
+      ...(baseConfig.plugins ?? []),
+      win7AuthBridgePlugin(),
+      win7WebView109CompatPlugin(),
+    ],
     worker: {
       ...baseConfig.worker,
       plugins: () => [

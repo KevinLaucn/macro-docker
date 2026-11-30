@@ -9,9 +9,6 @@
  *    Popover API stubs).
  * 2. Resolves Tailwind v4 / modern CSS `oklch()`, `oklab()`, relative color syntax,
  *    and `color-mix()` rules + custom properties into standard `rgba()` on Chromium 109.
- * 3. Bridges `plugin:opener|open_url` desktop OAuth / Gmail link callbacks (`macro://...`)
- *    through the isolated Win7 local loopback listener so `macro://` is never hijacked
- *    from a co-installed Windows 10+ Macro client.
  */
 (function installWin7WebView109Compat() {
   "use strict";
@@ -331,70 +328,7 @@
     });
   }
 
-  // --- 6. Desktop OAuth / Email-Link Loopback Bridge (Preserves `macro://` isolation) ---
-  function isMacroDeepLinkCallbackUrl(rawUrl) {
-    if (typeof rawUrl !== "string") return false;
-    return (
-      rawUrl.indexOf("original_url=macro%3A%2F%2F") !== -1 ||
-      rawUrl.indexOf("original_url=macro://") !== -1 ||
-      rawUrl.indexOf("original_url=tauri%3A%2F%2F") !== -1 ||
-      rawUrl.indexOf("original_url=tauri://") !== -1 ||
-      rawUrl.indexOf("original_url=http%3A%2F%2Ftauri.localhost") !== -1 ||
-      rawUrl.indexOf("original_url=http://tauri.localhost") !== -1 ||
-      rawUrl.indexOf("redirect_uri=macro%3A%2F%2F") !== -1 ||
-      rawUrl.indexOf("redirect_uri=macro://") !== -1
-    );
-  }
-
-  function wrapTauriInternals(internals) {
-    if (!internals || typeof internals.invoke !== "function" || internals.__win7Wrapped) return;
-    var origInvoke = internals.invoke.bind(internals);
-    internals.invoke = function win7Invoke(cmd, args, options) {
-      if (cmd === "flush_launch_deep_link") {
-        origInvoke("plugin:event|emit", { event: "win7://flush-launch-link", payload: {} });
-      }
-      if (
-        (cmd === "plugin:opener|open_url" || cmd === "open_external_url") &&
-        args &&
-        typeof args.url === "string" &&
-        isMacroDeepLinkCallbackUrl(args.url)
-      ) {
-        return Promise.resolve(
-          origInvoke(
-            "plugin:event|emit",
-            {
-              event: "win7://open-auth-loopback",
-              payload: { url: args.url }
-            },
-            options
-          )
-        ).then(function () {
-          return cmd === "open_external_url" ? true : null;
-        });
-      }
-      return origInvoke(cmd, args, options);
-    };
-    Object.defineProperty(internals, "__win7Wrapped", { value: true, enumerable: false });
-  }
-
-  if (window.__TAURI_INTERNALS__) {
-    wrapTauriInternals(window.__TAURI_INTERNALS__);
-  } else {
-    var currentInternals = undefined;
-    Object.defineProperty(window, "__TAURI_INTERNALS__", {
-      configurable: true,
-      enumerable: true,
-      get: function () {
-        return currentInternals;
-      },
-      set: function (val) {
-        currentInternals = val;
-        wrapTauriInternals(val);
-      }
-    });
-  }
-
-  // --- 7. CSS OKLCH / OKLab / color-mix() Runtime Resolver for Chromium 109 ---
+  // --- 6. CSS OKLCH / OKLab / color-mix() Runtime Resolver for Chromium 109 ---
   var supportsColorMix =
     typeof CSS !== "undefined" &&
     typeof CSS.supports === "function" &&

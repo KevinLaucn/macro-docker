@@ -22,7 +22,8 @@
    - **安装目录**：`%LOCALAPPDATA%\Programs\MacroWin7`（主程序 `MacroWin7.exe`，卸载程序 `Uninstall-MacroWin7.exe`）
    - **快捷方式与卸载显示名**：`Macro (Windows 7)`（主窗口标题：`Macro`）
    - **单实例互斥体**：`Local\com.macro.app.win7.single_instance`
-   - **自定义协议与浏览器回跳**：仅在当前用户 `HKCU\Software\Classes\macro-win7` 注册 `macro-win7://`，绝不触碰 `macro://`。针对服务端 OAuth 重定向白名单，`auth_loopback.rs` 自动在 `127.0.0.1` 临时端口启动一次性本地回调监听，将浏览器授权回跳无感桥接回客户端内部路由。
+   - **浏览器登录回跳**：Google 登录通过 Win7 专用 IPC 进入本机监听器。客户端在 `127.0.0.1` 的临时端口监听，并在启动浏览器前把回跳地址改为 `localhost`。监听在收到本次请求的回跳后关闭，最长等待 5 分钟。
+   - **自定义协议**：安装程序仅为当前用户注册 `macro-win7://`。
    - **自动更新**：桌面自更新与 OTA 热更新通道均显式关闭（`desktop-update.enabled = false`、`auto_apply_update` 关闭）。
    - **数据目录与权限**：所有离线缓存（`graphql-cache\cache.turso`）、原生 Cookie、日志与 WebView2 用户配置全部收敛在 `D:\MacroData-Win7\<Windows 用户 SID>\`，并通过 `SetNamedSecurityInfoW` 施加受保护 DACL `D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;<SID>)`（阻断继承，仅允许当前登录用户与 `SYSTEM` 完全控制）。当 `D:\` 不存在或不可写时，弹出明确简体中文错误提示并退出，绝不静默回退到 `C:\`、`%APPDATA%` 或读取 `D:\MacroData`。
 
