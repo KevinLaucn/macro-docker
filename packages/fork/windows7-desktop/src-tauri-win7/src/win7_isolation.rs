@@ -8,6 +8,7 @@ pub const WINDOW_TITLE: &str = "Macro";
 
 #[derive(Debug, Clone)]
 pub struct Win7DataLayout {
+    #[allow(dead_code)]
     pub user_root: PathBuf,
     pub appdata_dir: PathBuf,
     pub localdata_dir: PathBuf,

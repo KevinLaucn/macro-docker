@@ -186,7 +186,9 @@ def inspect_pe(path: pathlib.Path, allow_dynamic_crt: bool = False) -> dict[str,
                     imports[dll_name] = funcs
 
                     if dll_lower in FORBIDDEN_WIN8_PLUS_DLLS:
-                        errors.append(f"Forbidden Win8/Win10+ DLL imported: {dll_name}")
+                        errors.append(
+                            f"Forbidden Win8/Win10+ DLL imported: {dll_name} (symbols: {', '.join(funcs)})"
+                        )
                     if not allow_dynamic_crt and any(dll_lower.startswith(p) for p in DYNAMIC_CRT_DLL_PREFIXES):
                         errors.append(
                             f"Dynamic VC/UCRT dependency imported ({dll_name}); link with +crt-static for clean Win7 SP1"

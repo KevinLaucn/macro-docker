@@ -10,14 +10,26 @@ fn main() {
     if target_os == "windows" && target_env == "msvc" {
         cc::Build::new()
             .file("c_shims/win7_shims.c")
+            .static_crt(true)
             .warnings(false)
             .compile("win7_shims");
 
         // Force all `__imp_*` compatibility pointers from `win7_shims.lib` into the binary
-        // BEFORE system import libraries are searched, eliminating Win8/Win10 DLL imports,
-        // and block `/DEFAULTLIB:msvcrt.lib` from prebuilt libs so CRT stays 100% static.
+        // BEFORE system import libraries or `raw-dylib` archives are searched, eliminating
+        // Win8/Win10 DLL imports (`combase.dll`, `bcryptprimitives.dll`, `api-ms-win-core-*`,
+        // `webauthn.dll`), and force 100% static VC/Universal CRT (`libcmt` + `libvcruntime`
+        // + `libucrt`) so zero `api-ms-win-crt-*.dll` or `vcruntime140*.dll` are imported.
         println!("cargo:rustc-link-arg-bin=MacroWin7=/WHOLEARCHIVE:win7_shims.lib");
         println!("cargo:rustc-link-arg-bin=MacroWin7=/NODEFAULTLIB:msvcrt.lib");
+        println!("cargo:rustc-link-arg-bin=MacroWin7=/NODEFAULTLIB:msvcrtd.lib");
+        println!("cargo:rustc-link-arg-bin=MacroWin7=/NODEFAULTLIB:vcruntime.lib");
+        println!("cargo:rustc-link-arg-bin=MacroWin7=/NODEFAULTLIB:vcruntimed.lib");
+        println!("cargo:rustc-link-arg-bin=MacroWin7=/NODEFAULTLIB:ucrt.lib");
+        println!("cargo:rustc-link-arg-bin=MacroWin7=/NODEFAULTLIB:ucrtd.lib");
+        println!("cargo:rustc-link-arg-bin=MacroWin7=/DEFAULTLIB:libcmt.lib");
+        println!("cargo:rustc-link-arg-bin=MacroWin7=/DEFAULTLIB:libvcruntime.lib");
+        println!("cargo:rustc-link-arg-bin=MacroWin7=/DEFAULTLIB:libucrt.lib");
+        println!("cargo:rustc-link-arg-bin=MacroWin7=/ignore:4099");
 
         if profile == "release" {
             println!("cargo:rustc-link-arg-bin=MacroWin7=/SUBSYSTEM:WINDOWS,6.01");
