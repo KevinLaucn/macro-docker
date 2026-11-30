@@ -26,7 +26,7 @@ export function LoginPicker(props: ComponentProps<typeof SharedLoginPicker>) {
         setError('登录码无效、已使用或已过期。请重新发起 Google 登录。');
       }
     } catch {
-      setError('暂时无法兑换登录码，请稍后重试。');
+      setError('客户端未能完成登录。请检查网络连接或系统代理后重试。');
     } finally {
       setSubmitting(false);
     }

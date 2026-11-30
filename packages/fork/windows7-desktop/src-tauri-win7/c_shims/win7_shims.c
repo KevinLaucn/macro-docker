@@ -10,8 +10,11 @@
 #define _WIN32_WINNT 0x0601
 #define WINVER 0x0601
 #define WIN32_LEAN_AND_MEAN
+#define CERT_CHAIN_PARA_HAS_EXTRA_FIELDS
 #define _OLE32_
 #include <windows.h>
+#include <wincrypt.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifndef COINIT_MULTITHREADED
@@ -563,7 +566,64 @@ VOID WINAPI win7_shim_WebAuthNFreeAssertion(PVOID pWebAuthNAssertion) {
     (void)pWebAuthNAssertion;
 }
 
+/*
+ * The MSVC target used for this build does not set target_vendor="win7".
+ * rustls-platform-verifier consequently passes the Win8 CERT_CHAIN_PARA
+ * layout. On Win7 use the supported prefix and let CryptoAPI perform the
+ * same chain, hostname and revocation checks as before.
+ */
+typedef LONG (WINAPI *PFN_RtlGetVersion)(OSVERSIONINFOW *);
+typedef BOOL (WINAPI *PFN_CertGetCertificateChain)(
+    HCERTCHAINENGINE, PCCERT_CONTEXT, LPFILETIME, HCERTSTORE,
+    PCERT_CHAIN_PARA, DWORD, LPVOID, PCCERT_CHAIN_CONTEXT *
+);
+
+static INIT_ONCE g_chain_init = INIT_ONCE_STATIC_INIT;
+static BOOL g_chain_uses_win7_layout;
+static PFN_CertGetCertificateChain g_cert_get_chain;
+
+static BOOL CALLBACK init_chain_shim(PINIT_ONCE once, PVOID param, PVOID *context) {
+    OSVERSIONINFOW version = {0};
+    PFN_RtlGetVersion get_version = (PFN_RtlGetVersion)GetProcAddress(
+        GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
+    HMODULE crypt = GetModuleHandleW(L"crypt32.dll");
+    if (crypt) {
+        g_cert_get_chain = (PFN_CertGetCertificateChain)GetProcAddress(
+            crypt, "CertGetCertificateChain");
+    }
+    version.dwOSVersionInfoSize = sizeof(version);
+    if (get_version && get_version(&version) == 0) {
+        g_chain_uses_win7_layout =
+            version.dwMajorVersion == 6 && version.dwMinorVersion == 1;
+    }
+    (void)once; (void)param; (void)context;
+    return TRUE;
+}
+
+static BOOL WINAPI win7_shim_CertGetCertificateChain(
+    HCERTCHAINENGINE engine, PCCERT_CONTEXT cert, LPFILETIME time,
+    HCERTSTORE store, PCERT_CHAIN_PARA params, DWORD flags, LPVOID reserved,
+    PCCERT_CHAIN_CONTEXT *chain
+) {
+    const DWORD win7_size = (DWORD)offsetof(CERT_CHAIN_PARA, pStrongSignPara);
+    CERT_CHAIN_PARA legacy = {0};
+
+    InitOnceExecuteOnce(&g_chain_init, init_chain_shim, NULL, NULL);
+    if (!g_cert_get_chain) {
+        SetLastError(ERROR_PROC_NOT_FOUND);
+        return FALSE;
+    }
+    if (g_chain_uses_win7_layout && params && params->cbSize == sizeof(legacy) &&
+        !params->pStrongSignPara && !params->dwStrongSignFlags) {
+        CopyMemory(&legacy, params, win7_size);
+        legacy.cbSize = win7_size;
+        params = &legacy;
+    }
+    return g_cert_get_chain(engine, cert, time, store, params, flags, reserved, chain);
+}
+
 /* Export x64 COFF import thunks (`__imp_<Symbol>`) */
+const void * __imp_CertGetCertificateChain = (const void *)&win7_shim_CertGetCertificateChain;
 const void * __imp_ProcessPrng = (const void *)&win7_shim_ProcessPrng;
 const void * __imp_GetSystemTimePreciseAsFileTime = (const void *)&win7_shim_GetSystemTimePreciseAsFileTime;
 const void * __imp_WaitOnAddress = (const void *)&win7_shim_WaitOnAddress;
