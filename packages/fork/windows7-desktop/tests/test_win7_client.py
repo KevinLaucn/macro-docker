@@ -221,42 +221,29 @@ class FormalWin7ClientTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("bun"), "requires bun to exercise session exchange")
     def test_win7_session_exchange_shares_one_request_and_distinguishes_failures(self):
-        auth_context = MODULE_DIR / "auth-context.ts"
-        transport = MODULE_DIR / "auth-session-transport.ts"
         script = """
         import assert from "node:assert/strict";
-        import { mock } from "bun:test";
         const authContextPath = %s;
         const transportPath = %s;
-        const web = %s + "/";
         const authHost = "https://app.example.test/auth";
         const exchangeCalls = [];
         let completed = 0;
         let settle;
-        mock.module(web + "features/auth/create-app-auth-context", () => ({
-          createAppAuthContext: () => ({
-            async completeLogin() { completed += 1; },
-          }),
-        }));
-        mock.module(web + "lib/service-clients/service-auth/client", () => ({
-          authServiceClient: {
-            sessionLogin(args) {
-              exchangeCalls.push(args);
-              return new Promise((resolve) => { settle = resolve; });
-            },
-          },
-        }));
-        mock.module(web + "lib/core/constant/servers", () => ({
-          SERVER_HOSTS: { "auth-service": authHost },
-        }));
         let response = new Response(JSON.stringify({ token: "synthetic" }));
         const wireCalls = [];
-        mock.module(web + "lib/core/util/platformFetch", () => ({
+        globalThis.sessionExchangeFixture = {
+          async completeLogin() {
+            completed += 1;
+          },
+          sessionLogin(args) {
+            exchangeCalls.push(args);
+            return new Promise((resolve) => { settle = resolve; });
+          },
           platformFetch(url, options) {
             wireCalls.push({ url, options });
             return response ? Promise.resolve(response) : new Promise(() => {});
           },
-        }));
+        };
         const { createAppAuthContext } = await import(authContextPath);
         const manualAuth = createAppAuthContext();
         const automaticAuth = createAppAuthContext();
@@ -308,11 +295,44 @@ class FormalWin7ClientTests(unittest.TestCase):
         } finally {
           globalThis.setTimeout = realSetTimeout;
         }
-        """ % tuple(
-            json.dumps(path.as_posix())
-            for path in (auth_context, transport, REPO_ROOT / "apps/web/src")
-        )
-        proc = subprocess.run(["bun", "-e", script], cwd=MODULE_DIR, capture_output=True, text=True, timeout=15)
+        """
+        # Preserve the relative import layout without loading Vite-only web
+        # modules. Bun's runtime mock path matching differs on Windows.
+        stubs = {
+            "features/auth/create-app-auth-context.ts": """
+                export function createAppAuthContext() {
+                  return { completeLogin: globalThis.sessionExchangeFixture.completeLogin };
+                }
+            """,
+            "lib/service-clients/service-auth/client.ts": """
+                export const authServiceClient = globalThis.sessionExchangeFixture;
+            """,
+            "lib/core/constant/servers.ts": """
+                export const SERVER_HOSTS = { "auth-service": "https://app.example.test/auth" };
+            """,
+            "lib/core/util/platformFetch.ts": """
+                export const platformFetch = globalThis.sessionExchangeFixture.platformFetch;
+            """,
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            fixture = Path(tmp_dir)
+            win7 = fixture / MODULE_DIR.relative_to(REPO_ROOT)
+            win7.mkdir(parents=True)
+            sources = ("auth-context.ts", "auth-session-transport.ts")
+            for source in sources:
+                shutil.copy2(MODULE_DIR / source, win7 / source)
+            for name, contents in stubs.items():
+                stub = fixture / "apps/web/src" / name
+                stub.parent.mkdir(parents=True, exist_ok=True)
+                stub.write_text(contents, encoding="utf-8")
+            paths = tuple(json.dumps((win7 / source).as_posix()) for source in sources)
+            proc = subprocess.run(
+                ["bun", "-e", script % paths],
+                cwd=fixture,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_isolated_identity_paths_and_nsis_installer_contracts(self):
