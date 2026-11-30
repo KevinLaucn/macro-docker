@@ -144,7 +144,6 @@ $env:MACRO_WEB_ORIGIN = $backendOrigin
 $env:MACRO_BUNDLE_UPDATE_BASE_URL = "$backendOrigin/api/bundle-update-disabled"
 $env:TAURI_CONFIG = Get-Content -Raw -Path (Join-Path $moduleDir "tauri.win7.conf.json") -Encoding UTF8
 $env:CARGO_TARGET_DIR = $targetDir
-$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = "-C target-feature=+crt-static"
 $env:AWS_LC_SYS_STATIC = "1"
 
 Push-Location $wrapperDir

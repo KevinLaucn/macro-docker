@@ -21,6 +21,7 @@ Formal Macro Windows 7 SP1 x64 desktop client (`Macro (Windows 7)`, app ID `com.
 - `bash packages/fork/windows7-desktop/scripts/build.sh`
 - On Windows CI runner: `pwsh -File packages/fork/windows7-desktop/scripts/build.ps1`
 - When wrapper dependencies change, update `src-tauri-win7/Cargo.lock` with `cargo update --workspace` from the wrapper directory. CI tests and builds with `--locked`.
+- Keep the Win7 static CRT configuration in `src-tauri-win7/.cargo/config.toml` so the wrapper, Windows tests, and shared Tauri library use the same libraries.
 
 ## Gotchas
 

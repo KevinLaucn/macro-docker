@@ -1,4 +1,16 @@
 [target.x86_64-pc-windows-msvc]
+# Apply the same static CRT to the wrapper, its test binary, and app_lib's
+# shared library. Rust 1.94's default-library directives can suppress libucrt
+# even with crt-static, so pass the supported static libraries as explicit inputs.
 rustflags = [
   "-C", "target-feature=+crt-static",
+  "-C", "link-arg=/NODEFAULTLIB:msvcrt.lib",
+  "-C", "link-arg=/NODEFAULTLIB:msvcrtd.lib",
+  "-C", "link-arg=/NODEFAULTLIB:vcruntime.lib",
+  "-C", "link-arg=/NODEFAULTLIB:vcruntimed.lib",
+  "-C", "link-arg=/NODEFAULTLIB:ucrt.lib",
+  "-C", "link-arg=/NODEFAULTLIB:ucrtd.lib",
+  "-C", "link-arg=libcmt.lib",
+  "-C", "link-arg=libvcruntime.lib",
+  "-C", "link-arg=libucrt.lib",
 ]
