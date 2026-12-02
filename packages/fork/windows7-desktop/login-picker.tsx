@@ -6,6 +6,7 @@ import {
 import { LoginPicker as SharedLoginPicker } from '../../../apps/web/src/features/auth/components/login-picker';
 import { useAuthContext } from '../../../apps/web/src/features/auth/context/auth-context';
 import { fireAndForget } from '../../../apps/web/src/lib/core/util/fireAndForget';
+import { PasswordLogin } from './password-login';
 
 const sessionCodePattern = /^[a-zA-Z0-9]{25}$/;
 
@@ -35,6 +36,7 @@ export function LoginPicker(props: ComponentProps<typeof SharedLoginPicker>) {
   return (
     <div class="flex flex-col gap-3">
       <SharedLoginPicker {...props} />
+      <PasswordLogin />
       <details class="text-sm text-ink">
         <summary class="cursor-pointer py-2 text-center">
           使用一次性登录码

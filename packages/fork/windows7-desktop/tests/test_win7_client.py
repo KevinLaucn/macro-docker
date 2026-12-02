@@ -279,18 +279,29 @@ class FormalWin7ClientTests(unittest.TestCase):
         await platformFetch(authHost + "/jwt/refresh", normalOptions);
         assert.equal(wireCalls[1].options, normalOptions);
 
+        const passwordUrl = authHost + "/login/password";
+        const body = JSON.stringify({ email: "example@example.test", password: "fixture" });
+        const headers = { "Content-Type": "application/json" };
+        response = new Response("{}");
+        await platformFetch(passwordUrl, { method: "POST", body, headers, credentials: "include" });
+        assert.equal(wireCalls[2].options.method, "POST");
+        assert.equal(wireCalls[2].options.body, body);
+        assert.equal(wireCalls[2].options.headers, headers);
+        assert.equal(wireCalls[2].options.credentials, "include");
+        assert.equal(wireCalls[2].options.connectTimeout, 5000);
+
         response = undefined;
         const realSetTimeout = globalThis.setTimeout;
         globalThis.setTimeout = (callback) => realSetTimeout(callback, 0);
         try {
           await assert.rejects(platformFetch(sessionUrl), { name: "TimeoutError" });
-          assert.equal(wireCalls[2].options.signal.aborted, true);
+          assert.equal(wireCalls[3].options.signal.aborted, true);
           let stream;
           response = new Response(new ReadableStream({
             start(controller) { stream = controller; },
           }));
           await assert.rejects(platformFetch(sessionUrl), { name: "TimeoutError" });
-          assert.equal(wireCalls[3].options.signal.aborted, true);
+          assert.equal(wireCalls[4].options.signal.aborted, true);
           stream.close();
         } finally {
           globalThis.setTimeout = realSetTimeout;
