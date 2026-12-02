@@ -2,11 +2,13 @@ import { SERVER_HOSTS } from '../../../apps/web/src/lib/core/constant/servers';
 import { platformFetch as fetchWithNativeCookies } from '../../../apps/web/src/lib/core/util/platformFetch';
 
 const sessionEndpoint = `${SERVER_HOSTS['auth-service']}/session/login/`;
+const passwordEndpoint = `${SERVER_HOSTS['auth-service']}/login/password`;
 const sessionTimeoutMs = 8_000;
 
 export const platformFetch: typeof fetch = async (input, init) => {
   const url = input instanceof Request ? input.url : String(input);
-  if (!url.startsWith(sessionEndpoint)) {
+  const isSessionCode = url.startsWith(sessionEndpoint);
+  if (!isSessionCode && url !== passwordEndpoint) {
     return fetchWithNativeCookies(input, init);
   }
 
@@ -30,7 +32,7 @@ export const platformFetch: typeof fetch = async (input, init) => {
 
   const options = {
     ...init,
-    method: 'GET',
+    ...(isSessionCode && { method: 'GET' }),
     signal: controller.signal,
     // The plugin uses a fresh TLS connection with the existing cookie jar
     // when a request supplies a client option.

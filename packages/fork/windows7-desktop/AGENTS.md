@@ -8,6 +8,7 @@ Formal Macro Windows 7 SP1 x64 desktop client (`Macro (Windows 7)`, app ID `com.
 
 - `vite.win7.config.mts` builds for WebView2 109 and connects the shared auth and navigation modules to `auth-tauri-core.ts`. Keep the bridge behind these Win7-only imports. The WebView polyfills leave Tauri's read-only IPC methods intact.
 - `login-picker.tsx` adds one-time code redemption to the shared sign-in view. The loopback page may display only a validated session code, never a provider token. Keep automatic navigation active.
+- `password-login.tsx` uses the existing Macro account password endpoint and shared session initialization. It takes the password from the form and clears the form on submission.
 - `auth-context.ts` joins simultaneous automatic and manual code exchanges and session initialization. `auth-session-transport.ts` bounds the exchange through the shared native HTTP cookie jar. The Win7 C shim passes the supported certificate chain parameter layout to CryptoAPI.
 - `src-tauri-win7/`: Standalone Cargo workspace wrapping `apps/web/tauri/src-tauri` (`default-features = false`), static CRT (`+crt-static`), PE Subsystem `6.01`, COFF `win7_shims.c` thunks, DACL-isolated `D:\MacroData-Win7\<SID>`, and `auth_loopback.rs`
 - `installer/macro-win7.nsi`: Simplified Chinese NSIS x64 installer verifying SP1, `D:\` writability, and WebView2 109 (`109.0.1518.x`)
