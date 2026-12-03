@@ -30,6 +30,7 @@ import type { Job } from '../../capabilities/steer/running.ts';
 import { trackMaintenanceTask } from '../../context/runtime-maintenance.ts';
 import type { chatSources } from '../sources/chat.ts';
 import { millisecondsSince, recordOutcome } from './outcome.ts';
+import { type Paused, replyPaused } from './paused.ts';
 
 const listenLog = 'listen';
 const screenSpan = 'chat.screen';
@@ -119,6 +120,7 @@ const passOn = async (
       };
       const set = await schedules.set(`${fallbackPrefix}${note.id}`, {
         at: isoText(clock.now().add(fallbackAfter)),
+        internal: true,
         why: `whether task ${job.taskId} read message ${message.id}`,
         data: check,
       });
@@ -271,6 +273,8 @@ export type Replying = {
   readonly clock: ChatContext['clock'];
   readonly trace: ChatContext['trace'];
   readonly wake: (request: string) => Promise<Woke>;
+  /** The paused line, for a reply run that ended out of AI credits. */
+  readonly paused: Paused;
 };
 
 /**
@@ -329,6 +333,7 @@ export const replyTurn = (
       const wakeId = wakes.of(conversation);
       const sent = wakeId === undefined ? [] : await receipts.of(wakeId);
       const delivery = deliveryIn(sent, channelId);
+      await replyPaused(conversation, woke, delivery, context.paused, span);
       const first = sent.find((receipt) => receipt.channelId === channelId);
       span.set('chat.turn.answered', delivery !== 'none');
       // Whether anything reached the conversation: what a person sees.
@@ -398,6 +403,7 @@ export const chatHandlers = (
       readonly wakes: Wakes;
       readonly steer: SteerPorts;
       readonly schedules: Pick<Schedules, 'set' | 'remove'>;
+      readonly paused: Paused;
     }
   >()
     .use(sources)

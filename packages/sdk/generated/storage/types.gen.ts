@@ -2832,6 +2832,11 @@ export type CallRecord = {
      */
     participants: Array<CallRecordParticipant>;
     /**
+     * Whether the call's owner recorded it. When false, no recording,
+     * transcript or AI summary was made. Imported calls are always true.
+     */
+    recordingEnabled: boolean;
+    /**
      * Presigned URL for the call recording preview image, if available.
      */
     recordingPreviewUrl?: string | null;
@@ -2842,6 +2847,11 @@ export type CallRecord = {
      * this value when present, falling back to `started_at` otherwise.
      */
     recordingStartedAt?: string | null;
+    /**
+     * When the call's owner stopped its recording partway through, if they
+     * did. The recording and transcript end there.
+     */
+    recordingStoppedAt?: string | null;
     /**
      * Presigned URL for the call recording, if available.
      */
@@ -3020,6 +3030,40 @@ export type CallRecordTranscriptSegment = {
 };
 
 /**
+ * A person's recording choices for the calls they own: channel calls they
+ * start and meetings they organize. Each call keeps the choices its owner
+ * had when it started.
+ */
+export type CallRecordingSettings = {
+    /**
+     * Record and transcribe calls. Off starts no recording, transcript or
+     * AI summary.
+     */
+    recordingEnabled: boolean;
+    /**
+     * Ask everyone else who joins to agree to be recorded before their
+     * microphone, camera or screen is published. Has no effect while
+     * recording is off.
+     */
+    requireConsent: boolean;
+};
+
+/**
+ * The answer to stopping a call's recording.
+ */
+export type CallRecordingStopped = {
+    /**
+     * The call whose recording stopped.
+     */
+    callId: string;
+    /**
+     * When it stopped. The recording, transcript and AI summary cover only
+     * the call before this.
+     */
+    stoppedAt: string;
+};
+
+/**
  * Viewer-relative attendance status for a call record.
  * Serializes as `ATTENDED`, `MISSED`, or `UNATTENDED`.
  */
@@ -3034,13 +3078,29 @@ export type CallTokenResponse = {
      */
     callId: string;
     /**
+     * Whether this participant may stop the recording: the call's owner,
+     * while the call is recorded.
+     */
+    canStopRecording: boolean;
+    /**
      * The channel this call is associated with.
      */
     channelId?: string | null;
     /**
+     * Whether this participant must agree to be recorded before their
+     * microphone, camera or screen is published. Only on a recorded call
+     * whose owner asked for it, and never for the owner.
+     */
+    consentRequired: boolean;
+    /**
      * RTC participant identity.
      */
     participantId: string;
+    /**
+     * Whether the call is recorded and transcribed, so the client can say so
+     * for as long as the participant is in it.
+     */
+    recordingEnabled: boolean;
     /**
      * The RTC room name.
      */
@@ -4361,6 +4421,68 @@ export type ClaudeMode = 'macro_credits' | 'own_account';
 export type CloudStorageItemType = 'document' | 'chat' | 'project';
 
 /**
+ * An authoritative base-to-tip stack, including the current review's one-based position.
+ */
+export type CodeReviewStack = {
+    /**
+     * Stable opaque provider or derived stack identity.
+     */
+    id: string;
+    /**
+     * Complete ordered members. Providers must reject truncated or inconsistent snapshots.
+     */
+    items: Array<CodeReviewStackItem>;
+    /**
+     * Current review position; one is nearest the base branch.
+     */
+    position: number;
+    /**
+     * Relationship authority.
+     */
+    source: CodeReviewStackSource;
+};
+
+/**
+ * One member of an ordered stack.
+ */
+export type CodeReviewStackItem = {
+    /**
+     * A visible record in the anchor's source; absent for unindexed or inaccessible records.
+     */
+    macroPrId?: string | null;
+    /**
+     * Provider review number.
+     */
+    number: number;
+    /**
+     * Stable opaque provider identity; never use this as a Macro navigation ID.
+     */
+    providerId: string;
+    /**
+     * Normalized review state.
+     */
+    status: CodeReviewStackStatus;
+    /**
+     * Review title.
+     */
+    title: string;
+    /**
+     * Provider URL, including for members without a Macro record.
+     */
+    url: string;
+};
+
+/**
+ * Where the stack relationship comes from.
+ */
+export type CodeReviewStackSource = 'provider_native' | 'derived';
+
+/**
+ * A review's display state, independent of its provider.
+ */
+export type CodeReviewStackStatus = 'open' | 'draft' | 'merged' | 'closed';
+
+/**
  * A collab surface, as returned by the API.
  */
 export type CollabSurfaceResponse = {
@@ -5508,6 +5630,11 @@ export type CreateDatabaseRequest = {
      * second table beside an empty "Table 1".
      */
     firstTable?: string | null;
+    /**
+     * An id the client mints (UUIDv7) so a retry is safe: a create repeated
+     * with it by the same owner answers the database the first one made.
+     */
+    id?: string | null;
     /**
      * Display name.
      */
@@ -9893,7 +10020,7 @@ export type EmailPolicyAudit = {
 /**
  * Events in the member-only policy history; records never contain mail content.
  */
-export type EmailPolicyAuditAction = 'rules_activated' | 'all_mail_enabled' | 'withdrawn' | 'mailbox_revoked' | 'live_targets_changed' | 'records_merged';
+export type EmailPolicyAuditAction = 'rules_activated' | 'all_mail_enabled' | 'withdrawn' | 'mailbox_revoked' | 'live_targets_changed' | 'records_merged' | 'stopped_by_admin';
 
 /**
  * One explicit sharing command; member and team never come from the body.
@@ -13233,6 +13360,7 @@ export type GithubPullRequestComment = {
      * Only ever present on `review_comment` sources.
      */
     pullRequestReviewId?: number | null;
+    reviewState?: null | GithubPullRequestReviewState;
     /**
      * The GitHub source for the comment, such as `issue_comment` or `review_comment`.
      */
@@ -13838,6 +13966,12 @@ export type HarnessSession = {
      * The user the session belongs to.
      */
     owner_id: string;
+    /**
+     * The agent the daemon runs for the session still holds a Macro
+     * credential the session has since replaced, so its Macro calls fail
+     * until the daemon relaunches it. Absent from older services.
+     */
+    runtime_credential_stale?: boolean;
     /**
      * The session id.
      */
@@ -17028,7 +17162,7 @@ export type PasswordAgentEditableMetadata = {
 /**
  * Closed, payload-free failure codes of the agent vault API.
  */
-export type PasswordAgentErrorCode = 'unauthorized' | 'invalid_agent' | 'invalid_session_attribution' | 'not_found' | 'not_granted' | 'pending' | 'forbidden' | 'invalid_request' | 'unsupported_kind' | 'field_not_set' | 'version_conflict' | 'vault_busy' | 'rate_limited' | 'vault_unavailable' | 'vault_not_provisioned' | 'credential_use_required';
+export type PasswordAgentErrorCode = 'unauthorized' | 'invalid_agent' | 'invalid_session_attribution' | 'not_found' | 'not_granted' | 'pending' | 'forbidden' | 'invalid_request' | 'unsupported_kind' | 'field_not_set' | 'version_conflict' | 'vault_busy' | 'rate_limited' | 'vault_unavailable' | 'vault_not_provisioned' | 'vault_setting_up' | 'vault_setup_failed' | 'vault_needs_recovery' | 'credential_use_required';
 
 /**
  * Sanitized agent vault failure.
@@ -17348,7 +17482,7 @@ export type PasswordCredentialUse = {
 /**
  * Closed, payload-free failure codes exposed by the human vault API.
  */
-export type PasswordErrorCode = 'not_found' | 'forbidden' | 'invalid_request' | 'version_conflict' | 'vault_busy' | 'folder_missing' | 'vault_unavailable' | 'vault_not_provisioned';
+export type PasswordErrorCode = 'not_found' | 'forbidden' | 'invalid_request' | 'version_conflict' | 'vault_busy' | 'folder_missing' | 'vault_unavailable' | 'vault_not_provisioned' | 'vault_setting_up' | 'vault_setup_failed' | 'vault_needs_recovery';
 
 /**
  * Sanitized vault failure shared with generated HTTP clients.
@@ -17463,7 +17597,7 @@ export type PasswordImportBatchResult = {
 /**
  * Closed, sanitized per-item failure categories.
  */
-export type PasswordImportErrorCode = 'not_found' | 'forbidden' | 'invalid_request' | 'version_conflict' | 'folder_missing' | 'busy' | 'vault_unavailable' | 'vault_not_provisioned';
+export type PasswordImportErrorCode = 'not_found' | 'forbidden' | 'invalid_request' | 'version_conflict' | 'folder_missing' | 'busy' | 'vault_unavailable' | 'vault_not_provisioned' | 'vault_setting_up' | 'vault_setup_failed' | 'vault_needs_recovery';
 
 /**
  * Source folder; parents must precede children in every batch.
@@ -17855,6 +17989,27 @@ export type PasswordUsername = {
      */
     version: number;
 };
+
+/**
+ * Why a team's vault setup failed.
+ */
+export type PasswordVaultFailureReason = 'incompatible' | 'needs_recovery';
+
+/**
+ * A team's vault readiness, as the API reports it.
+ */
+export type PasswordVaultReadiness = {
+    reason?: null | PasswordVaultFailureReason;
+    /**
+     * Setup progress.
+     */
+    state: PasswordVaultReadinessState;
+};
+
+/**
+ * Setup progress of a team's vault.
+ */
+export type PasswordVaultReadinessState = 'not_started' | 'setting_up' | 'ready' | 'failed';
 
 /**
  * Immutable provider version metadata, without historic values.
@@ -19450,6 +19605,67 @@ export type RecordEntriesRequest = {
 };
 
 /**
+ * One removal in the Trash.
+ */
+export type RecordRemoval = {
+    /**
+     * Companies still in the Trash.
+     */
+    companies: number;
+    /**
+     * People still in the Trash.
+     */
+    contacts: number;
+    /**
+     * The removal.
+     */
+    id: string;
+    /**
+     * The mailbox whose records it removed; it may be gone since.
+     */
+    linkId: string;
+    /**
+     * That mailbox's address.
+     */
+    mailbox: string;
+    /**
+     * The member the mailbox belongs to.
+     */
+    mailboxUserId: string;
+    /**
+     * When the Trash deletes them for good.
+     */
+    purgeAfter: string;
+    /**
+     * When.
+     */
+    removedAt: string;
+    /**
+     * Who removed them.
+     */
+    removedBy: string;
+};
+
+/**
+ * One removal with the records it holds.
+ */
+export type RecordRemovalDetail = {
+    /**
+     * Its companies, by name, at most [`TRASH_DETAIL_LIMIT`].
+     */
+    companies: Array<RemovedCompany>;
+    /**
+     * Its people outside those companies, by name, at most
+     * [`TRASH_DETAIL_LIMIT`].
+     */
+    contacts: Array<RemovedContact>;
+    /**
+     * The removal.
+     */
+    removal: RecordRemoval;
+};
+
+/**
  * OpenAPI representation of streamed recording bytes.
  */
 export type RecordingBytes = Blob | File;
@@ -19462,6 +19678,107 @@ export type RegisterUploads = {
      * At most 50 descriptors; no duplicate identities in a call.
      */
     descriptors: Array<UploadDescriptor>;
+};
+
+/**
+ * A request to remove what one mailbox alone added.
+ */
+export type RemovalCommand = {
+    /**
+     * The mailbox.
+     */
+    linkId: string;
+    /**
+     * A key the caller chooses once per removal: sending the same request
+     * again returns the first removal instead of removing twice.
+     */
+    requestKey: string;
+    /**
+     * The preview's revision.
+     */
+    revision: string;
+};
+
+/**
+ * Why a removal, a Trash read or a restore was refused.
+ */
+export type RemovalErrorResponse = {
+    /**
+     * A stable code: `removal_permission_required`, `mailbox_unavailable`,
+     * `mailbox_still_sharing`, `removal_preview_stale` (review again),
+     * `removal_request_reused`, `removal_unavailable`, `invalid_request`,
+     * `storage_error`.
+     */
+    code: string;
+    /**
+     * What happened, for people.
+     */
+    message: string;
+};
+
+/**
+ * What a removal did.
+ */
+export type RemovalOutcome = {
+    /**
+     * Removed companies.
+     */
+    companies: Array<string>;
+    /**
+     * Removed people.
+     */
+    contacts: Array<string>;
+    /**
+     * When the Trash deletes them for good.
+     */
+    purgeAfter?: string | null;
+    /**
+     * The removal in the Trash; `None` when the mailbox added nothing that
+     * could go.
+     */
+    removalId?: string | null;
+    /**
+     * Whether this request stopped the mailbox sharing first.
+     */
+    stoppedSharing: boolean;
+};
+
+/**
+ * What removing a mailbox's records would take.
+ */
+export type RemovalPreview = {
+    /**
+     * Archived companies among them. Removing one ends its domains' team
+     * exclusion until it is restored.
+     */
+    archivedCompanies: number;
+    /**
+     * Companies that would be removed.
+     */
+    companies: number;
+    /**
+     * People that would be removed, those of removed companies included.
+     */
+    contacts: number;
+    /**
+     * The mailbox.
+     */
+    mailbox: SharedMailbox;
+    /**
+     * Send it back with the removal; a removal whose records changed since
+     * is refused.
+     */
+    revision: string;
+};
+
+/**
+ * The mailbox whose records a removal would take.
+ */
+export type RemovalPreviewRequest = {
+    /**
+     * The mailbox (`email_links.id`).
+     */
+    linkId: string;
 };
 
 /**
@@ -19500,6 +19817,76 @@ export type RemoveParticipantsRequest = {
      * User ids to remove.
      */
     participants: Array<string>;
+};
+
+/**
+ * A removed company, as it was removed.
+ */
+export type RemovedCompany = {
+    /**
+     * Its people in the same removal, restored with it.
+     */
+    contacts: number;
+    /**
+     * Its first domain.
+     */
+    domain?: string | null;
+    /**
+     * Whether it was archived.
+     */
+    hidden: boolean;
+    /**
+     * Its id, which a restore gives it back.
+     */
+    id: string;
+    /**
+     * Its name, when it had one.
+     */
+    name?: string | null;
+};
+
+/**
+ * A removed person whose company was not removed with them.
+ */
+export type RemovedContact = {
+    /**
+     * The company they were under, which stayed.
+     */
+    companyId?: string | null;
+    /**
+     * Their primary address.
+     */
+    email?: string | null;
+    /**
+     * Whether they were archived.
+     */
+    hidden: boolean;
+    /**
+     * Their id, which a restore gives them back.
+     */
+    id: string;
+    /**
+     * Their name.
+     */
+    name?: string | null;
+};
+
+/**
+ * A record to restore. A company comes back with its people in the
+ * removal, and a person whose company is in the removal with that company.
+ */
+export type RemovedRecord = {
+    /**
+     * Its id.
+     */
+    id: string;
+    type: 'company';
+} | {
+    /**
+     * Their id.
+     */
+    id: string;
+    type: 'contact';
 };
 
 /**
@@ -19726,6 +20113,48 @@ export type ResponseSummary = {
      * Responses saved.
      */
     submitted: number;
+};
+
+/**
+ * What a restore did.
+ */
+export type RestoreOutcome = {
+    /**
+     * Companies still in the Trash.
+     */
+    remainingCompanies: number;
+    /**
+     * People still in the Trash.
+     */
+    remainingContacts: number;
+    /**
+     * Companies back in CRM.
+     */
+    restoredCompanies: Array<string>;
+    /**
+     * People back in CRM.
+     */
+    restoredContacts: Array<string>;
+    /**
+     * Companies left out because a company in CRM has their domain now;
+     * they leave the Trash with their people.
+     */
+    skippedCompanies: number;
+    /**
+     * People left out because someone in CRM has their address now, or
+     * because their company was.
+     */
+    skippedContacts: number;
+};
+
+/**
+ * What to restore from one removal.
+ */
+export type RestoreRequest = {
+    /**
+     * The records to restore; every record of the removal when absent.
+     */
+    records?: Array<RemovedRecord> | null;
 };
 
 /**
@@ -20667,6 +21096,28 @@ export type SharedExternalChatReference = {
 };
 
 /**
+ * A mailbox that shares, or has shared, a member's email with the team's CRM.
+ */
+export type SharedMailbox = {
+    /**
+     * Its address.
+     */
+    email: string;
+    /**
+     * The mailbox (`email_links.id`).
+     */
+    linkId: string;
+    /**
+     * Whether it shares with the team now.
+     */
+    sharing: boolean;
+    /**
+     * The member it belongs to.
+     */
+    userId: string;
+};
+
+/**
  * A pipeline in which the record that stays will have more than one entry.
  * Entries are distinct deals, so they stay separate.
  */
@@ -21043,6 +21494,11 @@ export type SoupAgentSessionSoupPropertiesField = {
      * The user-facing name of the session
      */
     name: string;
+    /**
+     * Whether the session's owner follows it: they prompted it from the
+     * session itself, which lists a hidden session for them.
+     */
+    ownerFollows: boolean;
     /**
      * Who the session belongs to
      */
@@ -23710,11 +24166,20 @@ export type StoredGithubPullRequest = {
      */
     checks: Array<GithubPullRequestCheckRun>;
     /**
+     * When GitHub closed the pull request, including merges.
+     */
+    closedAt?: string | null;
+    closedBy?: null | GithubPullRequestUser;
+    /**
      * Comments from the pull request's conversation, reviews, and review threads.
      * Comment `authorId` intentionally retains the shared numeric GitHub comment contract;
      * convert it to a decimal string before comparing it with `authorGithubUserId`.
      */
     comments: Array<GithubPullRequestComment>;
+    /**
+     * The base repository's default branch, when known.
+     */
+    defaultBranch?: string | null;
     /**
      * Lines deleted across the pull request's changes.
      */
@@ -23727,6 +24192,10 @@ export type StoredGithubPullRequest = {
      * Whether the pull request is a draft.
      */
     draft: boolean;
+    /**
+     * When GitHub opened the pull request; unknown until the next sync for older rows.
+     */
+    githubCreatedAt?: string | null;
     /**
      * The pull request's `owner/repo/pull/number` key.
      */
@@ -23745,6 +24214,17 @@ export type StoredGithubPullRequest = {
      */
     labels: Array<GithubPullRequestLabel>;
     /**
+     * GitHub user ids linked to Macro users within the record's source, resolved at read time.
+     */
+    linkedMacroUsers?: {
+        [key: string]: string;
+    };
+    /**
+     * When GitHub merged the pull request.
+     */
+    mergedAt?: string | null;
+    mergedBy?: null | GithubPullRequestUser;
+    /**
      * The pull request number within its repository.
      */
     number: number;
@@ -23760,11 +24240,16 @@ export type StoredGithubPullRequest = {
      * Stable numeric GitHub user ids of the users asked to review.
      */
     requestedReviewerGithubUserIds: Array<string>;
+    /**
+     * The users asked to review.
+     */
+    requestedReviewers?: Array<GithubPullRequestUser>;
     reviewDecision?: null | GithubPullRequestReviewDecision;
     /**
      * Each reviewer's latest submitted review.
      */
     reviews: Array<GithubPullRequestReview>;
+    stack?: null | CodeReviewStack;
     /**
      * The normalized pull request status.
      */
@@ -28570,6 +29055,43 @@ export type GetCallRecordingResponses = {
 
 export type GetCallRecordingResponse = GetCallRecordingResponses[keyof GetCallRecordingResponses];
 
+export type StopCallRecordingData = {
+    body?: never;
+    path: {
+        /**
+         * The live call
+         */
+        call_id: string;
+    };
+    query?: never;
+    url: '/call/record/{call_id}/recording/stop';
+};
+
+export type StopCallRecordingErrors = {
+    401: ErrorResponse;
+    /**
+     * Not the call's owner, or an agent's program
+     */
+    403: ErrorResponse;
+    /**
+     * No live call with this id
+     */
+    404: ErrorResponse;
+    /**
+     * The call isn't recorded
+     */
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type StopCallRecordingError = StopCallRecordingErrors[keyof StopCallRecordingErrors];
+
+export type StopCallRecordingResponses = {
+    200: CallRecordingStopped;
+};
+
+export type StopCallRecordingResponse = StopCallRecordingResponses[keyof StopCallRecordingResponses];
+
 export type GetCallRingStateData = {
     body?: never;
     path: {
@@ -28710,6 +29232,47 @@ export type DeclineRingResponses = {
 };
 
 export type DeclineRingResponse = DeclineRingResponses[keyof DeclineRingResponses];
+
+export type GetCallRecordingSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/call/settings';
+};
+
+export type GetCallRecordingSettingsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetCallRecordingSettingsError = GetCallRecordingSettingsErrors[keyof GetCallRecordingSettingsErrors];
+
+export type GetCallRecordingSettingsResponses = {
+    200: CallRecordingSettings;
+};
+
+export type GetCallRecordingSettingsResponse = GetCallRecordingSettingsResponses[keyof GetCallRecordingSettingsResponses];
+
+export type SetCallRecordingSettingsData = {
+    body: CallRecordingSettings;
+    path?: never;
+    query?: never;
+    url: '/call/settings';
+};
+
+export type SetCallRecordingSettingsErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SetCallRecordingSettingsError = SetCallRecordingSettingsErrors[keyof SetCallRecordingSettingsErrors];
+
+export type SetCallRecordingSettingsResponses = {
+    200: CallRecordingSettings;
+};
+
+export type SetCallRecordingSettingsResponse = SetCallRecordingSettingsResponses[keyof SetCallRecordingSettingsResponses];
 
 export type CallWebhookData = {
     body?: never;
@@ -31153,6 +31716,49 @@ export type ListCrmExcludedEmailThreadsResponses = {
 
 export type ListCrmExcludedEmailThreadsResponse = ListCrmExcludedEmailThreadsResponses[keyof ListCrmExcludedEmailThreadsResponses];
 
+export type RemoveCrmMailboxRecordsData = {
+    body: RemovalCommand;
+    path?: never;
+    query?: never;
+    url: '/crm/mailbox-removals';
+};
+
+export type RemoveCrmMailboxRecordsErrors = {
+    401: ErrorResponse;
+    403: RemovalErrorResponse;
+    404: RemovalErrorResponse;
+    409: RemovalErrorResponse;
+};
+
+export type RemoveCrmMailboxRecordsError = RemoveCrmMailboxRecordsErrors[keyof RemoveCrmMailboxRecordsErrors];
+
+export type RemoveCrmMailboxRecordsResponses = {
+    200: RemovalOutcome;
+};
+
+export type RemoveCrmMailboxRecordsResponse = RemoveCrmMailboxRecordsResponses[keyof RemoveCrmMailboxRecordsResponses];
+
+export type PreviewCrmMailboxRemovalData = {
+    body: RemovalPreviewRequest;
+    path?: never;
+    query?: never;
+    url: '/crm/mailbox-removals/preview';
+};
+
+export type PreviewCrmMailboxRemovalErrors = {
+    401: ErrorResponse;
+    403: RemovalErrorResponse;
+    404: RemovalErrorResponse;
+};
+
+export type PreviewCrmMailboxRemovalError = PreviewCrmMailboxRemovalErrors[keyof PreviewCrmMailboxRemovalErrors];
+
+export type PreviewCrmMailboxRemovalResponses = {
+    200: RemovalPreview;
+};
+
+export type PreviewCrmMailboxRemovalResponse = PreviewCrmMailboxRemovalResponses[keyof PreviewCrmMailboxRemovalResponses];
+
 export type GetCrmMemberAccessData = {
     body?: never;
     path?: never;
@@ -31791,6 +32397,26 @@ export type PutCrmTeamSettingsResponses = {
 
 export type PutCrmTeamSettingsResponse = PutCrmTeamSettingsResponses[keyof PutCrmTeamSettingsResponses];
 
+export type ListCrmSharedMailboxesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/crm/shared-mailboxes';
+};
+
+export type ListCrmSharedMailboxesErrors = {
+    401: ErrorResponse;
+    403: RemovalErrorResponse;
+};
+
+export type ListCrmSharedMailboxesError = ListCrmSharedMailboxesErrors[keyof ListCrmSharedMailboxesErrors];
+
+export type ListCrmSharedMailboxesResponses = {
+    200: Array<SharedMailbox>;
+};
+
+export type ListCrmSharedMailboxesResponse = ListCrmSharedMailboxesResponses[keyof ListCrmSharedMailboxesResponses];
+
 export type ResetCrmTeamStagesData = {
     body?: never;
     path?: never;
@@ -31834,6 +32460,80 @@ export type PutCrmTeamStagesResponses = {
 
 export type PutCrmTeamStagesResponse = PutCrmTeamStagesResponses[keyof PutCrmTeamStagesResponses];
 
+export type ListCrmTrashData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/crm/trash';
+};
+
+export type ListCrmTrashErrors = {
+    401: ErrorResponse;
+    403: RemovalErrorResponse;
+};
+
+export type ListCrmTrashError = ListCrmTrashErrors[keyof ListCrmTrashErrors];
+
+export type ListCrmTrashResponses = {
+    200: Array<RecordRemoval>;
+};
+
+export type ListCrmTrashResponse = ListCrmTrashResponses[keyof ListCrmTrashResponses];
+
+export type GetCrmTrashRemovalData = {
+    body?: never;
+    path: {
+        /**
+         * The removal
+         */
+        removal_id: string;
+    };
+    query?: never;
+    url: '/crm/trash/{removal_id}';
+};
+
+export type GetCrmTrashRemovalErrors = {
+    401: ErrorResponse;
+    403: RemovalErrorResponse;
+    404: RemovalErrorResponse;
+};
+
+export type GetCrmTrashRemovalError = GetCrmTrashRemovalErrors[keyof GetCrmTrashRemovalErrors];
+
+export type GetCrmTrashRemovalResponses = {
+    200: RecordRemovalDetail;
+};
+
+export type GetCrmTrashRemovalResponse = GetCrmTrashRemovalResponses[keyof GetCrmTrashRemovalResponses];
+
+export type RestoreCrmTrashRecordsData = {
+    body: RestoreRequest;
+    path: {
+        /**
+         * The removal
+         */
+        removal_id: string;
+    };
+    query?: never;
+    url: '/crm/trash/{removal_id}/restore';
+};
+
+export type RestoreCrmTrashRecordsErrors = {
+    400: RemovalErrorResponse;
+    401: ErrorResponse;
+    403: RemovalErrorResponse;
+    404: RemovalErrorResponse;
+    409: RemovalErrorResponse;
+};
+
+export type RestoreCrmTrashRecordsError = RestoreCrmTrashRecordsErrors[keyof RestoreCrmTrashRecordsErrors];
+
+export type RestoreCrmTrashRecordsResponses = {
+    200: RestoreOutcome;
+};
+
+export type RestoreCrmTrashRecordsResponse = RestoreCrmTrashRecordsResponses[keyof RestoreCrmTrashRecordsResponses];
+
 export type ListDatabasesData = {
     body?: never;
     path?: never;
@@ -31870,6 +32570,10 @@ export type CreateDatabaseErrors = {
      * Missing or invalid credentials
      */
     401: ErrorResponse;
+    /**
+     * The id names a database the caller does not own, or one in the trash
+     */
+    403: ErrorResponse;
     500: ErrorResponse;
 };
 
@@ -38547,6 +39251,28 @@ export type PasswordsCopyUsernameResponses = {
 };
 
 export type PasswordsCopyUsernameResponse = PasswordsCopyUsernameResponses[keyof PasswordsCopyUsernameResponses];
+
+export type PasswordsVaultReadinessData = {
+    body?: never;
+    path: {
+        team: string;
+    };
+    query?: never;
+    url: '/passwords/teams/{team}/vault';
+};
+
+export type PasswordsVaultReadinessErrors = {
+    403: PasswordFailure;
+    404: PasswordFailure;
+};
+
+export type PasswordsVaultReadinessError = PasswordsVaultReadinessErrors[keyof PasswordsVaultReadinessErrors];
+
+export type PasswordsVaultReadinessResponses = {
+    200: PasswordVaultReadiness;
+};
+
+export type PasswordsVaultReadinessResponse = PasswordsVaultReadinessResponses[keyof PasswordsVaultReadinessResponses];
 
 export type GetPinsHandlerData = {
     body?: never;

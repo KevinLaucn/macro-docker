@@ -82,7 +82,7 @@ describe('teamAgentComputer', () => {
 
 describe('agentSetupStages', () => {
   const hello = (stages: ReturnType<typeof agentSetupStages>) =>
-    stages.find((stage) => stage.id === 'hello')?.state;
+    stages.find((stage) => stage.id === 'brain')?.state;
 
   it("lists the computer's stages, without a Claude sign-in, then the hello", () => {
     const stages = agentSetupStages({ status: 'provisioning' }, computer);
@@ -90,7 +90,7 @@ describe('agentSetupStages', () => {
       'creating',
       'booting',
       'connecting',
-      'hello',
+      'brain',
     ]);
     expect(hello(stages)).toBe('upcoming');
   });
@@ -102,10 +102,36 @@ describe('agentSetupStages', () => {
     expect(hello(agentSetupStages({ status: 'failed' }, up))).toBe('failed');
   });
 
+  it("marks the hello failed, not the computer, when the agent didn't start on a connected computer", () => {
+    const failed: ComputerStatus = {
+      ...computer,
+      status: 'failed',
+      setup: undefined,
+      harnessId: 'harness-ada',
+      failure: 'agent_not_started',
+      failureReason: "The agent teammate didn't start on its computer.",
+    };
+    expect(
+      agentSetupStages({ status: 'failed' }, failed).map(
+        ({ id, state, detail }) => ({ id, state, detail })
+      )
+    ).toEqual([
+      { id: 'creating', state: 'done', detail: undefined },
+      { id: 'booting', state: 'done', detail: undefined },
+      { id: 'connecting', state: 'done', detail: undefined },
+      {
+        id: 'brain',
+        state: 'failed',
+        detail:
+          "The agent teammate didn't start on its computer. Its computer is set up and connected. Retry starts the agent again on it; contact support if it fails again.",
+      },
+    ]);
+  });
+
   it('starts at creating the computer before the computer is known', () => {
     expect(agentSetupStages({ status: 'provisioning' }, undefined)).toEqual([
       { id: 'creating', label: 'Creating the computer', state: 'current' },
-      { id: 'hello', label: 'Says hello', state: 'upcoming' },
+      { id: 'brain', label: 'Load agent brain', state: 'upcoming' },
     ]);
   });
 });

@@ -6,7 +6,7 @@ import {
 } from '@macro/email-translation';
 import DotsThree from '@icon/system/regular/dots-three.svg';
 import { Button, cn } from '@ui';
-import { Match, Show, Switch } from 'solid-js';
+import { createMemo, Match, Show, Switch } from 'solid-js';
 
 import { useEmailRenderingContext } from '../context/email-rendering-context';
 import {
@@ -30,6 +30,10 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
       useEmailRenderingContext()
     );
 
+  // Thread refreshes replace message objects. Read the plain-text body by
+  // value, as the HTML path and the Macro body's Match do: re-parsing equal
+  // markdown rebuilds the body and drops the reader's text selection.
+  const bodyText = createMemo(() => props.message.body_text ?? '');
   return (
     <div
       class="ph-no-capture flex flex-col [&_.md-p:first-child]:mt-0 [&_.md-p:last-child]:mb-0"
@@ -71,7 +75,7 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
           </Match>
           <Match when={!props.message.body_html_sanitized}>
             <StaticMarkdown
-              markdown={props.message.body_text ?? ''}
+              markdown={bodyText()}
               theme={channelTheme}
               target="internal"
               promptBlocks={false}

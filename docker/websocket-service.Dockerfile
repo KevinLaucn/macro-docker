@@ -12,10 +12,10 @@ LABEL org.opencontainers.image.title="Macro websocket service" \
 
 WORKDIR /app
 
-COPY services/websocket-service/package.json services/websocket-service/bun.lock* ./
+COPY services/websocket_service/package.json services/websocket_service/bun.lock* ./
 RUN bun install --frozen-lockfile
 
-COPY services/websocket-service/ .
+COPY services/websocket_service/ .
 
 EXPOSE 6969
 

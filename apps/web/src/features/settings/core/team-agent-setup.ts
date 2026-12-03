@@ -3,8 +3,10 @@ import type { ComputerStatus } from '@service-auth/computers';
 import type { TeamAgent } from '@service-auth/team-agents';
 import { match } from 'ts-pattern';
 import {
+  failedSetupStage,
   type SetupStage,
   type SetupStageState,
+  setupProblem,
   setupSettled,
   setupStages,
 } from '../computers/core/setup-progress';
@@ -70,14 +72,14 @@ export function teamAgentComputer(
 
 /** A step of an agent's setup, as its DM lists them: its computer's, then its hello. */
 export type AgentSetupStage = Omit<SetupStage, 'id'> & {
-  id: SetupStage['id'] | 'hello';
+  id: SetupStage['id'] | 'brain';
 };
 
 /**
  * The steps from Add agent to the agent's hello, for its DM: the computer's
  * setup stages (creating, starting, connecting; the agent needs no
- * Claude sign-in) and then the agent saying hello once it is up. Without
- * its computer yet, creating it is the step under way.
+ * Claude sign-in) and then loading the agent's brain, until it starts and
+ * says hello. Without its computer yet, creating it is the step under way.
  */
 export function agentSetupStages(
   agent: Pick<TeamAgent, 'status'>,
@@ -97,6 +99,8 @@ export function agentSetupStages(
         },
       ];
   const computerUp = !!computer && setupSettled(computer);
+  // The computer came up and connected, but the agent never started on it.
+  const agentFailed = !!computer && failedSetupStage(computer) === 'agent';
   const helloState: SetupStageState = match(agent.status)
     .returnType<SetupStageState>()
     .with('running', () => 'done')
@@ -110,6 +114,11 @@ export function agentSetupStages(
     .exhaustive(() => 'upcoming');
   return [
     ...computerStages,
-    { id: 'hello', label: t('teamAgents.setupSaysHello'), state: helloState },
+    {
+      id: 'brain',
+      label: t('teamAgents.setupLoadBrain'),
+      state: agentFailed ? 'failed' : helloState,
+      ...(agentFailed && computer ? { detail: setupProblem(computer) } : {}),
+    },
   ];
 }

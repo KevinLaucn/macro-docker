@@ -563,6 +563,7 @@ function LoadedReplyInputView(
       ref={(el) =>
         fileSelector(el, () => ({
           multiple: true,
+          nativeUpload: true,
           onSelect: handleAddAttachments,
         }))
       }
@@ -650,9 +651,16 @@ function LoadedReplyInputView(
         <Show when={isMobileCompose()}>
           <MobileReplyToolbar
             onBack={requestClose}
+            discard={{
+              label: discardLabel(),
+              disabled: editingDisabled(),
+              onDiscard: () =>
+                fireAndForget(deleteDraftAndReset(), 'email-compose'),
+            }}
             attachRef={(element) =>
               fileSelector(element, () => ({
                 multiple: true,
+                nativeUpload: true,
                 onSelect: handleAddAttachments,
               }))
             }

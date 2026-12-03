@@ -5,12 +5,14 @@ import type { AgentFace } from '../core/character';
 /**
  * Agents being invited. Invite Agent opens a conversation under a temporary
  * channel id, as a DM with someone you haven't messaged yet does: the
- * creator fills it, the Chat list shows it with the name as it is typed,
+ * creator fills it, the Agents list shows it with the name as it is typed,
  * and Add replaces it with the agent's real DM. Nothing exists on the
  * server until then.
  *
- * Drafts live only in this tab's memory. An id this tab doesn't know (a
- * reload, a restored layout) opens nothing.
+ * A draft is UI state only: in this tab's memory, never stored. It lasts
+ * while its creator is open; leaving the creator without Add, or its row's
+ * dismiss, ends it. An id this tab doesn't know (a reload, a restored
+ * layout) opens nothing.
  */
 const AGENT_DRAFT_PREFIX = 'agent-draft-';
 
@@ -56,15 +58,7 @@ export function agentDraft(id: string | undefined): AgentDraft | undefined {
   return draft?.channelId ? undefined : draft;
 }
 
-/** The draft a list row stands for: by its temporary id, or its DM's once
- * added. */
-export function agentDraftOfRow(rowId: string): AgentDraft | undefined {
-  return Object.values(drafts).find(
-    (draft) => draft.id === rowId || draft.channelId === rowId
-  );
-}
-
-/** Every open draft, for the Chat list. */
+/** Every open draft, for the Agents list. */
 export function agentDrafts(): AgentDraft[] {
   return Object.values(drafts);
 }
@@ -82,6 +76,11 @@ export function updateAgentDraft(
 export function settleAgentDraft(id: string, channelId: string): void {
   if (!drafts[id]) return;
   setDrafts(id, 'channelId', channelId);
+}
+
+/** Ends a draft not added yet: its creator was left, or its row dismissed. */
+export function dismissAgentDraft(id: string): void {
+  if (agentDraft(id)) forgetAgentDraft(id);
 }
 
 /** Forgets an added draft once the list shows its DM. */

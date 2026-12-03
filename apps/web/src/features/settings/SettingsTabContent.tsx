@@ -5,6 +5,7 @@ import { lazyNamed } from '@core/util/lazyNamed';
 import { SelfHostHealth } from '@macro/self-host-health';
 import { Show, Suspense } from 'solid-js';
 import { CalendarSettings } from '../calendar/calendar-settings';
+import { CallSettings } from '../call-settings/call-settings';
 import { CrmSettings as Crm } from '../crm/crm-settings';
 import { Extensions } from '../extensions/Extensions';
 import { Usage } from '../usage/usage';
@@ -60,6 +61,9 @@ export function SettingsTabContent(props: {
       </Show>
       <Show when={isCurrentTab('Calendar')}>
         <CalendarSettings />
+      </Show>
+      <Show when={isCurrentTab('Calls')}>
+        <CallSettings />
       </Show>
       <Show when={isCurrentTab('API Keys')}>
         <ApiKeys />
