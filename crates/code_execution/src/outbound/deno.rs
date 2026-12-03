@@ -497,7 +497,8 @@ fn limit(child: &Child, limits: &Limits) -> Result<(), ExecutionFailure> {
             .map_err(internal)?;
         }
         if limits.background {
-            rustix::process::setpriority_process(Some(pid), BACKGROUND_NICENESS).map_err(internal)?;
+            rustix::process::setpriority_process(Some(pid), BACKGROUND_NICENESS)
+                .map_err(internal)?;
         }
     }
     #[cfg(not(target_os = "linux"))]

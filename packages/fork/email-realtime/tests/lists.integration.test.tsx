@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({ client: undefined as unknown }));
 // Only replace the transport boundary and UI projection; query construction,
 // HTTP execution, active-reader registration and refresh coordination are real.
 vi.mock('@service-storage/graphql-soup', () => ({
+  dssGraphqlFetch: (...args: Parameters<typeof fetch>) => fetch(...args),
   getGraphqlSoupClient: () => state.client,
   getGraphqlSoupCacheHost: () => undefined,
   hasGraphqlCacheHost: () => false,
@@ -36,8 +37,8 @@ vi.mock('@service-storage/client', () => ({ storageServiceClient: {} }));
 import { queryClient } from '@queries/client';
 import { refreshActiveGraphqlSoupQueries } from '@queries/soup/graphql/active-queries';
 import {
-  type SoupAstItemsQuery,
-  useSoupAstItemsQuery,
+  type SoupItemsQuery,
+  useSoupItemsQuery,
 } from '@queries/soup/items';
 import { response } from '../../../../apps/web/src/lib/queries/soup/graphql/browser-test/fixtures';
 
@@ -58,7 +59,7 @@ it('refreshes mounted mail lists and unread probes through HTTP after arrivals a
       requests += 1;
       const body = JSON.parse(String(init?.body));
       const input = body.variables.input.initial;
-      const unreadOnly = JSON.stringify(input.filters).includes('"read":false');
+      const unreadOnly = JSON.stringify(input.filters ?? {}).includes('"read":false');
       if (input.limit === 1) expect(unreadOnly).toBe(true);
       const data = response(unreadOnly && !unread ? [] : serverIds);
       data.user.soup.items = data.user.soup.items.map((item) => ({
@@ -70,22 +71,19 @@ it('refreshes mounted mail lists and unread probes through HTTP after arrivals a
       });
     },
   });
-  let list!: SoupAstItemsQuery;
-  let probe!: SoupAstItemsQuery;
+  let list!: SoupItemsQuery;
+  let probe!: SoupItemsQuery;
   createRoot((dispose) => {
     cleanup.push(dispose);
     createComponent(QueryClientProvider, {
       client: queryClient,
       get children() {
-        list = useSoupAstItemsQuery(() => ({
-          params: { limit: 20 },
-          body: {},
-          transport: 'graphql',
+        list = useSoupItemsQuery(() => ({
+          limit: 20,
         }));
-        probe = useSoupAstItemsQuery(() => ({
-          params: { limit: 1 },
-          body: { ef: { l: { Read: false } } },
-          transport: 'graphql',
+        probe = useSoupItemsQuery(() => ({
+          limit: 1,
+          filters: { emailFilter: { literal: { read: false } } },
         }));
         return null;
       },
