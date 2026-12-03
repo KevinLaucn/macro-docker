@@ -1,6 +1,6 @@
 ---
 version: 2
-upstream_sha: d047a2fcbfd89729495022afdffde47f7521beb7
+upstream_sha: a917138899d7031478679e364220b08e173ae496
 diffs:
 - file: ".github/actions/setup-nix/action.yml"
   owners:
@@ -211,6 +211,11 @@ diffs:
   hooks:
   - email_translation_body_markdown
   - email_translation_body_state
+  override: false
+- file: apps/web/src/features/email-thread/core/thread-keyboard.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
   override: false
 - file: apps/web/src/features/email-thread/primitives/email-thread-state.test.ts
   owners:
