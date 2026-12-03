@@ -10,7 +10,7 @@ retirements:
     customization: WINDOWS-DESKTOP-EXPERIMENT-001
     description: Retire temporary Windows desktop experiment when official upstream provides Windows client build support and passes startup, native cache, and self-host connectivity.
     review:
-      upstream_sha: d047a2fcbfd89729495022afdffde47f7521beb7
+      upstream_sha: a917138899d7031478679e364220b08e173ae496
       decision: retain
       reason: Official Windows packaging exists, but self-host sign-in, mail, persistent offline cache, installation and uninstallation have not passed Windows runtime acceptance.
     removal:
@@ -24,7 +24,7 @@ retirements:
     customization: WINDOWS7-DESKTOP-001
     description: Remove only after an official implementation passes Windows 7 SP1 x64, WebView2 109, isolated SID storage, OAuth, mail, attachments and offline cache acceptance without lowering the shared toolchain or disabling TLS or sandbox protections.
     review:
-      upstream_sha: d047a2fcbfd89729495022afdffde47f7521beb7
+      upstream_sha: a917138899d7031478679e364220b08e173ae496
       decision: retain
       reason: Official Windows support does not establish Windows 7 compatibility; no Windows 7 SP1 x64 runtime acceptance has been completed.
     removal:

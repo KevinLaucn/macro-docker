@@ -3,6 +3,7 @@ export interface EmailThreadKeyboardHandlers {
   cancel: () => boolean;
   replyToFocusedMessage: () => boolean;
   forwardFocusedMessage: () => boolean;
+  translateThread?: () => boolean;
   /** Gates the sender actions, which have no target when every message is
    *  from the viewer. */
   canActOnSender: () => boolean;

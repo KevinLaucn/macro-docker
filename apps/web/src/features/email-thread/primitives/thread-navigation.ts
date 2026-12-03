@@ -280,15 +280,12 @@ export function createThreadNavigation(
   });
 
   let markdownDomRef!: HTMLDivElement;
-  // The newest open bottom reply: an older card keeps its reply after new mail
-  // arrives. Without one, the last card's composer.
-  const composerIndex = (messages: EmailMessage[]) => {
-    for (let index = messages.length - 1; index >= 0; index--) {
-      const id = messages[index]?.db_id;
-      if (id && context.messages.bottomReplyOpenOn(id)) return index;
-    }
-    return markdownDomRef ? messages.length - 1 : undefined;
-  };
+  // Reply dialogs own their keyboard focus outside the message list. Only a
+  // standalone draft composer contributes an in-list navigation stop.
+  const composerIndex = (messages: EmailMessage[]) =>
+    !context.mobileReplyComposer.open() && markdownDomRef
+      ? messages.length - 1
+      : undefined;
   const composerEditor = () => {
     const messages = context.messages.list();
     const list = context.messagesListRef();
@@ -693,7 +690,7 @@ export function createThreadNavigation(
       cancel,
       expandFocusedMessage,
       expandAllMessages,
-    } as any)
+    })
   );
 
   return {

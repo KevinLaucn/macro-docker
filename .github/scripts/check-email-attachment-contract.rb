@@ -57,7 +57,10 @@ check.call("frontend attachment API seams",
   client.include?("`/email/attachments/${id}`") &&
   client.include?("`/email/attachments/${id}/document_id`") &&
   integration.include?("emailClient.getOrCreateAttachmentDocumentId({ id })") &&
-  opener.include?("await getEmailAttachmentDocument(dbId)"))
+  opener.include?("function findDriveCopy(attachmentId: string, parent: Span)") &&
+  opener.include?("await getEmailAttachmentDocument(attachmentId)") &&
+  opener.include?("const response = await findDriveCopy(attachmentId, span);") &&
+  opener.include?("const { document_id } = response.value;"))
 
 attachment_access = read.call("services/email_service/src/outbound/attachment_access.rs")
 caddyfile = read.call("self-host/Caddyfile")
