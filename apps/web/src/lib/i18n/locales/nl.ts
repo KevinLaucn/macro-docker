@@ -104,7 +104,6 @@ export default {
     close: 'Sluiten',
     delete: 'Verwijderen',
     rename: 'Naam wijzigen',
-    more: 'Meer',
     search: 'Zoeken',
     settings: 'Instellingen',
   },
@@ -520,6 +519,10 @@ export default {
       other: '{{count}} items verwijderd',
     },
     toastDeleteFailed: 'Verwijderen mislukt',
+    toastPropertySet: {
+      one: '{{property}} ingesteld',
+      other: '{{property}} ingesteld voor {{count}} items',
+    },
     toastAddedToFavorites: 'Toegevoegd aan favorieten',
     toastAddedCountToFavorites: {
       one: '{{count}} item toegevoegd aan favorieten',
@@ -688,10 +691,8 @@ export default {
     more: 'Meer',
     moreOptions: 'Meer opties',
     create: 'Maken',
-    getMobileApp: 'Download de mobiele app',
+    downloads: 'Downloads',
     signedInAs: 'Ingelogd als {{name}}',
-    commandMenu: 'Opdrachtmenu',
-    searchEverything: 'Alles doorzoeken',
     customizeSidebar: 'Zijbalk aanpassen',
     customizeSidebarDescription:
       'Kies welke apps in de zijbalk staan en sleep om ze te herschikken. Start staat altijd bovenaan.',
@@ -706,10 +707,6 @@ export default {
     updateWebFailedLoadDescription:
       'Een deel van Macro kon niet laden omdat er een nieuwe versie is. Laad de pagina opnieuw om die te gebruiken.',
     updateReload: 'Opnieuw laden',
-    updateReadyTitle: 'Update klaar',
-    updateBundleDescription:
-      'Er is een nieuwe versie van de Macro-desktopapp gedownload. Werk bij om die te gebruiken.',
-    updateAction: 'Bijwerken',
     updateDesktopReadyTitle: 'Update desktopapp klaar',
     updateNativeDescription:
       'Start Macro opnieuw om te installeren, of werk door: de update wordt geïnstalleerd zodra je afsluit.',
@@ -754,8 +751,10 @@ export default {
     tabShortcuts: 'Sneltoetsen',
     tabUsage: 'Gebruik',
     tabBilling: 'Facturering',
+    tabDownloads: 'Downloads',
+    tabIosApp: 'iOS-app',
+    tabAndroidApp: 'Android-app',
     tabDesktopApp: 'Desktopapp',
-    tabMobileApp: 'Mobiele app',
     tabTags: 'Tags',
     tabIntegrations: 'Integraties',
     tabRuntimes: 'Machines',
@@ -776,7 +775,6 @@ export default {
       'Geen instellingen gevonden. Probeer “handtekening”, “thema” of “agenda”.',
     backToSettings: 'Terug naar instellingen',
     closeSettings: 'Instellingen sluiten',
-    goToTab: 'Ga naar instellingentabblad {{number}}',
     editProfile: 'Profiel bewerken',
     logOut: 'Uitloggen',
     yourAccount: 'Je account',

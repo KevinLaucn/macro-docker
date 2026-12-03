@@ -930,7 +930,9 @@ const shortcutSections: ShortcutSection[] = [
         keys: ['g'],
         codes: ['KeyG'],
         get description() {
-          return t('Go to a view');
+          return t(
+            'Go to a view: then h Home, i Notifications (Home without them), a Agents, e Email (Signal), s Sent, f Files, d Documents, t Tasks, r Calendar, c Channels, o Customers; ? lists every letter, including those behind flags'
+          );
         },
       },
       {
@@ -978,12 +980,16 @@ const shortcutSections: ShortcutSection[] = [
       {
         keys: ['shift+arrowup'],
         codes: ['ShiftLeft', 'ArrowUp'],
-        description: 'Focus split above',
+        get description() {
+          return t('Focus split above');
+        },
       },
       {
         keys: ['shift+arrowdown'],
         codes: ['ShiftLeft', 'ArrowDown'],
-        description: 'Focus split below',
+        get description() {
+          return t('Focus split below');
+        },
       },
       {
         keys: ['cmd+escape'],
@@ -1013,6 +1019,68 @@ const shortcutSections: ShortcutSection[] = [
           return t('Create a split below');
         },
       },
+    ],
+  },
+  {
+    get title() {
+      return t('Tabs');
+    },
+    items: [
+      {
+        keys: ['tab'],
+        codes: ['Tab'],
+        get description() {
+          return t(
+            'Next tab at the top of the pane you are in. In a field, an editor or on a button, Tab moves focus as usual'
+          );
+        },
+      },
+      {
+        keys: ['shift+tab'],
+        codes: ['ShiftLeft', 'Tab'],
+        get description() {
+          return t('Previous tab at the top of the pane');
+        },
+      },
+      {
+        keys: ['1'],
+        codes: ['Digit1'],
+        get description() {
+          return t('Go to a tab at the top of the pane by its position, 1 to 9');
+        },
+      },
+      ...(IS_MAC
+        ? [
+            {
+              keys: ['ctrl+tab'],
+              codes: ['ControlLeft', 'Tab'],
+              get description() {
+                return t('Next window tab (Mac app)');
+              },
+            },
+            {
+              keys: ['opt+cmd+arrowright'],
+              codes: ['AltLeft', 'MetaLeft', 'ArrowRight'],
+              get description() {
+                return t('Next window tab (Mac app)');
+              },
+            },
+            {
+              keys: ['opt+cmd+arrowleft'],
+              codes: ['AltLeft', 'MetaLeft', 'ArrowLeft'],
+              get description() {
+                return t('Previous window tab (Mac app)');
+              },
+            },
+            {
+              keys: ['cmd+1'],
+              codes: ['MetaLeft', 'Digit1'],
+              get description() {
+                return t('Go to a window tab by its position (Mac app)');
+              },
+            },
+          ]
+        : []),
     ],
   },
   {
@@ -1148,12 +1216,6 @@ const shortcutSections: ShortcutSection[] = [
         description: 'Back to the list, then to Signal',
       },
       {
-        keys: ['g'],
-        codes: ['KeyG'],
-        description:
-          'Then i Signal, o Noise, s Favorites, t Sent, d Drafts, e Archived, a All',
-      },
-      {
         keys: ['n', 'arrowdown'],
         codes: ['KeyN'],
         description: 'Next message',
@@ -1172,6 +1234,16 @@ const shortcutSections: ShortcutSection[] = [
         keys: ['shift+o'],
         codes: ['ShiftLeft', 'KeyO'],
         description: 'Expand all messages',
+      },
+      {
+        keys: ['space'],
+        codes: ['Space'],
+        description: 'Scroll down a page',
+      },
+      {
+        keys: ['shift+space'],
+        codes: ['ShiftLeft', 'Space'],
+        description: 'Scroll up a page',
       },
       {
         keys: [`${cmdOrCtrl}+arrowup`],

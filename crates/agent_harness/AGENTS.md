@@ -51,11 +51,24 @@ between the sandbox and the rest of the product.
 - Add a trigger source: `crates/agent_trigger` (context) →
   `src/domain/trigger_router.rs` → `src/inbound/kafka.rs`.
 
-External runtimes receive the session's configured MCP selection when binding,
-including enabled owner connections and custom servers under `OwnerConnections`.
-Under `Selected`, an overlaid app (`pipedream_mcp` `mcp_overlays`) the owner
-authorized natively is advertised as that custom server instead of its slug;
-an app connected that way also satisfies the `app.connected` resume check.
+External runtimes receive the session's configured MCP selection when binding.
+`outbound/egress.rs` lists it from `connectors::McpConnectionsService`
+(`connections(owner).scoped(selection).destinations()`): under
+`OwnerConnections` every app and custom server the owner can use (a native
+server several overlaid apps share once, under the first), under
+`Selected` exactly the selected apps, connected or not, so an unconnected one
+answers with a connect prompt. Every app, overlaid ones included, is
+advertised by its app slug. The `app.connected` resume check
+(`outbound/connected_apps.rs`) reads the same service's `status`. Never
+filter connections by source, flag or `enabled` here. A wake made only of
+`app.connected` events continues the owner's own work when the turn before it
+acted for the owner and each app's `<m-connect-app>` button was offered by it
+or by an earlier turn with only turns prompted for the owner since (the owner
+may ask something else before clicking the card; `recorded_turns` reads them):
+`stage_notifications` opens it as a `Program` turn for
+them (`domain/app_connections.rs` `continues_for_owner`), so their own calls
+are not held as a bot's. Any other wake, one after someone else's turn, or one
+whose button came before someone else's or a system turn, acts for nobody.
 Use `external_mcp_servers` to preserve the host-reachable egress URL override.
 
 External chat replies use `domain/service/external_replies.rs` and the
@@ -90,7 +103,11 @@ and ACP `session/list`, and `AgentHarnessService::reattach_live_sessions` runs
 `HarnessCommand::Reattach` for the listed sessions bound to that harness,
 restoring each (`session/load` or `session/resume`) without a prompt, then
 dispatching whatever its durable queue still holds when no turn is running;
-attached, archived and managed sessions are skipped. A dial always restores sessions
+archived and managed sessions are skipped, and so are sessions already attached on
+the runtime's current connection. A session whose actor is still on the socket the
+redial displaced (each `RuntimeConnection` has a `RuntimeConnectionId`, which its
+sessions' attachments carry) is closed first, waiting for its `disconnected` frame,
+then attached to the new connection. A dial always restores sessions
 with a command in flight here, an unfinished turn (`has_unfinished_turn`: open, or
 open when the session disconnected, from `agent_session.turn_interrupted`), or a
 durable queue, however many; it fills the rest of `MAX_EAGER_PER_DIAL` (50) with
@@ -118,6 +135,40 @@ only counted. A dial does no per-session work for them and nothing is stored;
 their next prompt or delivery reconnects them like any lazy session. Dormancy
 is invisible to users. A per-runtime cap on live sessions counts
 `ListedSessions::live` only.
+
+The fan-out cap holds agent teammates' chains only. A session caused by an
+action (`TriggerOrigin::caused_by_action`: a mention, a task assignment, a
+project's inherited assignment, or a dispatch) whose chain root
+(`TriggerOrigin::chain_root`) is a teammate's account (a `team_agents` row)
+runs a turn only while that teammate holds fewer than `MAX_LIVE_FANOUT` (3)
+such sessions running (`domain/fanout.rs`, `service/fanout.rs`). Sessions in a
+chain a person or a routine started, and sessions anyone asks for directly
+(the composer, the create API, a conversation), never claim a slot; that
+includes a teammate's own coding workers, which its runtime caps.
+`dispatch_next` claims a slot from `FanoutSlots` (`outbound/fanout_slots.rs`,
+`agent_session_fanout_slot`, keyed by the teammate) before it takes the next
+queued action; a session that gets none keeps its queue, durable and visible,
+and waits in line behind older waiters. A claimed slot counts until its
+session releases it; past `CLAIM_GRACE_SECONDS` (5 minutes, longer than a cold
+start) only while its projected turn state is `starting`, `running` or
+`stopping`, so a slot a stopped replica abandoned stops counting. Claims for
+one teammate are serialized by an advisory lock. The host runs
+`wake_waiting_sessions` every 5 seconds, which sends
+`HarnessCommand::DispatchWaiting` to each teammate's oldest waiters, as many
+as it has slots free; each claims again on its own worker, and one teammate's
+failure does not stop the others' wakes. A session whose queue empties
+releases its slot, or its place in line; so does an archived one, and
+archived waiters are skipped by the line and the sweep. A woken session whose
+dispatch fails gives back a slot it claimed and goes to the back of the line,
+due again a minute later (`RETRY_AFTER_SECONDS`), so one that keeps failing
+neither holds a slot nor is retried every round. The slot store is
+required: until the host calls `with_fanout`, a session that might be held
+fails to dispatch. The gate is at dispatch: a managed sandbox is still
+provisioned when its session opens; every turn of a held session counts, a
+person's follow-ups included; and a notification turn, or a blocked turn that
+resumes, runs without a claim. Search the `agent.fanout.admit` span's
+`agent.fanout.outcome` (`not_held`, `running`, `waiting`) and
+`agent.fanout.sweep`.
 
 Each session's commands run one at a time on its command worker
 (`service/queue.rs`). After `WORKER_IDLE_TIMEOUT` with nothing queued, the
@@ -183,10 +234,31 @@ different replica than the socket it replaced, and a stalled replica can notice
 that socket's end long after. `RuntimeRegistry` mints a `RuntimeConnectionId` per
 dial and reports it to `HarnessPresence`; a close removes only its own row, and
 each replica renews the leases of what it holds, so a crash reads offline within
-the lease. To debug a harness in Datadog, search `@harness:<id>` for
+the lease. A renewal that restores the row of a connection the registry no
+longer holds (it closed after the renewal's snapshot) closes it again through
+`HarnessPresence::disconnected`, so a Macro computer still gets its disconnect.
+To debug a harness in Datadog, search `@harness:<id>` for
 `@telemetry_event:(harness_runtime_connected OR harness_runtime_disconnected OR
-harness_runtime_lease_restored)`: each carries `connection` and `replica`, and a
-disconnect's `other_live_connections` above 0 is a stale close that changed nothing.
+harness_runtime_lease_restored OR harness_runtime_lease_restore_undone)`: each
+carries `connection`, all but the undo carry `replica` (the undo's own close
+follows as a `harness_runtime_disconnected` that does, in the same trace), and a disconnect's
+`other_live_connections` above 0 is a stale close that changed nothing. A
+restore just before a connection's `harness_runtime_connected` is a renewal
+that beat the attach write, and harmless. Each renewal is one trace: a
+`harness.registry.renew` span (`connections`, `restored`, `undone`) around the
+adapter's `harness.presence.renew` (`replica`, `renewed`, `restored`, `error`),
+with each undo's `harness.presence.disconnected` under it.
+When recording a dial bound an agent (`HarnessPresence::connected` returns
+`ConnectionRecorded::AgentBound`: a Macro computer gets its first agent on its
+first connect), the registry sends the runtime `ToRuntimeMessage::AgentsChanged`,
+and macrod re-reads its agents and reopens its trigger stream at once instead
+of at its next poll. It goes only to a runtime that listed `agents-changed` in
+the `x-macro-runtime-accepts` dial header (`RuntimeAccepts`, read by
+`inbound/runtime_gateway.rs`), so older runtimes never see it. Presence
+gets the `RuntimeAccepts` too: a Macro computer's macrod that doesn't list
+`apply-agent` can't take `ToRuntimeMessage::ApplyAgent`, so an agent
+teammate's computer fails its start at once (hosted_runtimes
+`Failure::AgentUnsupported`).
 
 Only directly authenticated users with edit access may answer ACP permissions or
 elicitations (`agent_session::ControlEvent::authorized`). Agent runs may deny or
@@ -212,8 +284,9 @@ agent or routine attribution, or the execution header).
   session bot's name and handle, so the agent can tell a message naming it
   from one naming someone else.
 - Every composed prompt's `<m-agent-context>` states `<current_time>` in the
-  sender's (else owner's) primary calendar time zone, via the
-  `UserTimeZones` port, or UTC when unknown. Models have no other source
+  sender's (else owner's) time zone, via the `UserTimeZones` port over
+  `calendar_events`' resolver (their calendar settings' default, else their
+  primary calendar's), or UTC when unknown. Models have no other source
   for the date, so never drop it from a composition path.
 
 ## Related

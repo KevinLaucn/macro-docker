@@ -24,6 +24,7 @@ use ai_toolset::RequestContext;
 use ai_usage::{UsageContext, UsageRecorder};
 use futures::StreamExt;
 use macro_env_var::{env_var, maybe_env_vars};
+use macro_service_urls::GoogleGenerativeAiApiUrl;
 use rig_agent::agent::{Agent, AgentBuilder, MultiTurnStreamItem};
 use rig_agent::streaming::StreamingPrompt;
 use rig_agent::tool::server::ToolServerHandle;
@@ -36,7 +37,8 @@ use tracing::Instrument as _;
 
 use super::anthropic::{AnthropicModel, DeferredTools, LaidOutModel, SessionLayout};
 use super::anthropic_prompt_layout::AnthropicPromptLayout;
-use super::gemini::{GeminiCompletionModel, GeminiModel};
+use super::gemini::{GeminiCompletionModel, GeminiModel, requires_gemini_4_client};
+use super::gemini_replay::GeminiReplaySession;
 use super::metering::{MeteringContext, WireProtocol};
 use super::metering_http::MeteredHttpClient;
 use super::openai::{CompatibleCompletionModel, OpenAiChatCompletionsModel, OpenAiResponsesModel};
@@ -321,6 +323,8 @@ pub(crate) enum ProviderAgent<
     OpenAiChatCompletions(Agent<TracedModel<CompatibleCompletionModel<H>>>),
     /// An agent over the OpenAI Responses model.
     OpenAiResponses(Agent<TracedModel<openai::responses_api::ResponsesCompletionModel<H>>>),
+    /// No provisioned client serves the requested model.
+    Unavailable,
     /// A test-only agent over an arbitrary completion model (e.g. a scripted
     /// fake), type-erased so arbitrary model types do not enter this enum.
     #[cfg(test)]
@@ -344,6 +348,9 @@ impl<H: HttpClientExt + Clone + Default + std::fmt::Debug + 'static> ProviderAge
         telemetry: GenAiContext,
     ) -> ChatCompletionStream<'static> {
         match self {
+            ProviderAgent::Unavailable => Box::pin(futures::stream::once(async move {
+                Err(AgentError::UnknownModel(model))
+            })),
             ProviderAgent::Anthropic(anthropic) => {
                 // After the agent's preamble, before the conversation: the
                 // second system block.
@@ -456,12 +463,20 @@ pub struct ModelRouter<H = ReqwestClient> {
     anthropic: Arc<anthropic::Client<AnthropicPromptLayout<H>>>,
     openai: Arc<openai::Client<H>>,
     gemini: Option<Arc<gemini::Client<H>>>,
+    gemini_4: Option<Arc<gemini::Client<H>>>,
+    gemini_4_models: &'static [&'static str],
+    /// Builds the shared Gemini client again for one turn's signature replay.
+    gemini_replay: Option<GeminiReplayClient<H>>,
     openai_compatible: HashMap<String, Arc<openai::CompletionsClient<H>>>,
     anthropic_configured: bool,
     openai_configured: bool,
     default_model_override: Option<Arc<str>>,
     fast_model_override: Option<Arc<str>>,
 }
+
+/// Builds a shared-credential Gemini client bound to one turn's replay state.
+type GeminiReplayClient<H> =
+    Arc<dyn Fn(GeminiReplaySession) -> Result<gemini::Client<H>, AgentError> + Send + Sync>;
 
 impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
     /// Build a router over native Anthropic and OpenAI Responses clients, with
@@ -475,6 +490,9 @@ impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
             anthropic: Arc::new(anthropic),
             openai: Arc::new(openai),
             gemini: None,
+            gemini_4: None,
+            gemini_4_models: &[],
+            gemini_replay: None,
             openai_compatible: HashMap::new(),
             anthropic_configured: true,
             openai_configured: true,
@@ -543,15 +561,28 @@ impl ModelRouter {
             .map(|v| v.to_string())
             .filter(|v| is_configured_secret(v))
         {
-            let gemini = gemini::Client::builder()
-                .api_key(key)
-                .http_client(MeteredHttpClient::new(
-                    http.clone(),
+            let gemini_url = GoogleGenerativeAiApiUrl::new()?;
+            let gemini_http = http.clone();
+            let build_gemini = move |replay: Option<GeminiReplaySession>| {
+                let mut transport = MeteredHttpClient::new(
+                    gemini_http.clone(),
                     GOOGLE_PROVIDER,
                     WireProtocol::Gemini,
-                ))
-                .build()?;
-            router = router.with_gemini_client(gemini);
+                );
+                if let Some(replay) = replay {
+                    transport = transport.with_gemini_replay(replay);
+                }
+                gemini::Client::builder()
+                    .api_key(key.clone())
+                    .base_url(gemini_url.as_str())
+                    .http_client(transport)
+                    .build()
+                    .map_err(AgentError::from)
+            };
+            let gemini = build_gemini(None)?;
+            router = router
+                .with_gemini_client(gemini)
+                .with_gemini_replay_client(Arc::new(move |replay| build_gemini(Some(replay))));
         }
         if let Some(key) = CerebrasApiKey::new()
             .map(|v| v.to_string())
@@ -593,10 +624,8 @@ impl ModelRouter {
 
     /// The process-wide full router, built from the environment on first use.
     ///
-    /// This is the only router the crate uses — every entry point routes through
-    /// the same fully-populated instance, so a model id resolves identically
-    /// everywhere. Register additional OpenAI-compatible providers here as they
-    /// are added.
+    /// Entry points use this instance unless the loop binds a separately
+    /// provisioned client. Register shared providers here as they are added.
     pub(crate) fn shared() -> Result<&'static ModelRouter<MeteredHttpClient>, AgentError> {
         static ROUTER: OnceLock<ModelRouter<MeteredHttpClient>> = OnceLock::new();
         if let Some(router) = ROUTER.get() {
@@ -608,9 +637,40 @@ impl ModelRouter {
 }
 
 impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
-    /// Bind the native Gemini GenerateContent client. Google ids route here.
+    /// Bind the shared native Gemini GenerateContent client.
     pub fn with_gemini_client(mut self, client: gemini::Client<H>) -> Self {
         self.gemini = Some(Arc::new(client));
+        self
+    }
+
+    /// Let turns rebuild the shared Gemini client around their replay state.
+    pub(crate) fn with_gemini_replay_client(mut self, build: GeminiReplayClient<H>) -> Self {
+        self.gemini_replay = Some(build);
+        self
+    }
+
+    /// This router with the shared Gemini client bound to one turn's replay.
+    pub(crate) fn with_gemini_replay(
+        &self,
+        replay: GeminiReplaySession,
+    ) -> Result<Self, AgentError> {
+        let build = self
+            .gemini_replay
+            .as_ref()
+            .ok_or_else(|| AgentError::UnknownModel(GOOGLE_PROVIDER.to_owned()))?;
+        let mut router = self.clone();
+        router.gemini = Some(Arc::new(build(replay)?));
+        Ok(router)
+    }
+
+    /// Bind the separate native client used exclusively by the Gemini 4 catalog.
+    pub(crate) fn with_gemini_4_client(
+        mut self,
+        client: gemini::Client<H>,
+        models: &'static [&'static str],
+    ) -> Self {
+        self.gemini_4 = Some(Arc::new(client));
+        self.gemini_4_models = models;
         self
     }
 
@@ -799,7 +859,25 @@ impl<H: HttpClientExt + Clone + Default + std::fmt::Debug + 'static> ModelRouter
             )));
         }
         if parsed.provider() == GOOGLE_PROVIDER {
-            let Some(client) = &self.gemini else {
+            // A model name becomes a path segment on GenerateContent. Reject
+            // paths and escapes before the HTTP client normalizes the URL.
+            if parsed.name().is_empty()
+                || !parsed
+                    .name()
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
+            {
+                return Err(AgentError::UnknownModel(raw.to_owned()));
+            }
+            let client = if requires_gemini_4_client(raw) {
+                if !self.gemini_4_models.contains(&raw.trim()) {
+                    return Err(AgentError::UnknownModel(raw.to_owned()));
+                }
+                &self.gemini_4
+            } else {
+                &self.gemini
+            };
+            let Some(client) = client else {
                 return Err(AgentError::UnknownModel(raw.to_string()));
             };
             return Ok(RoutedModel::Gemini(GeminiModel::new(
@@ -825,9 +903,16 @@ impl<H: HttpClientExt + Clone + Default + std::fmt::Debug + 'static> ModelRouter
         self.route_parsed(parsed, model)
     }
 
-    /// Route `model`, falling back to the default model on an unroutable id.
-    pub(crate) fn route_or_default<'a>(&self, model: &'a str) -> RoutedModel<'a, H> {
-        self.route(model).unwrap_or_else(|_| self.default_model())
+    /// Route a model. Only the legacy catalog allows an unavailable model to
+    /// fall back to the default.
+    pub(crate) fn route_or_default<'a>(
+        &self,
+        model: &'a str,
+    ) -> Result<RoutedModel<'a, H>, AgentError> {
+        if requires_gemini_4_client(model) {
+            return self.route(model);
+        }
+        Ok(self.route(model).unwrap_or_else(|_| self.default_model()))
     }
 
     /// The fallback model: native Anthropic serving [`PredefinedModel::Smart`].
@@ -1052,7 +1137,10 @@ where
     let records_per_call = financial_context
         .as_ref()
         .is_some_and(MeteringContext::records_per_call);
-    let driver = tokio::spawn(
+    // Content withheld from this run's spans stays withheld in its driver.
+    let withheld = genai_telemetry::content_withheld();
+    let driver = tokio::spawn(genai_telemetry::withhold_content_if(
+        withheld,
         MeteringContext::carry(financial_context, async move {
             let mut liveness = StreamLiveness::new(agent_span.clone(), telemetry.clone());
 
@@ -1137,7 +1225,7 @@ where
         // `execute_tool` spans from inside this task, and they belong under
         // the run, not at the root of a trace of their own.
         .instrument(driver_span),
-    );
+    ));
 
     // Abort the driver when the consumer drops the returned stream (e.g. on
     // cancellation), which drops `rig_stream` and cancels any in-flight tool —

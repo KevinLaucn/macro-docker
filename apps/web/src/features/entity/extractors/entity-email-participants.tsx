@@ -1,4 +1,3 @@
-import { isViewerAddress } from '@app/features/email-message/core/email-user';
 import { HoverCard } from '@core/component/HoverCard';
 import { StaticMarkdown } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { unifiedListMarkdownTheme } from '@core/component/LexicalMarkdown/theme';
@@ -162,7 +161,9 @@ export function resolveParticipants(
           ? identity.label
           : resolveParticipantName(
               participant,
-              getMacroDisplayName(identity.email)
+              participant.name && !isLikelyEmail(participant.name)
+                ? undefined
+                : getMacroDisplayName(identity.email)
             ),
         isSelf: identity.isSelf,
       };

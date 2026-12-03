@@ -1,3 +1,5 @@
+# DO NOT EDIT — regenerate with `cargo x workflows` (from the repository root).
+# Source: tooling/xtask/crates/xtask_workflows/src/workflows/composite/setup_nix.rs
 name: Setup Nix
 description: >-
   Ensure a working Nix (flakes enabled, daemon running) is available on a
@@ -11,12 +13,9 @@ description: >-
   credentials file path instead of inline secrets. All four cache inputs must
   be set for the substituter to be configured; otherwise the action behaves
   exactly as before.
-
 inputs:
   nix-cache-url:
-    description: >-
-      S3 store URL of the private nix binary cache
-      (e.g. s3://macro-nix-cache?region=us-east-1). Empty disables.
+    description: S3 store URL of the private nix binary cache (e.g. s3://macro-nix-cache?region=us-east-1). Empty disables.
     required: false
     default: ''
   nix-cache-public-key:
@@ -44,13 +43,9 @@ inputs:
     required: false
     default: 'false'
   seed-cache:
-    description: >-
-      Namespace cache name holding a copy of /nix with the dev shell, restored
-      when the volume is empty. Its writers are PR jobs, so only PR check jobs
-      pass this, never jobs that deploy or hold deploy secrets. Empty disables.
+    description: Namespace cache name holding a copy of /nix with the dev shell, restored when the volume is empty. Its writers are PR jobs, so only PR check jobs pass this, never jobs that deploy or hold deploy secrets. Empty disables.
     required: false
     default: ''
-
 outputs:
   teardown-required:
     description: Whether a persistent /nix volume was detected that requires unmount/commit teardown.

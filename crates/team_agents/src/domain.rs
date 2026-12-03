@@ -1,7 +1,9 @@
 //! Models, ports and the service.
 
+pub mod activity;
 pub mod admission;
 pub mod models;
+pub mod oversight;
 pub mod ports;
 pub mod service;
 pub mod voice;

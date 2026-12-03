@@ -11,6 +11,7 @@ mod test;
 
 mod agent_conversation;
 mod auto_archive;
+mod lineage;
 mod pull_request;
 mod queue;
 mod recovery;
@@ -154,6 +155,28 @@ impl<B: BotFacts> PgAgentSessionRepo<B> {
         self.list_policy = policy;
         self
     }
+
+    /// Record `user` as following session `id`, on its own or inside the
+    /// transaction that creates the session. Following again changes nothing.
+    async fn insert_follower<'e>(
+        executor: impl sqlx::PgExecutor<'e>,
+        id: AgentSessionId,
+        user: &MacroUserIdStr<'_>,
+    ) -> Result<()> {
+        sqlx::query!(
+            r#"
+            INSERT INTO agent_session_follower (agent_session_id, user_id)
+            VALUES ($1, $2)
+            ON CONFLICT DO NOTHING
+            "#,
+            id.as_uuid(),
+            user.as_ref(),
+        )
+        .execute(executor)
+        .await
+        .context("failed to record the session's follower")?;
+        Ok(())
+    }
 }
 
 /// The wire name for a [`SessionStatus`] and, for `SessionStatus::Event`, the
@@ -190,11 +213,16 @@ fn parse_sandbox_size(value: &str) -> anyhow::Result<SandboxSize> {
 
 /// The wire direction and JSON payload for a [`Message`].
 fn message_columns(message: &Message) -> anyhow::Result<(&'static str, serde_json::Value)> {
-    let (direction, mut content) = match message {
-        Message::Notification(message) => ("notification", serde_json::to_value(message)?),
-        Message::ToServer(message) => ("to_server", serde_json::to_value(message)?),
-        Message::ToRuntime(message) => ("to_runtime", serde_json::to_value(message)?),
+    let direction = match message {
+        Message::Notification(_) => "notification",
+        Message::ToServer(_) => "to_server",
+        Message::ToRuntime(_) => "to_runtime",
     };
+    // Through `Message`'s own serialization, which is what removes credentials.
+    let mut content = serde_json::to_value(message)?
+        .get_mut("content")
+        .map(serde_json::Value::take)
+        .ok_or_else(|| anyhow::anyhow!("a logged frame has no content"))?;
     // Postgres `jsonb` rejects U+0000, and a failed log insert stops the session.
     strip_json_nuls(&mut content);
     Ok((direction, content))
@@ -583,6 +611,12 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
             )
             .await
             .context("failed to grant the originating channel access to the agent session")?;
+        }
+
+        // A session opened by an assignment is its owner's to follow from the
+        // start; recording it with the row means no read ever sees it unlisted.
+        if purpose.owner_follows(&origin) {
+            Self::insert_follower(&mut *transaction, id, &owner_user).await?;
         }
 
         // Creating a session counts as viewing it, as it does for chats: the
@@ -990,19 +1024,7 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
     }
 
     async fn add_follower(&self, id: AgentSessionId, user: &MacroUserIdStr<'static>) -> Result<()> {
-        sqlx::query!(
-            r#"
-            INSERT INTO agent_session_follower (agent_session_id, user_id)
-            VALUES ($1, $2)
-            ON CONFLICT DO NOTHING
-            "#,
-            id.as_uuid(),
-            user.as_ref(),
-        )
-        .execute(&self.pool)
-        .await
-        .context("failed to record the session's follower")?;
-        Ok(())
+        Self::insert_follower(&self.pool, id, user).await
     }
 
     async fn turn_prompter(&self, id: AgentSessionId) -> Result<Option<TurnPrompter>> {
@@ -1018,19 +1040,18 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
         .await
         .context("failed to read the turn prompter")?;
         Ok(row.and_then(|row| {
-            row.turn_action_id.map(|action_id| TurnPrompter {
-                kind: if row.turn_prompter_kind == "system" {
-                    crate::domain::model::PrompterKind::System
-                } else {
-                    crate::domain::model::PrompterKind::User
-                },
-                action_id: agent_runtime_protocol::domain::action::AgentActionId::from_uuid(
-                    action_id,
-                ),
-                user: row.turn_prompter,
-                client: row
-                    .turn_prompter_client
-                    .map(crate::domain::model::UiClientId::from_uuid),
+            row.turn_action_id.map(|action_id| {
+                let kind = crate::domain::model::PrompterKind::from_stored(&row.turn_prompter_kind);
+                TurnPrompter {
+                    kind,
+                    action_id: agent_runtime_protocol::domain::action::AgentActionId::from_uuid(
+                        action_id,
+                    ),
+                    user: row.turn_prompter,
+                    client: row
+                        .turn_prompter_client
+                        .map(crate::domain::model::UiClientId::from_uuid),
+                }
             })
         }))
     }

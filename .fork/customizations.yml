@@ -320,7 +320,6 @@ customizations:
   - apps/web/src/lib/queries/agents/models.ts
   - apps/web/src/lib/queries/auth/codex.ts
   - apps/web/src/lib/queries/agents/capabilities.ts
-  - apps/web/src/lib/queries/agents/capabilities.test.tsx
   - apps/web/src/lib/queries/agents/models.test.tsx
   - apps/web/src/lib/queries/agent-session/warm.ts
   - apps/web/src/features/home/home-chat-input.tsx
@@ -330,7 +329,6 @@ customizations:
   - apps/web/src/lib/queries/agents/models.ts
   - apps/web/src/lib/queries/auth/codex.ts
   - apps/web/src/lib/queries/agents/capabilities.ts
-  - apps/web/src/lib/queries/agents/capabilities.test.tsx
   - apps/web/src/lib/queries/agents/models.test.tsx
   - apps/web/src/lib/queries/agent-session/warm.ts
   - crates/macro_db_migrator/Cargo.toml
@@ -456,9 +454,9 @@ customizations:
   - apps/web/src/features/block-email/**
   - apps/web/src/features/email-message/**
   - apps/web/src/lib/service-clients/service-email/**
-  - apps/web/src/components/app/InitialInteractiveOnboardingModal.tsx
+  - apps/web/src/components/app/FirstRunSetup.ts
   owned_paths:
-  - apps/web/src/components/app/InitialInteractiveOnboardingModal.tsx
+  - apps/web/src/components/app/FirstRunSetup.ts
   - apps/web/src/features/email-message/attachment-action-adapter.ts
   - apps/web/src/features/email-message/components/attachment-pill.tsx
   - apps/web/src/features/email-message/components/collapsed-message.tsx
@@ -549,8 +547,6 @@ customizations:
   - apps/web/src/features/settings/Email.tsx
   - apps/web/src/features/settings/SignatureEditor.tsx
   - apps/web/src/features/settings/SignatureEditor.css
-  - apps/web/src/features/settings/connections/PipedreamAiProvider.tsx
-  - apps/web/src/features/settings/connections/capability-row.ts
   - apps/web/src/features/block-agent/component/AgentMessage.tsx
   - rules/ast-grep/**
   - sgconfig.yml
@@ -590,10 +586,7 @@ customizations:
   - apps/web/src/features/settings/Email.tsx
   - apps/web/src/features/settings/SignatureEditor.tsx
   - apps/web/src/features/settings/SignatureEditor.css
-  - apps/web/src/features/settings/connections/PipedreamAiProvider.tsx
-  - apps/web/src/features/settings/connections/capability-row.ts
   - apps/web/src/features/block-spreadsheet/core/toolbar-types.ts
-  - apps/web/src/features/calendar/utils/calendar-label.ts
   - apps/web/src/features/channel/Channel/channel-tabs.ts
   - apps/web/src/features/home/components/HomeTabs.tsx
   - apps/web/src/features/notifications/notification-event-catalog.ts
@@ -703,7 +696,6 @@ customizations:
   - packages/fork/adobe-preview/**
   - apps/web/src/features/email-message/attachment-action-adapter.ts
   - apps/web/src/features/email-message/components/attachment-pill.tsx
-  - apps/web/src/features/email-message/components/attachment-pill.test.tsx
   - apps/web/src/features/block-unknown/**
   - apps/web/src/lib/queries/storage/**
   - apps/web/src/lib/service-clients/service-storage/util/**
@@ -719,7 +711,6 @@ customizations:
   - apps/web/src/features/block-unknown/component/Block.tsx
   - apps/web/src/features/email-message/attachment-action-adapter.ts
   - apps/web/src/features/email-message/components/attachment-pill.tsx
-  - apps/web/src/features/email-message/components/attachment-pill.test.tsx
   - apps/web/tsconfig.json
   - apps/web/vite.base.ts
   tests:
@@ -797,7 +788,6 @@ customizations:
   - apps/web/src/features/email-thread/views/bottom-reply-buttons.tsx
   - apps/web/src/features/email-thread/views/email-thread.tsx
   - apps/web/src/features/email-thread/views/message-container.tsx
-  - apps/web/src/features/email-thread/views/mobile-email-compose.test.tsx
   - apps/web/src/features/email-thread/views/mobile-email-compose.tsx
   - apps/web/src/features/email-thread/views/thread-reply-input.tsx
   - apps/web/src/index.css
