@@ -8,7 +8,9 @@
 - **配置隔离**：专属覆盖配置位于 `tauri.windows.conf.json`，显式关闭官方自动更新通道（`desktop-update.enabled = false`），不改写上游 `tauri.conf.json`，不覆盖全局 `.env`。
 - **依赖隔离**：复用共享应用库与 Turso SQLite 缓存层，不引入未锁定的 Windows 专属依赖变更。
 - **产物隔离**：构建缓存存放于 `packages/fork/windows-desktop/target/`，最终产物存放于 `packages/fork/windows-desktop/dist/`，绝不污染官方目标目录。
-- **CI 隔离**：使用独立的 `.github/workflows/windows-desktop-experiment.yml` 工作流，由本模块变更或手动 `workflow_dispatch` 触发；main 构建会上传并覆盖最新 Release 的同名 Windows 附件。
+- **CI 隔离**：使用独立的 `.github/workflows/windows-desktop-experiment.yml` 工作流，由本模块变更或手动 `workflow_dispatch` 触发；仅上传 Actions 产物，运行验收通过后才可单独发布 Release。
+
+Windows 11 优先使用上游 `apps/web/tauri/src-tauri/tauri.windows.conf.json` 和 `desktop_windows.yml`；本模块继续作为独立回退实现。官方工作流依赖专属 runner，尚未完成自托管登录、邮件、附件、缓存离线及安装卸载验收，暂不退役。Win7 使用另一个独立模块及数据目录。
 
 ## 2. 构建与运行命令
 

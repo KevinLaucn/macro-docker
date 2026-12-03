@@ -17,6 +17,9 @@ integration points.
 - `overrides/`: deterministic exact replacements for simple fixed values.
 - `retirements.yml`: temporary fork behavior that must be removed when upstream
   provides equivalent behavior.
+  An exact-target `review` may retain a candidate with a documented acceptance
+  gap; a different upstream SHA requires another review. Windows 11 fallback
+  and Windows 7 compatibility have independent runtime acceptance conditions.
 - `upstream.yml`: exact upstream SHA last merged into `main`.
 - `remaining-core-diffs.yml`: derived v2 snapshot of every upstream-owned file
   still different from that SHA. Do not use it as an allowlist and do not hand

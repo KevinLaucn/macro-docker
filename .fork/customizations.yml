@@ -775,6 +775,7 @@ customizations:
   owned_paths:
   - apps/web/src/features/email-compose/browser-test/recipient-hotkeys-fixture.tsx
   - apps/web/src/features/email-compose/views/reply-input.tsx
+  - apps/web/src/features/email-thread/core/thread-keyboard.ts
   - apps/web/src/features/email-thread/primitives/email-thread-state.test.ts
   - apps/web/src/features/email-thread/primitives/email-thread-state.ts
   - apps/web/src/features/email-thread/primitives/reply-actions.test.ts

@@ -161,7 +161,7 @@ it.each(['next', 'previous'] as const)(
   }
 );
 
-it('stops at a reply under its own card after newer mail arrives', () => {
+it('keeps list navigation on message cards while a separate reply dialog is open', () => {
   const state = navigationWithList(['a', 'b']);
   const editor = document.createElement('div');
   editor.setAttribute('contenteditable', 'true');
@@ -171,7 +171,7 @@ it('stops at a reply under its own card after newer mail arrives', () => {
   newer.dataset.messageBodyId = 'c';
   state.container.append(newer);
   try {
-    state.context.messages.setBottomReplyOpen(true);
+    state.context.mobileReplyComposer.openForMessage('b');
     state.setSnapshot(
       thread([message('a'), message('b'), message('c', { is_read: false })])
     );
@@ -179,13 +179,12 @@ it('stops at a reply under its own card after newer mail arrives', () => {
 
     state.context.messages.setFocused('b');
     expect(handlers?.navigateToNextMessage()).toBe(true);
-    expect(document.activeElement).toBe(editor);
-
-    expect(handlers?.navigateToNextMessage()).toBe(true);
     expect(state.context.messages.focusedId()).toBe('c');
+    expect(document.activeElement).not.toBe(editor);
 
     expect(handlers?.navigateToPreviousMessage()).toBe(true);
-    expect(document.activeElement).toBe(editor);
+    expect(state.context.messages.focusedId()).toBe('b');
+    expect(document.activeElement).not.toBe(editor);
   } finally {
     state.dispose();
   }

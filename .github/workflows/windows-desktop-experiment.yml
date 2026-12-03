@@ -11,17 +11,13 @@ on:
         options:
           - production
           - development
-      release_tag:
-        description: 'Release tag to upload assets to (optional, defaults to latest release)'
-        required: false
-        type: string
   push:
     paths:
       - 'packages/fork/windows-desktop/**'
       - '.github/workflows/windows-desktop-experiment.yml'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -60,28 +56,3 @@ jobs:
           name: macro-windows-10-x64-preview
           path: packages/fork/windows-desktop/dist/*
           if-no-files-found: error
-
-      - name: Publish artifacts to GitHub Releases
-        if: github.ref == 'refs/heads/main'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $distFiles = Get-ChildItem -Path packages/fork/windows-desktop/dist/* -Include *.exe, *.txt, *.json
-          if ($distFiles -and $distFiles.Count -gt 0) {
-            $tag = "${{ inputs.release_tag }}"
-            if (-not $tag) {
-              $latestRelease = gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>$null
-              if ($latestRelease) {
-                $tag = $latestRelease
-              } else {
-                $tag = "v2026.10.8.126"
-              }
-            }
-            Write-Host "Uploading Windows release assets to tag: $tag"
-            foreach ($f in $distFiles) {
-              Write-Host "Uploading $($f.FullName)..."
-              gh release upload $tag $f.FullName --clobber
-            }
-            Write-Host "Release assets successfully published to $tag"
-          }
