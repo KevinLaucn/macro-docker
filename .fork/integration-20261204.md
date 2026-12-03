@@ -45,3 +45,12 @@ Run the strict fork gate against the target above. Official Skill directories
 remain immutable. Native Windows builds, full Rust/TypeScript compilation and
 production smoke tests are outside this expedited merge's verified scope.
 No production service or persistent data was modified.
+
+Targeted results: reply/navigation 49 tests, read receipts 36 tests, Chinese
+i18n 39 tests, realtime/list/thread/websocket 117 tests, browser runtime 25
+tests and 8 asset tests passed. Windows 7 static compatibility passed 7 tests;
+the experiment passed 4 tests with the PowerShell parser test unavailable.
+Cargo metadata resolves all 407 workspace members. General `just check` remains
+incomplete: existing formatting/lint findings, unavailable `cargo shear` and
+privacy findings inherited from already committed source require separate
+cleanup. No privacy exception or validation rule was relaxed.
