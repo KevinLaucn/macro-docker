@@ -37,6 +37,16 @@ entries.each do |entry|
   end
 
   if stdout.include?(fix_signature)
+    # A retained module needs a fresh review whenever the upstream target moves.
+    target, target_error, target_status = Open3.capture3("git", "rev-parse", "#{options[:upstream]}^{commit}")
+    abort target_error unless target_status.success?
+    review = entry["review"]
+    if review.is_a?(Hash) && review["upstream_sha"] == target.strip &&
+       review["decision"] == "retain" &&
+       review["reason"].is_a?(String) && !review["reason"].strip.empty?
+      puts "#{id}: reviewed at #{target.strip}; retained: #{review['reason']}"
+      next
+    end
     pr = entry["upstream_pr"]
     reference = pr.is_a?(String) && !pr.empty? ? " (reference: #{pr})" : ""
     candidates << "#{id}: upstream contains fix signature; review removal of #{file} and its Hook#{reference}"

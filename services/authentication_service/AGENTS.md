@@ -30,11 +30,13 @@ key issuance, and account merge/link flows.
   `ComputerService` built here), and agent teammates (`crates/team_agents`
   at `/team_agents`, plus its internal enrollment and finish-removal
   routes; computer-facing
-  addresses come from `outbound/agent_addresses.rs`).
+  addresses come from `team_agents::outbound::agent_addresses`).
 - Not here: authorization/permission decisions on other entities →
   `crates/macro_authorization`; metered AI credits → `crates/ai_billing`;
   team lifecycle and seats → `crates/teams`; a person's interface language
   (`/user/language`) → `crates/user_language`.
+
+The authenticated GitHub pull-request router exposes `POST /github_pull_requests/merge_options` and `POST /github_pull_requests/auto_merge`, returning the viewer's live GitHub merge options. Immediate merge still accepts `mergeMethod`, now validated against current repository settings. Native stacks require `includeStack`; merge responses distinguish pending, merged, enqueued, and failed. `POST /github_pull_requests/merge_status` reads one accepted UUID with the same linked viewer grant.
 
 ## Recipes
 
@@ -49,6 +51,13 @@ key issuance, and account merge/link flows.
 ## Computer workers
 
 - Set `COMPUTERS_AGENT_EFFECTS=true` wherever the computers rollout is on: it runs the computers agents worker, the only consumer of `UndoAgentInvite`. Absent means off, and those effects wait in the outbox until it is on.
+
+## Agent browser proxy pool
+
+- The pool's routes and round run in agent_harness_service. Operators use
+  `teammates_admin proxies` (see `tooling/teammates_admin/AGENTS.md`). `AGENT_BROWSER_PROXY_KMS_KEY_ID`
+  stays required here, unread, until a later change removes it after the
+  harness has taken over in each environment.
 
 ## Checks
 
@@ -344,6 +353,19 @@ inputs cannot select an agent, and ordinary user credentials remain unattributed
   refuses any sign-in whose verified id_token lacks `xms_edov: true` (the
   email's domain verified by Microsoft), so FusionAuth creates or links no
   user on an unverified address.
+- `POST /logout` clears this device's cookies and tries to end every
+  FusionAuth SSO session the user has (`end_sso_sessions`), for a FusionAuth
+  access token only. That step is best-effort: a FusionAuth failure, or the
+  whole step taking over 10 seconds, is logged and the response is still 200, so a 200
+  does not confirm the sessions ended. The native apps sign in through
+  a system browser whose `fusionauth.sso` cookie they cannot clear (on iOS
+  once the sign-in sheet shares Safari's cookies, `ephemeralSession: false`
+  in `native-auth.ts`); without this the next sign-in reuses the old
+  account. It revokes no refresh token: a native sign-in gives the app the
+  same refresh token the system browser got in its cookies, so revoking it
+  would sign the other one out too, and other devices stay signed in.
+  FusionAuth's `/oauth2/logout` called from the server ends nothing: it
+  needs the browser's cookie.
 - A session code (`/session/login/{session_code}`, the native and dev-proxy
   SSO handoff) redeems once: `take_mobile_login_session` reads and deletes it
   in one Redis script, so concurrent redemptions yield one success. A failed

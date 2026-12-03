@@ -10,7 +10,19 @@ import type { Script as ScriptOf } from '@macro-inc/muppet/core/code';
 import { boot } from '@macro-inc/muppet/utilities/boot';
 import { fileStore, scheduling } from '@macro-inc/muppet/utilities/schedules';
 import packageJson from '../package.json' with { type: 'json' };
+import { budgetOwner, fileCreditsTold } from './agent/budget.ts';
+import { filePausedReplies } from './agent/paused.ts';
+import {
+  fileRestoredCursor,
+  type RestoredAnswer,
+  restoredSource,
+} from './agent/restored.ts';
 import { type Wakes, wakes as wakeRegistry } from './agent/wakes.ts';
+import { aboutContext } from './capabilities/about/context.ts';
+import {
+  type AboutNeeds,
+  aboutCapabilities,
+} from './capabilities/about/index.ts';
 import { browserContext } from './capabilities/browser/context.ts';
 import { browserCapabilities } from './capabilities/browser/index.ts';
 import type { CallSessions } from './capabilities/calls/brain.ts';
@@ -36,9 +48,7 @@ import {
   nextWakeReporter,
   type ReportNextWake,
 } from './capabilities/heartbeat/next-wake.ts';
-import { tick } from './capabilities/heartbeat/schedules.ts';
 import { identityCapabilities } from './capabilities/identity/index.ts';
-import { ownedByJobs } from './capabilities/jobs/names.ts';
 import {
   wakes as wakeDigest,
   wakesDirectory,
@@ -59,7 +69,6 @@ import {
 } from './capabilities/people/context.ts';
 import { peopleCapabilities } from './capabilities/people/index.ts';
 import { screenContext } from './capabilities/screen/context.ts';
-import { pollSchedule } from './capabilities/secrets/config.ts';
 import { secretsContext } from './capabilities/secrets/context.ts';
 import {
   type Needs as SecretsNeeds,
@@ -99,22 +108,26 @@ import { toolsContext } from './capabilities/tools/context.ts';
 import { toolsCapabilities } from './capabilities/tools/index.ts';
 import { workLogContext } from './capabilities/work-log/context.ts';
 import { workLogCapabilities } from './capabilities/work-log/index.ts';
+import type { Answer } from './context/harness.ts';
 import type { Base } from './context/index.ts';
 import { unclaimed } from './context/own.ts';
+import { settingsSection } from './context/settings.ts';
 import type { Side, SideRun } from './context/side.ts';
+import { showAbout } from './events/handlers/about.ts';
 import { callsHandlers } from './events/handlers/calls.ts';
 import { chatHandlers } from './events/handlers/chat.ts';
 import { credentialsHandlers } from './events/handlers/credentials.ts';
 import { diagnosisHandlers } from './events/handlers/diagnose.ts';
 import { failureHandlers } from './events/handlers/failures.ts';
 import { heartbeatHandlers } from './events/handlers/heartbeat.ts';
-import { introduction, showIdentity } from './events/handlers/identity.ts';
+import { showIdentity } from './events/handlers/identity.ts';
 import { laterHandlers, showTasks } from './events/handlers/later.ts';
 import { lifecycleHandlers } from './events/handlers/lifecycle.ts';
 import { mailboxHandlers } from './events/handlers/mailbox.ts';
 import { migrationsHandlers } from './events/handlers/migrations.ts';
 import { peopleHandlers, showPeople } from './events/handlers/people.ts';
 import { sectionsInOrder } from './events/handlers/prompt.ts';
+import { restoredHandlers } from './events/handlers/restored.ts';
 import { screenHandlers } from './events/handlers/screen.ts';
 import { noteAccess, secretsHandlers } from './events/handlers/secrets.ts';
 import { selfHandlers } from './events/handlers/self.ts';
@@ -135,13 +148,6 @@ const bootOwner = 'boot';
 const bootRecordFile = 'record.json';
 const cleanStopFile = 'clean-stop.json';
 
-/** The agent's own schedules, which the status line never shows as what is next. */
-const internalSchedule = (name: string): boolean =>
-  name === tick ||
-  name === pollSchedule ||
-  name === introduction ||
-  ownedByJobs(name);
-
 export const assistant = (
   base: Base,
   agent: Agent,
@@ -159,6 +165,8 @@ export const assistant = (
   wakes: Wakes = wakeRegistry(),
   /** Tells the control plane the next scheduled wake, so a hibernated computer is woken for it. */
   reportNextWake: ReportNextWake,
+  /** The harness's transitions back to AI credits after a cursor (`readRestored`). */
+  readRestored: (after: string | undefined) => Promise<Answer<RestoredAnswer>>,
   /** Notes for running jobs, and which wakes run: the agent's process passes the ones its agent uses. */
   steerOn: SteerPorts = steerPorts(base)
 ) => {
@@ -190,7 +198,7 @@ export const assistant = (
   });
   // Other areas hand the heartbeat their snapshot sections and prune rules here.
   const heartbeat = heartbeatContext(base, {
-    sections: [],
+    sections: [async () => settingsSection(base.config.unknownSettings)],
     // Two weeks of failures and wakes, then one line a day each.
     prune: rollupRules({
       failures: failuresAt(base.state, base.join),
@@ -235,7 +243,6 @@ export const assistant = (
     schedules: scheduled.decorations.schedules,
     jobs: later.decorations.jobs,
     catalog: () => functionNames,
-    internal: internalSchedule,
     side,
   });
   const people = peopleContext(base, chat.decorations, side);
@@ -309,9 +316,72 @@ export const assistant = (
   });
   const telemetry = telemetryContext(base);
   const mailboxEvents = mailboxSources(mailbox.decorations);
+  // The budget's bookkeeping, in its `run` bucket: who heard the paused
+  // line, when the owner heard credits ran out, and the last
+  // `usage.restored` handled.
+  const budgetBucket = base.state.run(budgetOwner);
+  const replies = filePausedReplies({
+    disk: base.disk,
+    join: base.join,
+    directory: budgetBucket,
+  });
+  const creditsTold = fileCreditsTold({
+    disk: base.disk,
+    join: base.join,
+    directory: budgetBucket,
+  });
+  const restoredCursor = fileRestoredCursor({
+    disk: base.disk,
+    join: base.join,
+    directory: budgetBucket,
+  });
+  /** How many times credits came back in this process: a run refused before then isn't paused (`hold`). */
+  const restores = { count: 0 };
+  // Asked at boot, then each minute only while something waits on credits.
+  const restored = restoredSource({
+    read: readRestored,
+    cursor: restoredCursor,
+    held: async () =>
+      (await creditsTold.read()) !== undefined ||
+      (await replies.told()).length > 0 ||
+      (await later.decorations.jobs.list()).digests.some(
+        ({ status }) => status === 'paused'
+      ),
+    sleep: base.clock.sleep,
+    log: (entry) => base.log.event('wakes', entry),
+  });
+  // What the agent is and can do, read from the areas above.
+  const about = aboutContext(base, {
+    mailbox: mailbox.decorations.mailbox,
+    jobs: later.decorations.jobs,
+    schedules: scheduled.decorations.schedules,
+    mcp: mcp.decorations.mcp,
+    secrets: secrets.decorations.secrets,
+    screen: screen.decorations.screen,
+    skills: skills.decorations.skills,
+    credits: creditsTold,
+  });
   const built = behavior()
     .decorate(base)
-    .decorate({ agent, wakes })
+    .decorate({
+      agent,
+      wakes,
+      paused: {
+        ...replies,
+        chat: chat.decorations.chat,
+        log: base.log,
+        clock: base.clock,
+        timeZone: base.config.timeZone,
+        owner: base.config.owner,
+      },
+      restores,
+      restoring: {
+        replies,
+        credits: creditsTold,
+        cursor: restoredCursor,
+        chat: chat.decorations.chat,
+      },
+    })
     .use(failureHandlers({ version: packageJson.version }))
     .use(booted)
     .use(lifecycleHandlers(booted))
@@ -339,6 +409,7 @@ export const assistant = (
     .use(later)
     .use(laterCapabilities)
     .use(laterHandlers(chatEvents, scheduled, booted, later.sources.digests))
+    .use(restoredHandlers(restored))
     .use(people)
     .use(peopleCapabilities)
     .use(peopleHandlers())
@@ -372,6 +443,8 @@ export const assistant = (
     .use(mailbox)
     .use(mailboxEvents)
     .use(mailboxCapabilities)
+    .use(about)
+    .use(aboutCapabilities)
     .use(mcp)
     .use(mcpCapabilities)
     .use(migrations)
@@ -402,8 +475,17 @@ export const assistant = (
           ChatContext &
           SecretsNeeds &
           SkillsContext &
-          SteerNeeds
-      >([showIdentity, showTasks, showJobs, showPeople, noteAccess, showSkills])
+          SteerNeeds &
+          AboutNeeds
+      >([
+        showIdentity,
+        showAbout,
+        showTasks,
+        showJobs,
+        showPeople,
+        noteAccess,
+        showSkills,
+      ])
     );
   // Each skill is in the catalog by its full name, for describe; the
   // always-shown list carries only the skills module's line.

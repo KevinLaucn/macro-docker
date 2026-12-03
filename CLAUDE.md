@@ -29,6 +29,7 @@ patterns in older code.
 | `infra/` | Deployment definitions and local infrastructure. |
 | `packages/muppet/`, `packages/teammate/`, `packages/starter-agent/` | The hosted agent teammate runtime, in the root workspace: the muppet library, the teammate package (capabilities, prompts, charter), and the thin template each agent's repository starts from (`docs/design/agent-teammates.md`). |
 | `tooling/` | Development tools, scripts, and imported `just` recipes. |
+| `checks/` | Repository rules as Python scripts in `checks/checks/python/`, with tests, run by `just check` and CI. |
 | `docs/` | Development guides, architecture, designs, runbooks, and the browser agent guide; see [the index](docs/README.md). |
 
 ## Where agent guidance lives
@@ -102,7 +103,7 @@ Real files live in `.agents/`; tool-specific directories only symlink to it.
 - Never deploy (`pulumi up`, `wrangler deploy`, workflow dispatch) without
   explicit permission for that deploy.
 - Never reset databases or wipe stack volumes without approval.
-- Use the repository's normal build setup and shared kache/sccache caches; avoid private Cargo target directories or other task-specific large caches under `~/.cache`, and remove large temporary artifacts you create when finished.
+- Do not create private Cargo target directories or other task-specific large caches under `~/.cache`; use normal repository targets with shared kache/sccache, and remove large temporary artifacts you create before handoff.
 - Never paste or commit secrets, or put customer PII (emails, phones,
   addresses) in commits, PR titles, or PR descriptions.
 - PR titles and bodies, commits, review replies, comments, and docs describe
@@ -164,7 +165,7 @@ Put it in exactly one place, the narrowest that fits:
 | How to behave with the user, or a cross-cutting guardrail | This file, **Rules** |
 | A coding rule for every language | `CODING.md` |
 | A convention for certain paths (Rust, web, DB, infra) | `.agents/rules/<area>/`, from the [rule template](.agents/templates/rule.md) |
-| Something checkable by a tool | An ast-grep rule in `rules/ast-grep/` or a lint, instead of prose |
+| Something checkable by a tool | An ast-grep rule in `rules/ast-grep/`, a script in `checks/`, or a lint, instead of prose |
 | Navigation, recipes, or gotchas for one directory | That directory's `AGENTS.md`, from the [template](.agents/templates/AGENTS.md) |
 | A repeatable multi-step task | A skill in `.agents/skills/` |
 | An end-to-end walkthrough of a change | `docs/guides/` |

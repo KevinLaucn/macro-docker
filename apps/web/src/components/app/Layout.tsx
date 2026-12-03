@@ -67,6 +67,7 @@ import {
 // PRIVATE-HOOK: self_host_health:prompt_import
 import { SelfHostHealthPrompt } from '@macro/self-host-health';
 import { useDesktopZoom } from '@macro/tauri/zoom';
+import { BrowserNotificationModal } from '@notifications';
 import { queryClient } from '@queries/client';
 import { useLocation } from '@solidjs/router';
 import { cn } from '@ui';
@@ -282,6 +283,7 @@ export function AppChrome(props: ParentProps) {
       </Show>
       <Suspense>
         <Show when={isAuthenticated()}>
+          <BrowserNotificationModal />
           <GithubReauthenticationPrompt />
           <GmailReauthenticationPrompt />
           {/* PRIVATE-HOOK: self_host_health:prompt */}
