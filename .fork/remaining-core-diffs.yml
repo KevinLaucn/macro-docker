@@ -1,6 +1,6 @@
 ---
 version: 2
-upstream_sha: e417be81d6b6faf1bf4e9b125d354d799c8c1456
+upstream_sha: d047a2fcbfd89729495022afdffde47f7521beb7
 diffs:
 - file: ".github/actions/setup-nix/action.yml"
   owners:
@@ -39,7 +39,7 @@ diffs:
   hooks:
   - windows_desktop_self_host_build_mode
   override: false
-- file: apps/web/src/components/app/InitialInteractiveOnboardingModal.tsx
+- file: apps/web/src/components/app/FirstRunSetup.ts
   owners:
   - EMAIL-SELFHOST-001
   hooks:
@@ -81,11 +81,6 @@ diffs:
   - ADOBE-ATTACHMENT-PREVIEW-001
   hooks:
   - adobe_preview_fallback_preview
-  override: false
-- file: apps/web/src/features/calendar/utils/calendar-label.ts
-  owners:
-  - I18N-ZH-CN-001
-  hooks: []
   override: false
 - file: apps/web/src/features/channel/Channel/channel-tabs.ts
   owners:
@@ -148,11 +143,6 @@ diffs:
   - EMAIL-SELFHOST-001
   hooks:
   - adobe_preview_open_action
-  override: false
-- file: apps/web/src/features/email-message/components/attachment-pill.test.tsx
-  owners:
-  - ADOBE-ATTACHMENT-PREVIEW-001
-  hooks: []
   override: false
 - file: apps/web/src/features/email-message/components/attachment-pill.tsx
   owners:
@@ -299,11 +289,6 @@ diffs:
   hooks:
   - email_translation_mobile_thread_title
   override: false
-- file: apps/web/src/features/email-thread/views/mobile-email-compose.test.tsx
-  owners:
-  - EMAIL-REPLY-DIALOG-001
-  hooks: []
-  override: false
 - file: apps/web/src/features/email-thread/views/mobile-email-compose.tsx
   owners:
   - EMAIL-REPLY-DIALOG-001
@@ -428,16 +413,6 @@ diffs:
   hooks: []
   override: false
 - file: apps/web/src/features/settings/SignatureEditor.tsx
-  owners:
-  - I18N-ZH-CN-001
-  hooks: []
-  override: false
-- file: apps/web/src/features/settings/connections/PipedreamAiProvider.tsx
-  owners:
-  - I18N-ZH-CN-001
-  hooks: []
-  override: false
-- file: apps/web/src/features/settings/connections/capability-row.ts
   owners:
   - I18N-ZH-CN-001
   hooks: []
@@ -597,11 +572,6 @@ diffs:
   - SELFHOST-RUNTIME-001
   hooks:
   - selfhost_runtime_agent_warm_gate
-  override: false
-- file: apps/web/src/lib/queries/agents/capabilities.test.tsx
-  owners:
-  - SELFHOST-RUNTIME-001
-  hooks: []
   override: false
 - file: apps/web/src/lib/queries/agents/capabilities.ts
   owners:
@@ -851,11 +821,6 @@ diffs:
   - EMAIL-REPLY-DIALOG-001
   hooks: []
   override: false
-- file: nix-support/node_modules-hashes.json
-  owners:
-  - FORK-PACKAGES-001
-  hooks: []
-  override: false
 - file: nix/cloud-storage.nix
   owners:
   - SELFHOST-RUNTIME-001
@@ -895,12 +860,12 @@ diffs:
   hooks:
   - ai_model_policy_chat_renamer
   override: false
-- file: services/analytics-proxy/src/index.ts
+- file: services/analytics_proxy_service/src/index.ts
   owners:
   - TELEMETRY-PRIVACY-001
   hooks: []
   override: false
-- file: services/analytics-proxy/wrangler.jsonc
+- file: services/analytics_proxy_service/wrangler.jsonc
   owners:
   - TELEMETRY-PRIVACY-001
   hooks: []
@@ -1094,11 +1059,6 @@ diffs:
   hooks: []
   override: false
 - file: tooling/just/local_stack.just
-  owners:
-  - SELFHOST-RUNTIME-001
-  hooks: []
-  override: false
-- file: tooling/just/rust.just
   owners:
   - SELFHOST-RUNTIME-001
   hooks: []
