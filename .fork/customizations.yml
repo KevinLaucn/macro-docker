@@ -62,7 +62,6 @@ customizations:
   owned_paths:
   - package.json
   - bun.lock
-  - nix-support/node_modules-hashes.json
   tests:
   - conventions
 - id: EMAIL-PARTICIPANT-IDENTITY-001
@@ -340,7 +339,6 @@ customizations:
   - tooling/just/ci.just
   - tooling/just/database.just
   - tooling/just/local_stack.just
-  - tooling/just/rust.just
   - tooling/xtask/crates/xtask_local/Cargo.toml
   - tooling/xtask/crates/xtask_local/src/local/cli/test.rs
   - tooling/xtask/crates/xtask_local/src/local/instance/test.rs
@@ -355,7 +353,7 @@ customizations:
   - selfhost-config
 - id: SELFHOST-SEARCH-UPLOAD-001
   title: Self-host document search upload bridge
-  rationale: In official AWS, services/search_upload_handler forwards S3/EventBridge
+  rationale: In official AWS, services/search_upload_service forwards S3/EventBridge
     document upload events to DSS, which emits DocumentTopicEvent::ContentUploaded
     to drive Search Processor. Self-host uses LocalStack without AWS EventBridge/Lambda
     pipelines; packages/fork/search-upload-worker and self-host infrastructure replicate
@@ -388,7 +386,7 @@ customizations:
   risk: high
   paths:
   - apps/web/src/lib/analytics/**
-  - services/analytics-proxy/**
+  - services/analytics_proxy_service/**
   - self-host/docker-compose.yml
   - self-host/Caddyfile
   - docker/analytics-proxy.Dockerfile
@@ -396,8 +394,8 @@ customizations:
   owned_paths:
   - apps/web/src/lib/analytics/analytics.ts
   - apps/web/src/lib/analytics/posthog.tsx
-  - services/analytics-proxy/src/index.ts
-  - services/analytics-proxy/wrangler.jsonc
+  - services/analytics_proxy_service/src/index.ts
+  - services/analytics_proxy_service/wrangler.jsonc
   tests:
   - conventions
   - selfhost-config

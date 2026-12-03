@@ -13,8 +13,8 @@ end.parse!
 errors = []
 analytics = File.read("apps/web/src/lib/analytics/analytics.ts")
 browser = File.read("apps/web/src/observability/browser.ts")
-proxy = File.read("services/analytics-proxy/src/index.ts")
-wrangler = File.read("services/analytics-proxy/wrangler.jsonc")
+proxy = File.read("services/analytics_proxy_service/src/index.ts")
+wrangler = File.read("services/analytics_proxy_service/wrangler.jsonc")
 self_host_env = File.read("self-host/.env.example")
 
 errors << "PostHog must require an explicit API key" unless analytics.include?("if (!key) return;")
