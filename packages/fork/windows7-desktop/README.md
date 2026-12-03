@@ -2,6 +2,8 @@
 
 本目录（`packages/fork/windows7-desktop/`）承载面向 **Windows 7 SP1 x64** 的正式 Macro 桌面客户端兼容构建、原生宿主包装器、WebView2 109 前端适配与简体中文 NSIS 安装程序。
 
+验收状态：兼容层静态测试通过，尚未完成本次上游整合后的原生安装包构建及 Win7 SP1 x64 实机验收；不得作为已验证正式版本发布。退役条件独立记录于 `.fork/retirements.yml`，不随 Windows 11 回退模块一起删除。
+
 - **正式客户端基线（`origin/main`）**：`f10f206963b6a03edfbacb2a4050d71f1720dd4c`
 - **对照试验分支基线（`codex/win7-client-poc`）**：`c13d7ff9b2d5e4e346980e6a136ff5661cc4d93b`
 
