@@ -25,6 +25,9 @@
     ],
     "security": {
       "csp": null,
+      "capabilities": [
+        "../../../../apps/web/tauri/src-tauri/capabilities/default.json"
+      ],
       "assetProtocol": {
         "enable": true,
         "scope": {

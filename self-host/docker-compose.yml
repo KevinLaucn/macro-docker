@@ -776,8 +776,14 @@ services:
       OVERRIDE_MCP_SERVICE_URL: http://agent-harness-service:8080
       OVERRIDE_AGENT_HARNESS_SERVICE_URL: http://agent-harness-service:8080
       OVERRIDE_AGENT_HARNESS_EGRESS_URL: http://agent-harness-service:8102
+      OVERRIDE_AGENT_GIT_SERVICE_URL: http://agent-harness-service:8080/agent-git
+      REPO_STORAGE_ROOT: ${REPO_STORAGE_ROOT:-/data/agent-git}
+      MAX_REPO_SIZE_BYTES: ${MAX_REPO_SIZE_BYTES:-524288000}
+      PUSHES_PER_MINUTE: ${PUSHES_PER_MINUTE:-30}
       CODEX_OAUTH_KMS_KEY_ID: ${CODEX_OAUTH_KMS_KEY_ID:-alias/macro-selfhost-codex-oauth}
       MCP_OAUTH_KMS_KEY_ID: ${MCP_OAUTH_KMS_KEY_ID:-alias/macro-local-mcp-oauth}
+    volumes:
+      - agent_git_repos:/data/agent-git
     depends_on:
       postgres:
         condition: service_healthy
@@ -910,4 +916,5 @@ volumes:
   caddy_config:
   web_assets:
   sync_state:
+  agent_git_repos:
   ai_editing_state:

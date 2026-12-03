@@ -118,6 +118,10 @@
 	handle_path /agent-harness/* {
 		reverse_proxy agent-harness-service:8080
 	}
+	@agent_git path /agent-git /agent-git/*
+	handle @agent_git {
+		reverse_proxy agent-harness-service:8080
+	}
 	# --- end generated service routes ---------------------------------------
 
 	# Non-inventory services: their own ports, so they can't be generated.
@@ -158,10 +162,22 @@
 
 	# Match upstream's same-origin object-storage endpoint.
 	handle_path /local-storage/* {
+		@cdn_signed query Key-Pair-Id=*
+		uri @cdn_signed query {
+			-Signature
+			-Expires
+			-Key-Pair-Id
+		}
 		reverse_proxy localstack:4566
 	}
 
 	handle_path /static-file/* {
+		@static_cdn_signed query Key-Pair-Id=*
+		uri @static_cdn_signed query {
+			-Signature
+			-Expires
+			-Key-Pair-Id
+		}
 		rewrite * /static-file-storage{path}
 		reverse_proxy localstack:4566
 	}

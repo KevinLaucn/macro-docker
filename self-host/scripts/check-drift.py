@@ -216,6 +216,7 @@ required_persistent_volumes = {
     "caddy_config",
     "web_assets",
     "sync_state",
+    "agent_git_repos",
 }
 volumes_section = compose.split("\nvolumes:\n", 1)[-1]
 for volume in sorted(required_persistent_volumes):
@@ -243,7 +244,14 @@ if email_capabilities != expected_email_capabilities:
     )
 
 document_storage_api = (ROOT / "services/document_storage_service/src/api.rs").read_text()
-if 'mod items;' not in document_storage_api or '.nest("/items"' not in document_storage_api:
+has_items_mount = (
+    '.nest("/items"' in document_storage_api
+    or (
+        '.nest(ITEMS_PATH,' in document_storage_api
+        and 'ITEMS_PATH: &str = "/items"' in document_storage_api
+    )
+)
+if 'mod items;' not in document_storage_api or not has_items_mount:
     fail("document_storage_service must expose /dss/items for the Email web UI")
 
 # Ensure macro_db_migrate is part of the binary graph

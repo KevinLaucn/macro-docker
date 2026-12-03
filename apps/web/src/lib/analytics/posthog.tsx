@@ -27,17 +27,24 @@ export const [PosthogProvider, usePosthog] = createAssertedContextProvider(
       cachedFlags,
       { equals: false }
     );
+    // A build that never starts PostHog (no API key, or the Vite dev server)
+    // never fetches flags, so no answer will come: it starts where an
+    // unreachable PostHog ends up, every flag without an override off.
+    const posthogStarted = analytics.posthog.__loaded;
     // Distinguishes "flags not fetched yet" from "no flags enabled": both
     // leave featureFlags empty, but destructive flag-off fallbacks (e.g.
     // RedirectSplit) must not fire before the answer arrives. Set even on
     // errorsLoading so a PostHog outage degrades to flags-off, not a hang.
-    const isPosthogConfigured = !!import.meta.env.VITE_POSTHOG_API_KEY;
+    const isPosthogConfigured =
+      posthogStarted && !!import.meta.env.VITE_POSTHOG_API_KEY;
     const [flagsLoaded, setFlagsLoaded] = createSignal(
       !isPosthogConfigured || cachedFlags.length > 0
     );
     // Whether the last fetch got no answer at all (blocked, offline, PostHog
     // down), as opposed to an answer that says a flag is off.
-    const [flagsUnreachable, setFlagsUnreachable] = createSignal(false);
+    const [flagsUnreachable, setFlagsUnreachable] = createSignal(
+      !isPosthogConfigured
+    );
 
     if (isPosthogConfigured) {
       const unsub = analytics.posthog.onFeatureFlags((flags, _, ctx) => {

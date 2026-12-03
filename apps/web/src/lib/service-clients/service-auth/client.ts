@@ -13,7 +13,6 @@ import {
 } from '@core/util/safeFetch';
 import type { SelfHostHealthReport } from '@macro/self-host-health';
 import { Telemetry } from '@macro-inc/observability';
-
 import { makePersisted } from '@solid-primitives/storage';
 import { ok } from 'neverthrow';
 import { createSignal } from 'solid-js';
@@ -55,6 +54,7 @@ import type {
 import type { AgentApiKey } from './generated/schemas/agentApiKey';
 import type { AgentSetupResponse } from './generated/schemas/agentSetupResponse';
 import type { AppleLoginRequest } from './generated/schemas/appleLoginRequest';
+import type { BillingInterval } from './generated/schemas/billingInterval';
 import type { CreatedTeamInviteLinkResponse } from './generated/schemas/createdTeamInviteLinkResponse';
 import type { CreateGtmInviteLinkRequest } from './generated/schemas/createGtmInviteLinkRequest';
 import type { CreateTeamRequest } from './generated/schemas/createTeamRequest';
@@ -97,6 +97,7 @@ import type { UserName } from './generated/schemas/userName';
 import type { UserNames } from './generated/schemas/userNames';
 import type { UserOrganizationResponse } from './generated/schemas/userOrganizationResponse';
 import type { UserTokensResponse } from './generated/schemas/userTokensResponse';
+import { readTooManyPendingLinks } from './pending-links-refusal';
 
 const authHost = SERVER_HOSTS['auth-service'];
 
@@ -910,6 +911,9 @@ export const authServiceClient = {
     };
     /** The plan to subscribe to. The backend defaults to Premium. */
     plan?: PaidPlan;
+    /** How often it bills; the backend defaults to monthly. Premium is
+     * monthly only. */
+    interval?: BillingInterval;
     /** Request the server-validated first-subscription trial. */
     onboardingTrial?: boolean;
   }) {
@@ -923,6 +927,7 @@ export const authServiceClient = {
           discount: args.discount ?? undefined,
           metadata: args.metadata,
           plan: args.plan,
+          interval: args.interval,
           onboardingTrial: args.onboardingTrial,
         }),
         errorResponseHandler: async (response) => {
@@ -1303,10 +1308,7 @@ export const authServiceClient = {
             return { code: 'PAYMENT_REQUIRED', message: 'Payment required' };
           }
           if (response.status === 429) {
-            return {
-              code: 'TOO_MANY_PENDING_LINKS',
-              message: 'Too many pending inbox connections',
-            };
+            return readTooManyPendingLinks(response);
           }
           return {
             code: 'HTTP_ERROR',
@@ -1338,10 +1340,7 @@ export const authServiceClient = {
           return { code: 'PAYMENT_REQUIRED', message: 'Payment required' };
         }
         if (response.status === 429) {
-          return {
-            code: 'TOO_MANY_PENDING_LINKS',
-            message: 'Too many pending inbox connections',
-          };
+          return readTooManyPendingLinks(response);
         }
         return {
           code: 'HTTP_ERROR',

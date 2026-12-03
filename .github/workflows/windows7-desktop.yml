@@ -13,7 +13,7 @@ on:
           - development
   push:
     branches:
-      - codex/win7-client
+      - main
     paths:
       - 'packages/fork/windows7-desktop/**'
       - '.github/workflows/windows7-desktop.yml'

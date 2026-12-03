@@ -98,7 +98,7 @@ hooks:
     customization: SELFHOST-RUNTIME-001
     file: apps/web/src/lib/queries/agents/models.ts
     marker: "// PRIVATE-HOOK: selfhost_runtime:single-agent-models-gate"
-    expected: "enabled: getAppCapabilities().agents && enabled(),"
+    expected: "enabled: getAppCapabilities().agents && Boolean(userId()) && enabled(),"
   - id: selfhost_runtime_agent_capabilities_gate
     customization: SELFHOST-RUNTIME-001
     file: apps/web/src/lib/queries/agents/capabilities.ts
@@ -365,7 +365,7 @@ hooks:
     marker: "// PRIVATE-HOOK: email_translation:narrow-row"
     expected: "const translation = useEmailRowTranslation(() => props.entity);"
     context:
-      - "<Entity.Slot placement=\"body\""
+      - "placement=\"body\""
   - id: email_translation_list_row_auto
     customization: EMAIL-TRANSLATION-001
     file: apps/web/src/features/entity/composed/list-entity/email.tsx
@@ -646,7 +646,7 @@ hooks:
     marker: "// PRIVATE-HOOK: selfhost_runtime:agent-models-capability-gate"
     expected: "enabled: getAppCapabilities().agents,"
     context:
-      - "export function agentModelsQueryOptions(target: AgentModelTarget) {"
+      - "export function agentModelsQueryOptions("
 
 
   - id: self_host_health_auth_sqs_gmail_feature
@@ -676,7 +676,7 @@ hooks:
 
   - id: email_selfhost_root_init_user_id
     customization: EMAIL-SELFHOST-001
-    file: apps/web/src/components/app/InitialInteractiveOnboardingModal.tsx
+    file: apps/web/src/components/app/FirstRunSetup.ts
     marker: "PRIVATE-HOOK: email_selfhost:init-user-id-fallback"
     expected: "const uid = data.id ?? data.userId;"
     context:

@@ -13,6 +13,7 @@ export const TRANSLATABLE_ATTRIBUTES = new Set([
   'label',
   'text',
   'tooltip',
+  'infoLabel',
   'emptyText',
   'heading',
   'subheading',

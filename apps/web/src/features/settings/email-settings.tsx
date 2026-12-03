@@ -1,9 +1,14 @@
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
-import { toast } from '@core/component/Toast/Toast';
+import { EmailRowStylePreview } from '@app/features/email-view/components/EmailRowStylePreview';
 import {
-  enableEmailReadReceipts,
-  enableEmailSignatures,
-} from '@core/constant/featureFlags';
+  chosenEmailRowStyle,
+  setEmailRowStyle,
+} from '@app/features/email-view/primitives/email-row-style';
+import { t as tApp } from '@app/lib/i18n';
+import {
+  markEmailReadOnOpen,
+  setMarkEmailReadOnOpen,
+} from '@app/preferences/email-read-on-open';
+import { toast } from '@core/component/Toast/Toast';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { useUserId } from '@core/context/user';
@@ -12,7 +17,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { t } from '@macro/i18n';
 import { useUpdateEmailSettingsMutation } from '@queries/email/settings';
 import type { Link as EmailLink } from '@service-email/generated/schemas';
-import { Button, ToggleSwitch } from '@ui';
+import { Button, Tabs, ToggleSwitch } from '@ui';
 import { For, Show, Suspense } from 'solid-js';
 import { EmailCard } from './Email';
 import {
@@ -23,9 +28,11 @@ import {
 } from './primitives';
 import { SignatureSection } from './SignatureSection';
 
-export function EmailSettings() {
-  const signatures = useFeatureFlag(enableEmailSignatures);
-  const readReceipts = useFeatureFlag(enableEmailReadReceipts);
+/**
+ * `displayOptions` shows the Mail row style; the phone settings sheet leaves
+ * it out because phones always show Minimalist rows.
+ */
+export function EmailSettings(props: { displayOptions: boolean }) {
   const { openSettings } = useSettingsState();
   const isAvailable = useSettingsTabAvailable();
   return (
@@ -53,41 +60,49 @@ export function EmailSettings() {
           <EmailCard />
         </Suspense>
       </SettingsSection>
-      <Show when={signatures().enabled}>
+      <Show when={props.displayOptions}>
         <SettingsSection
-          title={t('Signatures', 'email')}
-          description={t(
-            'Create a signature for each email account and preview it before sending.',
-            'email'
-          )}
+          title={tApp('settingsEmail.displayOptions')}
+          target="Display options"
+          description={tApp('settingsEmail.displayOptionsDescription')}
         >
-          <Suspense
-            fallback={
-              <p role="status" class="text-sm text-ink-muted">
-                {t('Loading signatures…', 'email')}
-              </p>
-            }
-          >
-            <EmailSignatures />
-          </Suspense>
+          <EmailDisplayOptions />
         </SettingsSection>
       </Show>
-      <Show when={readReceipts().enabled}>
-        <SettingsSection
-          title="Read receipts"
-          description="See when recipients open messages you send."
+      <SettingsSection title={tApp('settingsEmail.behavior')} target="Behavior">
+        <EmailBehaviorOptions />
+      </SettingsSection>
+      <SettingsSection
+        title={t('Signatures', 'email')}
+        description={t(
+          'Create a signature for each email account and preview it before sending.',
+          'email'
+        )}
+      >
+        <Suspense
+          fallback={
+            <p role="status" class="text-sm text-ink-muted">
+              {t('Loading signatures…', 'email')}
+            </p>
+          }
         >
-          <Suspense
-            fallback={
-              <p role="status" class="text-sm text-ink-muted">
-                Loading accounts…
-              </p>
-            }
-          >
-            <EmailReadReceipts />
-          </Suspense>
-        </SettingsSection>
-      </Show>
+          <EmailSignatures />
+        </Suspense>
+      </SettingsSection>
+      <SettingsSection
+        title={t('Read receipts')}
+        description={t('See when recipients open messages you send.')}
+      >
+        <Suspense
+          fallback={
+            <p role="status" class="text-sm text-ink-muted">
+              {t('Loading accounts…', 'email')}
+            </p>
+          }
+        >
+          <EmailReadReceipts />
+        </Suspense>
+      </SettingsSection>
       <Show when={isAvailable('Notifications') || isAvailable('Calendar')}>
         <SettingsSection title={t('Related settings', 'email')}>
           <SettingsCard>
@@ -131,6 +146,51 @@ export function EmailSettings() {
         </SettingsSection>
       </Show>
     </SettingsPage>
+  );
+}
+
+/** The Row style control and its live sample, as Display options shows them. */
+export function EmailDisplayOptions() {
+  return (
+    <SettingsCard>
+      {/* One card child, so the card draws no divider above the sample. */}
+      <div>
+        <SettingsRow stackOnNarrow label={tApp('settingsEmail.rowStyle')}>
+          <Tabs
+            aria-label={tApp('settingsEmail.rowStyle')}
+            touch="segmented"
+            size="sm"
+            options={[
+              { value: 'minimalist', label: tApp('settingsEmail.minimalist') },
+              { value: 'classic', label: tApp('settingsEmail.classic') },
+            ]}
+            value={chosenEmailRowStyle()}
+            onChange={setEmailRowStyle}
+          />
+        </SettingsRow>
+        <EmailRowStylePreview
+          rowStyle={chosenEmailRowStyle()}
+          class="mx-4 mb-4"
+        />
+        <p class="sr-only">{tApp('settingsEmail.rowStyleDescription')}</p>
+      </div>
+    </SettingsCard>
+  );
+}
+
+function EmailBehaviorOptions() {
+  return (
+    <SettingsCard>
+      <SettingsRow label={tApp('settingsEmail.markReadOnOpen')}>
+        <ToggleSwitch
+          size="md"
+          label={tApp('settingsEmail.markReadOnOpen')}
+          labelClass="sr-only"
+          checked={markEmailReadOnOpen()}
+          onChange={setMarkEmailReadOnOpen}
+        />
+      </SettingsRow>
+    </SettingsCard>
   );
 }
 
@@ -199,26 +259,28 @@ function EmailReadReceipts() {
   const userId = useUserId();
   const { query } = useEmailLinks();
   const links = () =>
-    (query.data?.links ?? []).filter((link) => link.macro_id === userId());
+    (query.isSuccess ? query.data.links : []).filter(
+      (link) => link.macro_id === userId()
+    );
   return (
     <Show
       when={!query.isPending}
       fallback={
         <p role="status" class="text-sm text-ink-muted">
-          Loading accounts…
+          {t('Loading accounts…', 'email')}
         </p>
       }
     >
       <Show
-        when={query.data}
+        when={query.isSuccess}
         fallback={
           <SettingsCard>
-            <SettingsRow label="Couldn't load accounts">
+            <SettingsRow label={t("Couldn't load accounts")}>
               <Button
                 variant="outline"
                 onClick={() => fireAndForget(query.refetch(), 'email-settings')}
               >
-                Try again
+                {t('Try again', 'email')}
               </Button>
             </SettingsRow>
           </SettingsCard>
@@ -228,7 +290,11 @@ function EmailReadReceipts() {
           <For
             each={links()}
             fallback={
-              <SettingsRow label="Connect an email account above to use read receipts." />
+              <SettingsRow
+                label={t(
+                  'Connect an email account above to use read receipts.'
+                )}
+              />
             }
           >
             {(link) => <ReadReceiptsRow link={link} />}
@@ -245,7 +311,9 @@ function ReadReceiptsRow(props: { link: EmailLink }) {
     <SettingsRow label={props.link.email_address}>
       <ToggleSwitch
         size="md"
-        label={`Read receipts for ${props.link.email_address}`}
+        label={t('Read receipts for {email_address}', {
+          email_address: props.link.email_address,
+        })}
         labelClass="sr-only"
         checked={props.link.settings.read_receipts_enabled ?? true}
         disabled={updateSettings.isPending}
@@ -255,7 +323,10 @@ function ReadReceiptsRow(props: { link: EmailLink }) {
               linkId: props.link.id,
               settings: { read_receipts_enabled: checked },
             },
-            { onError: () => toast.failure('Failed to update read receipts.') }
+            {
+              onError: () =>
+                toast.failure(t('Failed to update read receipts.')),
+            }
           )
         }
       />

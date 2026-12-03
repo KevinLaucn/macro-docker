@@ -2,5 +2,5 @@
 version: 1
 repository: macro-inc/macro
 branch: main
-last_merged_upstream_sha: e417be81d6b6faf1bf4e9b125d354d799c8c1456
-merge_commit_sha: 7212a5e54b
+last_merged_upstream_sha: b146c2d63e741580a2d39dff016b1b7a5605ed3a
+merge_commit_sha: b146c2d63e

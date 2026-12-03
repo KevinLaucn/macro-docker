@@ -1,17 +1,18 @@
-import { t } from '@macro/i18n';
+import { formatLocale, type TranslationKey, t } from '@app/lib/i18n';
 import type { VisibleCalendar } from '@queries/calendar/calendars';
 import type { CalendarPeriodView, CalendarSource } from '../types';
 
+const CALENDAR_PERIOD_LABELS = {
+  dayGridMonth: 'calendar.viewMonth',
+  timeGridWeek: 'calendar.viewWeek',
+  timeGridDay: 'calendar.viewDay',
+  timeGridThreeDay: 'calendar.viewThreeDays',
+  agenda: 'calendar.viewAgenda',
+} satisfies Record<CalendarPeriodView, TranslationKey>;
+
 /** Human-readable label for a calendar period view. */
 export function calendarPeriodLabel(view: CalendarPeriodView): string {
-  switch (view) {
-    case 'dayGridMonth':
-      return t('Month');
-    case 'timeGridWeek':
-      return t('Week');
-    case 'timeGridDay':
-      return t('Day');
-  }
+  return t(CALENDAR_PERIOD_LABELS[view]);
 }
 
 /**
@@ -39,4 +40,15 @@ export function spansMultipleInboxes(
   calendars: readonly Pick<VisibleCalendar, 'emailAddress'>[]
 ): boolean {
   return new Set(calendars.map((calendar) => calendar.emailAddress)).size > 1;
+}
+
+/** Localized month/year heading shared by calendar navigation controls. */
+export function calendarMonthLabel(
+  date: Date,
+  format: 'full' | 'short' | 'month' = 'full'
+): string {
+  return new Intl.DateTimeFormat(formatLocale(), {
+    month: format === 'full' ? 'long' : 'short',
+    ...(format !== 'month' ? { year: 'numeric' as const } : {}),
+  }).format(date);
 }
