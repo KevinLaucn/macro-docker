@@ -337,6 +337,15 @@
       '';
 
       selfHostEmailDummySrc = craneLib.mkDummySrc { src = selfHostEmailSrc; };
+      # Keep real sources for [patch.crates-io] crates under vendor/ (e.g.
+      # vendor/sqlx-postgres) when building deps-only artifacts so crates.io
+      # proc-macros like sqlx-macros-core compile against the patched crate
+      # instead of mkDummySrc's empty stub.
+      selfHostEmailDepsDummySrc = pkgs.runCommand "cloud-storage-self-host-email-deps-dummy-src" { } ''
+        cp -rT ${selfHostEmailDummySrc} $out
+        chmod -R +w $out
+        cp -rfT ${vendoredPatchesSrc} $out
+      '';
       selfHostEmailPrunedDeploySrc =
         pname: rootPackage:
         let
@@ -1155,6 +1164,7 @@
         selfHostEmailCommonArgs
         // {
           pname = "cloud-storage-self-host-email-core-deps";
+          dummySrc = selfHostEmailDepsDummySrc;
           doCheck = false;
           cargoCheckCommand = "true";
           cargoExtraArgs = mkSelfHostBinaryCargoExtraArgs selfHostEmailCoreBinaryDefinitions;
@@ -1166,6 +1176,7 @@
         selfHostEmailCommonArgs
         // {
           pname = "cloud-storage-self-host-email-cognition-deps";
+          dummySrc = selfHostEmailDepsDummySrc;
           doCheck = false;
           cargoCheckCommand = "true";
           cargoExtraArgs = mkSelfHostBinaryCargoExtraArgs selfHostEmailCognitionBinaryDefinitions;
