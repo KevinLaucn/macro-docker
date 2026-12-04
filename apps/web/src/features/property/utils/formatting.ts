@@ -186,7 +186,7 @@ export const formatOptionValue = (option: {
       return optionValue.value.toString();
     }
   }
-  return 'No value';
+  return t('No value');
 };
 
 /**
