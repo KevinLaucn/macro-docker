@@ -171,6 +171,14 @@
         "macro_db_migrator"
         "xtask_local"
       ];
+      # Cargo loads path dev-dependency manifests even for production builds.
+      # Keep their closures in the source tree without adding deploy binaries.
+      selfHostEmailManifestPackages = [
+        "agent_mailbox_fake_vendor"
+        "capsolver_emulator"
+        "outlook_emulator"
+        "source_items"
+      ];
       selfHostEmailWorkspaceDirs = pkgs.lib.unique (
         pkgs.lib.concatMap (
           packageName:
@@ -178,7 +186,7 @@
             "No '${packageName}' entry in .github/workspace-dep-closures.json; "
             + "run `just hakari` from the repository root and commit the result."
           ))
-        ) selfHostEmailRootPackages
+        ) (selfHostEmailRootPackages ++ selfHostEmailManifestPackages)
       );
 
       # Manifests + Cargo.lock + stub targets for every member, shared by all
@@ -1282,7 +1290,8 @@
           codingAgentWorkerSrc = crateDirSrc "crates/coding_agent_worker";
           agentHarnessSrc = selfHostEmailPrunedDeploySrc "source-check-agent-harness" "agent_harness_service";
         in
-        pkgs.runCommand "self-host-email-source-check" { } ''
+        pkgs.runCommand "self-host-email-source-check" { nativeBuildInputs = [ rustToolchain ]; } ''
+          cargo metadata --manifest-path ${selfHostEmailSrc}/Cargo.toml --no-deps --offline --locked --format-version 1 > /dev/null
           test -f ${agentHarnessSrc}/packages/starter-agent/package.json
           test -f ${migratorSrc}/crates/macro_db_migrator/src/lib.rs
           test -f ${migratorSrc}/crates/macro_db_client/migrations/0001_baseline.sql
