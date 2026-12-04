@@ -1277,7 +1277,7 @@
           authenticationSrc = selfHostEmailPrunedDeploySrc "source-check-authentication" "authentication_service";
           documentStorageSrc = selfHostEmailPrunedDeploySrc "source-check-document-storage" "document_storage_service";
           xtaskLocalSrc = crateDirSrc "tooling/xtask/crates/xtask_local";
-          syncServiceSrc = crateDirSrc "services/sync-service";
+          syncServiceSrc = crateDirSrc "services/sync_service";
           agentFoldSrc = crateDirSrc "crates/folds/agent_fold";
           codingAgentWorkerSrc = crateDirSrc "crates/coding_agent_worker";
           agentHarnessSrc = selfHostEmailPrunedDeploySrc "source-check-agent-harness" "agent_harness_service";
