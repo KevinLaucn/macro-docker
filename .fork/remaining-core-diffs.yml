@@ -64,6 +64,22 @@ diffs:
   hooks:
   - windows_desktop_token_cleanup
   override: false
+- file: apps/web/src/features/block-email/browser-test/sent-reply.browser.e2e.ts
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/block-email/browser-test/sent-reply.tsx
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/block-email/util/emailHotkeys.ts
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_register_thread_shortcut
+  override: false
 - file: apps/web/src/features/block-pdf/util/pdf-file-actions.ts
   owners:
   - ADOBE-ATTACHMENT-PREVIEW-001
@@ -819,6 +835,7 @@ diffs:
 - file: docs/agent-guide/email.md
   owners:
   - EMAIL-REPLY-DIALOG-001
+  - EMAIL-TRANSLATION-001
   hooks: []
   override: false
 - file: docs/architecture/email.md
