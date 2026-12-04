@@ -187,7 +187,11 @@ drifted. CI runs it before publishing any image.
 
 Service images are built from Nix/crane derivations. The Email aggregate starts
 from its own generated workspace manifest, source closure, vendor input and
-dependency artifacts. Its `authentication_service` is built directly with
+dependency artifacts.
+The source closure includes path dev-dependency manifests that Cargo loads even
+for production builds; `.#self-host-email-source-check` validates them offline
+before compiling service binaries. These dependencies add no deploy binaries.
+Its `authentication_service` is built directly with
 production defaults; it never compiles or copies the local development
 `return_passwordless_code` variant, and `seed_cli` is absent. The Full local
 development aggregate remains available independently as
