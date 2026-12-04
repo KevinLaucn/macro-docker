@@ -83,16 +83,46 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify all six existing artifacts before publishing anything
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          release = json.loads((Path(os.environ['RUNNER_TEMP']) / 'verified-release-bundle/release.json').read_text())
+          names = {'macro-services-email', 'macro-init-email', 'macro-web', 'macro-caddy',
+                   'macro-websocket-service', 'macro-sync-service'}
+          assert set(release['images']) == names
+          namespace = os.environ['GITHUB_REPOSITORY_OWNER'].lower()
+          for name in sorted(names):
+              image = f"ghcr.io/{namespace}/{name}:{os.environ['RELEASE_VERSION']}"
+              subprocess.run(['docker', 'pull', '--quiet', image], check=True)
+              info = json.loads(subprocess.check_output(['docker', 'image', 'inspect', image]))[0]
+              assert info['Config']['Labels']['org.opencontainers.image.revision'] == os.environ['SOURCE_SHA'], name
+              assert info['Os'] == 'linux' and info['Architecture'] == 'amd64', name
+              digest = release['images'][name]['digest']
+              assert release['images'][name]['image'] == image, name
+              assert f'ghcr.io/{namespace}/{name}@{digest}' in info['RepoDigests'], name
+          PY
       - name: Build and smoke-test Lexical from the exact application commit
         run: |
           set -euo pipefail
           ns="${GITHUB_REPOSITORY_OWNER,,}"
           image="ghcr.io/$ns/macro-lexical-service:$RELEASE_VERSION"
-          docker build -f docker/lexical-service.Dockerfile \
-            --label org.opencontainers.image.revision="$SOURCE_SHA" \
-            --label org.opencontainers.image.version="$RELEASE_VERSION" \
-            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
-            -t "$image" .
+          needs_push=false
+          if docker pull "$image" > /tmp/lexical-pull.log 2>&1; then
+            [[ "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$SOURCE_SHA" ]]
+            [[ "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" == "$RELEASE_VERSION" ]]
+          else
+            cat /tmp/lexical-pull.log
+            rg -q 'manifest unknown|manifest.*not found' /tmp/lexical-pull.log
+            docker build -f docker/lexical-service.Dockerfile \
+              --label org.opencontainers.image.revision="$SOURCE_SHA" \
+              --label org.opencontainers.image.version="$RELEASE_VERSION" \
+              --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+              -t "$image" .
+            needs_push=true
+          fi
           docker run -d --name lexical-release-smoke \
             -e PORT=8096 -e INTERNAL_AUTH_KEY=release-smoke \
             -e SYNC_SERVICE_AUTH_KEY=release-smoke -e SYNC_SERVICE_URL=http://127.0.0.1:8787 "$image"
@@ -106,11 +136,13 @@ jobs:
             sleep 2
           done
           [[ "$ready" == true ]]
-          for attempt in {1..3}; do
-            if docker push "$image"; then break; fi
-            [[ "$attempt" -lt 3 ]]
-            sleep 5
-          done
+          if [[ "$needs_push" == true ]]; then
+            for attempt in {1..3}; do
+              if docker push "$image"; then break; fi
+              [[ "$attempt" -lt 3 ]]
+              sleep 5
+            done
+          fi
       - name: Strictly verify every image and complete the standalone bundle
         run: |
           set -euo pipefail
