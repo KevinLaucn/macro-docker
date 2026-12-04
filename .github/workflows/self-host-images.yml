@@ -140,7 +140,7 @@ jobs:
             # broad so a shared-package change cannot publish a stale Web image.
             matches '^(apps/web/|packages/|packages/fork/|self-host/wasm/|bun\.lock$|package\.json$|nix-support/|\.github/workflows/self-host-images\.yml)' && run_web=true
             matches '^(self-host/init/|self-host/images/Dockerfile\.init|\.github/workflows/self-host-images\.yml)' && run_init=true
-            matches '^(self-host/images/Dockerfile\.workers|docker/(sync-service|websocket-service)\.Dockerfile|services/(sync|websocket)|\.github/workflows/self-host-images\.yml)' && run_workers=true
+            matches '^(bun\.lock$|package\.json$|self-host/images/Dockerfile\.workers|docker/(sync-service|websocket-service|lexical-service)\.Dockerfile|services/(sync|websocket|lexical)|packages/lexical-core/|\.github/workflows/self-host-images\.yml)' && run_workers=true
             matches '^(self-host/(Caddyfile|images/Dockerfile\.caddy|docker-compose\.yml|scripts/)|\.github/workflows/self-host-images\.yml)' && run_caddy=true
 
             # A release bundle must contain images built by this run. Do not
@@ -1324,6 +1324,8 @@ jobs:
             dockerfile: docker/websocket-service.Dockerfile
           - image: macro-sync-service
             dockerfile: docker/sync-service.Dockerfile
+          - image: macro-lexical-service
+            dockerfile: docker/lexical-service.Dockerfile
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -1340,6 +1342,8 @@ jobs:
           ns="$(echo "$NAMESPACE" | tr '[:upper:]' '[:lower:]')"
           img="$REGISTRY/$ns/${{ matrix.image }}:$v"
           docker build -f "${{ matrix.dockerfile }}" \
+            --label org.opencontainers.image.revision="${{ github.sha }}" \
+            --label org.opencontainers.image.version="$v" \
             --build-arg MACRO_VERSION="$v" \
             --build-arg GIT_SHA="${{ github.sha }}" \
             -t "$img" .
@@ -1439,6 +1443,7 @@ jobs:
           caddy_img="$REGISTRY/$ns/macro-caddy:$v"
           ws_img="$REGISTRY/$ns/macro-websocket-service:$v"
           sync_img="$REGISTRY/$ns/macro-sync-service:$v"
+          lexical_img="$REGISTRY/$ns/macro-lexical-service:$v"
 
           cat << EOF > release-bundle/release.json
           {
@@ -1470,6 +1475,10 @@ jobs:
               "macro-sync-service": {
                 "image": "$sync_img",
                 "digest": "$(get_digest "$sync_img")"
+              },
+              "macro-lexical-service": {
+                "image": "$lexical_img",
+                "digest": "$(get_digest "$lexical_img")"
               }
             }
           }
@@ -1510,4 +1519,5 @@ jobs:
         with:
           name: macro-deployment-bundle-${{ inputs.version || (github.ref_type == 'branch' && 'latest') || github.ref_name }}
           path: release-bundle/
+          include-hidden-files: true
           retention-days: 14
