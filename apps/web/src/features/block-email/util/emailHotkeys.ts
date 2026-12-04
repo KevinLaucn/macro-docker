@@ -2,11 +2,14 @@ import type { EmailThreadKeyboardHandlers } from '@app/features/email-thread/cor
 import { t } from '@app/lib/i18n';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
+import { registerEmailThreadTranslationHotkey } from '@macro/email-translation/threadTranslationKeyboard';
 
 export function registerEmailHotkeys(
   scopeId: string,
   handlers: EmailThreadKeyboardHandlers
 ) {
+  // PRIVATE-HOOK: email_translation:register-thread-shortcut
+  registerEmailThreadTranslationHotkey(scopeId, handlers.translateThread);
   registerHotkey({
     hotkey: 'r',
     scopeId: scopeId,

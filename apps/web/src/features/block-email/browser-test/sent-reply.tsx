@@ -1,3 +1,4 @@
+import { setEmailTranslationTransport } from '@macro/email-translation/translatorClient';
 import { createSignal } from 'solid-js';
 import type {
   EmailComposeContext,
@@ -21,6 +22,35 @@ declare global {
 
 const at = (minute: number) =>
   `2026-09-01T10:${String(minute).padStart(2, '0')}:00Z`;
+
+if (new URLSearchParams(location.search).has('translation')) {
+  setEmailTranslationTransport({
+    requestMessages: async (request) => ({
+      results: request.message_ids.map((id) => ({
+        message_id: id,
+        thread_id: 'thread',
+        target_lang: request.target_lang,
+        source_hash: id,
+        status: request.action === 'get' ? 'none' : 'translated',
+        saved: request.action !== 'get',
+        from_cache: false,
+        translated_text: '邮件测试译文',
+      })),
+    }),
+    requestThreads: async (request) => ({
+      results: request.thread_ids.map((id) => ({
+        thread_id: id,
+        content_type: request.content_type,
+        target_lang: request.target_lang,
+        source_hash: id,
+        status: request.action === 'get' ? 'none' : 'translated',
+        saved: request.action !== 'get',
+        from_cache: false,
+        translated_subject: '测试译文标题',
+      })),
+    }),
+  });
+}
 
 const mail = (index: number) =>
   message(`message-${index}`, {

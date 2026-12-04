@@ -359,6 +359,13 @@ hooks:
     expected: "translateThread: createEmailThreadTranslationHandler({"
     context:
       - "forwardFocusedMessage: () => openHotkeyTarget('forward'),"
+  - id: email_translation_register_thread_shortcut
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/block-email/util/emailHotkeys.ts
+    marker: "// PRIVATE-HOOK: email_translation:register-thread-shortcut"
+    expected: "registerEmailThreadTranslationHotkey(scopeId, handlers.translateThread);"
+    context:
+      - "export function registerEmailHotkeys("
   - id: email_translation_list_row
     customization: EMAIL-TRANSLATION-001
     file: apps/web/src/features/entity/composed/list-entity/email.tsx

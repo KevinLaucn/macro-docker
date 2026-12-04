@@ -1,3 +1,4 @@
+import { fireAndForget } from '@core/util/fireAndForget';
 import CircleNotch from '@phosphor/circle-notch.svg';
 import TranslateIcon from '@phosphor/translate.svg';
 import { Button, cn, Tooltip } from '@ui';
@@ -16,7 +17,6 @@ export interface EmailThreadTranslateButtonProps {
   threadId?: string;
   title?: string;
   messages?: TranslatableMessage[];
-  hideLabel?: boolean;
   class?: string;
 }
 
@@ -46,7 +46,10 @@ export function EmailThreadTranslateButton(
 
   const handleClick = () => {
     if (!props.threadId || isLoading()) return;
-    void toggleThreadTranslation(props.threadId, msgs(), props.title);
+    fireAndForget(
+      toggleThreadTranslation(props.threadId, msgs(), props.title),
+      'email-translation'
+    );
   };
 
   return (
@@ -59,7 +62,7 @@ export function EmailThreadTranslateButton(
       >
         <Button
           variant="secondary"
-          size="sm"
+          size="icon-sm"
           disabled={!hasMessages() || isLoading()}
           onClick={handleClick}
           data-translation-state={buttonState()}
@@ -87,9 +90,6 @@ export function EmailThreadTranslateButton(
             }
           >
             <CircleNotch class="size-3.5 animate-spin text-ink-placeholder" />
-          </Show>
-          <Show when={!props.hideLabel}>
-            <span>{label()}</span>
           </Show>
         </Button>
       </Tooltip>

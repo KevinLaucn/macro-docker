@@ -12,7 +12,7 @@ Use this skill for every user-visible change under `apps/web`. The goal is not t
 Treat the current repository as the source of truth. Before implementation, consult:
 
 1. [apps/web/AGENTS.md](../../../../../apps/web/AGENTS.md), especially the UI and component rules beginning around line 77, for frontend behavior and component conventions.
-2. [docs/STYLE_GUIDE.md](../../../../../docs/STYLE_GUIDE.md), especially the frontend `FE-*` rules beginning around line 162.
+2. [docs/development/style-guide.md](../../../../../docs/development/style-guide.md) and its linked frontend `FE-*` rules.
 3. `apps/web/src/components/ui/index.ts` and `apps/web/src/components/ui/components/` for canonical primitives.
 4. `apps/web/src/features/theme/types/themeTypes.ts` and `apps/web/src/index.css` for design tokens.
 5. A current, good reference implementation near the target. Prefer `src/features/activity`, `src/features/entity`, `src/features/channel`, `src/features/block-md`, and `src/features/next-soup`. Do not copy known legacy patterns merely because they already exist.
