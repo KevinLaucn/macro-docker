@@ -268,6 +268,11 @@
         rm -rf "$out/packages/starter-agent"
         cp -rT ${starterAgentSrc} "$out/packages/starter-agent"
         chmod -R +w "$out/packages/starter-agent"
+      '') + (pkgs.lib.optionalString (builtins.elem "tooling/xtask/crates/xtask_local" dirs) ''
+        mkdir -p "$out/crates/call/src/outbound/s3_recording_storage"
+        cp ${../crates/call/src/outbound/s3_recording_storage/test_private_key.pem} \
+          "$out/crates/call/src/outbound/s3_recording_storage/test_private_key.pem"
+        chmod +w "$out/crates/call/src/outbound/s3_recording_storage/test_private_key.pem"
       '');
 
       # Workspace-root files that crates read across crate boundaries: the
