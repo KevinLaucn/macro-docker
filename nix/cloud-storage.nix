@@ -1290,7 +1290,19 @@
           codingAgentWorkerSrc = crateDirSrc "crates/coding_agent_worker";
           agentHarnessSrc = selfHostEmailPrunedDeploySrc "source-check-agent-harness" "agent_harness_service";
         in
-        pkgs.runCommand "self-host-email-source-check" { nativeBuildInputs = [ rustToolchain ]; } ''
+        pkgs.runCommand "self-host-email-source-check" {
+          nativeBuildInputs =
+            let
+              toolchain = fenix.packages.${system}.toolchainOf {
+                channel = (builtins.fromTOML (builtins.readFile ../rust-toolchain.toml)).toolchain.channel;
+                sha256 = rustToolchainManifestSha256;
+              };
+            in
+            [
+              toolchain.cargo
+              toolchain.rustc
+            ];
+        } ''
           cargo metadata --manifest-path ${selfHostEmailSrc}/Cargo.toml --no-deps --offline --locked --format-version 1 > /dev/null
           test -f ${agentHarnessSrc}/packages/starter-agent/package.json
           test -f ${migratorSrc}/crates/macro_db_migrator/src/lib.rs
