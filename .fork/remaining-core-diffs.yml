@@ -843,6 +843,11 @@ diffs:
   - EMAIL-REPLY-DIALOG-001
   hooks: []
   override: false
+- file: nix-support/node_modules-hashes.json
+  owners:
+  - FORK-PACKAGES-001
+  hooks: []
+  override: false
 - file: nix/cloud-storage.nix
   owners:
   - SELFHOST-RUNTIME-001
