@@ -2193,3 +2193,12 @@ the view and confirm results stay within it.
 Opening a row clears its unread state immediately; direct details mark read when
 ready. See [reading items](notifications.md#reading-items) for failure, keyboard,
 mobile, and email inbox checks.
+
+## Fork email translation
+
+In an open email thread, press **Q** to translate the thread or switch between
+the original and saved translation. The shortcut belongs to the active thread
+scope and must not run while typing in an input or editor. Holding Q must not
+repeatedly toggle the translation. The thread translation control shows only
+its icon; its tooltip retains the current action and Q shortcut, and its
+accessible name follows loading, retry, original and translated states.
