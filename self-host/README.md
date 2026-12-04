@@ -185,6 +185,10 @@ It reads the same Rust catalogs the dev stack is built from —
 `macro_queues` for buckets, queues and tables — and fails if this directory has
 drifted. CI runs it before publishing any image.
 
+The release includes the Lexical conversion service alongside Sync and WebSocket
+workers; all seven application images share one source revision. Deployment
+artifacts retain `.env.example` for standalone verification.
+
 Service images are built from Nix/crane derivations. The Email aggregate starts
 from its own generated workspace manifest, source closure, vendor input and
 dependency artifacts.

@@ -24,6 +24,7 @@ REQUIRED_IMAGES = [
     "macro-caddy",
     "macro-websocket-service",
     "macro-sync-service",
+    "macro-lexical-service",
 ]
 
 REQUIRED_BUNDLE_PATHS = [
