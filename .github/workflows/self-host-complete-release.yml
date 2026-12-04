@@ -115,7 +115,11 @@ jobs:
             [[ "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" == "$RELEASE_VERSION" ]]
           else
             cat /tmp/lexical-pull.log
-            rg -q 'manifest unknown|manifest.*not found' /tmp/lexical-pull.log
+            pull_error="$(cat /tmp/lexical-pull.log)"
+            case "$pull_error" in
+              *"manifest unknown"*|*"manifest for $image not found"*|*"failed to resolve reference \"$image\": $image: not found"*) ;;
+              *) exit 1 ;;
+            esac
             docker build -f docker/lexical-service.Dockerfile \
               --label org.opencontainers.image.revision="$SOURCE_SHA" \
               --label org.opencontainers.image.version="$RELEASE_VERSION" \
