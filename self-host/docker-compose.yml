@@ -486,6 +486,7 @@ services:
       DOCUMENT_STORAGE_SERVICE_AUTH_KEY: ${DOCUMENT_STORAGE_SERVICE_AUTH_KEY:-}
       CURSOR_API_KEY_KMS_KEY_ID: ${CURSOR_API_KEY_KMS_KEY_ID:-alias/macro-selfhost-cursor-api-key}
       CODEX_OAUTH_KMS_KEY_ID: ${CODEX_OAUTH_KMS_KEY_ID:-alias/macro-selfhost-codex-oauth}
+      AGENT_BROWSER_PROXY_KMS_KEY_ID: ${AGENT_BROWSER_PROXY_KMS_KEY_ID:-alias/macro-local-agent-browser-proxy}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
       MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
       MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
@@ -781,6 +782,7 @@ services:
       MAX_REPO_SIZE_BYTES: ${MAX_REPO_SIZE_BYTES:-524288000}
       PUSHES_PER_MINUTE: ${PUSHES_PER_MINUTE:-30}
       CODEX_OAUTH_KMS_KEY_ID: ${CODEX_OAUTH_KMS_KEY_ID:-alias/macro-selfhost-codex-oauth}
+      AGENT_BROWSER_PROXY_KMS_KEY_ID: ${AGENT_BROWSER_PROXY_KMS_KEY_ID:-alias/macro-local-agent-browser-proxy}
       MCP_OAUTH_KMS_KEY_ID: ${MCP_OAUTH_KMS_KEY_ID:-alias/macro-local-mcp-oauth}
     volumes:
       - agent_git_repos:/data/agent-git
