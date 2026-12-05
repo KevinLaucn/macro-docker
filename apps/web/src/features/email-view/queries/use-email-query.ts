@@ -328,7 +328,7 @@ export function useEmailDataSource(
       // PRIVATE-HOOK: email_identity:list-view
       const emailWithIdentityView: EmailIdentityListEntity = {
         ...entity,
-        emailIdentityViewMode: context.tab === 'sent' ? 'sent' : 'default',
+        emailIdentityViewMode: tab === 'sent' ? 'sent' : 'default',
       };
       selected.push(emailWithIdentityView);
     }
