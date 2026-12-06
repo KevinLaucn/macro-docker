@@ -211,6 +211,14 @@
 	# index.html for client-side routing.
 	redir / "/app/?{query}" 302
 	redir /app /app/ 308
+	@legacy_cache_recovery query cache-wasm-recovery=*
+	redir @legacy_cache_recovery /app/cache-recovery 303
+	# Clear cached artifacts in a separate navigation before starting any workers.
+	handle /app/cache-recovery {
+		header Clear-Site-Data "\"cache\""
+		header Cache-Control "no-store"
+		redir * /app/ 303
+	}
 	handle_path /app/* {
 		root * /srv/frontend
 

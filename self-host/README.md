@@ -181,6 +181,12 @@ contain exactly the verified module's bytes.
 Do not overlay the historical `self-host/wasm` snapshot onto a new bundle. Fixed
 `/wasm/*` URLs use `Cache-Control: no-cache, no-store, must-revalidate`.
 
+After a WASM hotfix, open `/app/cache-recovery` to clear only the browser's
+HTTP cache in a separate redirect before the app and its workers start.
+Draft storage and sign-in data are retained. Verify a draft survives reload
+and a disposable verification draft can be deleted; a WASM metadata probe
+alone does not prove the active cache coordinator recovered.
+
 `docker-compose.yml`, `Caddyfile`, `init/`, `kickstart/`, and the verification
 scripts ship together in every CI release bundle. The host activates the whole
 bundle atomically; it must never copy individual files into an older release.
