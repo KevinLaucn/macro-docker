@@ -49,6 +49,9 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      - name: Install just
+        uses: extractions/setup-just@v2
+
       - name: Install wasm-pack
         uses: jetli/wasm-pack-action@v0.4.0
 
