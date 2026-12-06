@@ -2,32 +2,4 @@ version: 1
 
 # A retirement entry describes the upstream evidence required before removing
 # a small fork patch. The checker reports a candidate; it never removes code.
-retirements:
-  - id: RETIRE-WINDOWS-DESKTOP-EXPERIMENT-001
-    file: apps/web/scripts/desktop-release.mjs
-    upstream_old_signature: "'linux-x86_64': '-x86_64-linux.AppImage',"
-    upstream_fix_signature: "'windows-x86_64':"
-    customization: WINDOWS-DESKTOP-EXPERIMENT-001
-    description: Retire temporary Windows desktop experiment when official upstream provides Windows client build support and passes startup, native cache, and self-host connectivity.
-    review:
-      upstream_sha: a917138899d7031478679e364220b08e173ae496
-      decision: retain
-      reason: Official Windows packaging exists, but self-host sign-in, mail, persistent offline cache, installation and uninstallation have not passed Windows runtime acceptance.
-    removal:
-      paths:
-        - packages/fork/windows-desktop
-        - .github/workflows/windows-desktop-experiment.yml
-  - id: RETIRE-WINDOWS7-DESKTOP-001
-    file: apps/web/scripts/desktop-release.mjs
-    upstream_old_signature: "'linux-x86_64': '-x86_64-linux.AppImage',"
-    upstream_fix_signature: "'windows-x86_64':"
-    customization: WINDOWS7-DESKTOP-001
-    description: Remove only after an official implementation passes Windows 7 SP1 x64, WebView2 109, isolated SID storage, OAuth, mail, attachments and offline cache acceptance without lowering the shared toolchain or disabling TLS or sandbox protections.
-    review:
-      upstream_sha: a917138899d7031478679e364220b08e173ae496
-      decision: retain
-      reason: Official Windows support does not establish Windows 7 compatibility; no Windows 7 SP1 x64 runtime acceptance has been completed.
-    removal:
-      paths:
-        - packages/fork/windows7-desktop
-        - .github/workflows/windows7-desktop.yml
+retirements: []

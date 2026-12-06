@@ -27,6 +27,13 @@ while true; do
       echo "LocalStack is healthy (transitioned from ${prev_state}). Reconciling upstream resources via ${PROVISIONER}..."
       if "$PROVISIONER" --url "$ENDPOINT"; then
         echo "LocalStack resources successfully reconciled."
+        # Self-host guard: ensure IMAP credential KMS alias exists even if an older localstack_provision ran.
+        if ! aws --endpoint-url="$ENDPOINT" kms list-aliases --query "Aliases[?AliasName=='alias/macro-local-imap-credentials'].AliasName" --output text 2>/dev/null | grep -qx "alias/macro-local-imap-credentials"; then
+          imap_kms_key_id="$(aws --endpoint-url="$ENDPOINT" kms create-key --description "IMAP/SMTP link credential encryption key (local)" --query "KeyMetadata.KeyId" --output text)"
+          aws --endpoint-url="$ENDPOINT" kms create-alias \
+            --alias-name "alias/macro-local-imap-credentials" \
+            --target-key-id "$imap_kms_key_id" >/dev/null 2>&1 || true
+        fi
         # Notify SFS so uploaded objects become available through its metadata API.
         static_queue_arn="arn:aws:sqs:us-east-1:000000000000:static-file-s3-event-notification-queue"
         aws --endpoint-url="$ENDPOINT" s3api put-bucket-notification-configuration \

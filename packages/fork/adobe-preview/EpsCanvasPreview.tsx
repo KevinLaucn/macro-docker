@@ -1,4 +1,3 @@
-import { LoadingSpinner } from '@core/component/LoadingSpinner';
 import { createEffect, createSignal, onCleanup, Show } from 'solid-js';
 
 export type EpsCanvasPreviewProps = {
@@ -72,7 +71,7 @@ export function EpsCanvasPreview(props: EpsCanvasPreviewProps) {
     <div class="size-full flex items-center justify-center relative overflow-auto p-4 select-none">
       <Show when={loading()}>
         <div class="absolute inset-0 flex items-center justify-center z-10 bg-surface/50">
-          <LoadingSpinner />
+          <div class="size-5 animate-spin rounded-full border-2 border-ink-muted/30 border-t-ink-muted" />
         </div>
       </Show>
 

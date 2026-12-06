@@ -1,6 +1,6 @@
 use crate::outbound::email_api::GmailApi;
 use email_api_client::domain::models::TokenFreshness;
-use models_email::gmail::inbox_sync::{
+use email_types::gmail::inbox_sync::{
     GmailMessagePayload, InboxSyncOperation, InboxSyncPubsubMessage,
 };
 use sqlx::PgPool;
@@ -96,7 +96,7 @@ async fn poll_active_links(
 
                 match res {
                     Ok(resp) if resp.status().is_success() => {
-                        match resp.json::<models_email::gmail::GmailUserProfile>().await {
+                        match resp.json::<email_types::gmail::GmailUserProfile>().await {
                             Ok(profile) => profile.history_id.parse::<u64>().ok(),
                             Err(_) => None,
                         }

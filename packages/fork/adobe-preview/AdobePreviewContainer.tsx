@@ -1,4 +1,3 @@
-import { LoadingSpinner } from '@core/component/LoadingSpinner';
 import { Button } from '@ui/components/Button';
 import { t } from '@macro/i18n';
 import { createResource, Show } from 'solid-js';
@@ -43,7 +42,7 @@ export function AdobePreviewContainer(props: AdobePreviewContainerProps) {
     <div class="size-full flex items-center justify-center relative overflow-hidden">
       <Show when={previewResult.loading}>
         <div class="flex flex-col items-center justify-center gap-3">
-          <LoadingSpinner />
+          <div class="size-5 animate-spin rounded-full border-2 border-ink-muted/30 border-t-ink-muted" />
           <span class="text-xs text-ink-muted font-sans">
             {t('Parsing {format} preview...', {
               format: props.format.toUpperCase(),

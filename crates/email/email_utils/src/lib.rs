@@ -6,7 +6,7 @@ pub mod macro_sender;
 pub mod normalize_contact;
 pub mod open_tracking;
 // PRIVATE-HOOK: read_receipts:module
-#[path = "../../../packages/fork/read-receipts/backend/utils/mod.rs"]
+#[path = "../../../../packages/fork/read-receipts/backend/utils/mod.rs"]
 pub mod read_receipts;
 pub mod sanitizer;
 pub mod token_cache_key;

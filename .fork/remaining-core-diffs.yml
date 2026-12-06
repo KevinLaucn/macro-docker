@@ -1,6 +1,6 @@
 ---
 version: 2
-upstream_sha: a917138899d7031478679e364220b08e173ae496
+upstream_sha: 4837daa935e2f3c23e26fec13accd582e54e8967
 diffs:
 - file: ".github/actions/setup-nix/action.yml"
   owners:
@@ -15,16 +15,6 @@ diffs:
 - file: ".github/scripts/build-cloud-storage-lambdas.sh"
   owners:
   - FORK-CI-001
-  hooks: []
-  override: false
-- file: ".github/workspace-dep-closures.json"
-  owners:
-  - SELFHOST-SEARCH-UPLOAD-001
-  hooks: []
-  override: false
-- file: Cargo.lock
-  owners:
-  - SELFHOST-SEARCH-UPLOAD-001
   hooks: []
   override: false
 - file: Cargo.toml
@@ -108,11 +98,29 @@ diffs:
   - EMAIL-REPLY-DIALOG-001
   hooks: []
   override: false
+- file: apps/web/src/features/email-compose/compose-adapter.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks:
+  - selfhost_runtime_default_compose_sender
+  override: false
 - file: apps/web/src/features/email-compose/context/compose-capabilities.ts
   owners:
+  - SELFHOST-RUNTIME-001
   - WINDOWS-DESKTOP-EXPERIMENT-001
   hooks:
   - windows_desktop_send_progress_failed_reason
+  override: false
+- file: apps/web/src/features/email-compose/primitives/email-composer.test.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-compose/primitives/email-composer.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks:
+  - selfhost_runtime_preferred_compose_inbox
   override: false
 - file: apps/web/src/features/email-compose/primitives/email-send-schedule.ts
   owners:
@@ -151,6 +159,7 @@ diffs:
   owners:
   - EMAIL-REPLY-DIALOG-001
   hooks:
+  - email_reply_dialog_expanded_envelope
   - email_reply_dialog_layout
   override: false
 - file: apps/web/src/features/email-message/attachment-action-adapter.ts
@@ -473,11 +482,6 @@ diffs:
   - I18N-ZH-CN-001
   hooks: []
   override: false
-- file: apps/web/src/features/slack-import/slack-import.tsx
-  owners:
-  - I18N-ZH-CN-001
-  hooks: []
-  override: false
 - file: apps/web/src/features/slack-import/views/import-dialog.tsx
   owners:
   - I18N-ZH-CN-001
@@ -734,87 +738,82 @@ diffs:
   - FORK-PACKAGES-001
   hooks: []
   override: false
-- file: crates/agent/src/model/router.rs
+- file: crates/ai/code_mode/code_execution/outbound/src/deno.rs
+  owners:
+  - BROWSER-RUNTIME-COMPAT-001
+  hooks: []
+  override: false
+- file: crates/ai/primitives/agent_loop/src/model/router.rs
   owners:
   - BROWSER-RUNTIME-COMPAT-001
   hooks:
   - browser_runtime_optional_model_providers
   - model_router_openrouter_provider
   override: false
-- file: crates/agent/src/test/test_router.rs
+- file: crates/ai/primitives/agent_loop/src/test/test_router.rs
   owners:
   - BROWSER-RUNTIME-COMPAT-001
   hooks: []
   override: false
-- file: crates/code_execution/src/outbound/deno.rs
+- file: crates/aws/sqs_client/src/email.rs
   owners:
-  - BROWSER-RUNTIME-COMPAT-001
+  - SELFHOST-HEALTH-001
   hooks: []
   override: false
-- file: crates/email/Cargo.toml
+- file: crates/aws/sqs_client/src/gmail.rs
   owners:
-  - EMAIL-SELFHOST-001
+  - SELFHOST-HEALTH-001
   hooks: []
   override: false
-- file: crates/email_db_client/src/lib.rs
+- file: crates/aws/sqs_client/src/queue.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/lib.rs
   owners:
   - EMAIL-SELFHOST-001
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_db_module
   override: false
-- file: crates/email_db_client/src/links/get.rs
+- file: crates/email/email_db_client/src/links/get.rs
   owners:
   - EMAIL-SELFHOST-001
   hooks: []
   override: false
-- file: crates/email_db_client/src/messages/mod.rs
+- file: crates/email/email_db_client/src/messages/mod.rs
   owners:
   - EMAIL-SELFHOST-001
   hooks: []
   override: false
-- file: crates/email_db_client/src/settings.rs
+- file: crates/email/email_db_client/src/settings.rs
   owners:
   - EMAIL-SELFHOST-001
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_legacy_settings_api
   override: false
-- file: crates/email_utils/src/lib.rs
+- file: crates/email/email_utils/src/lib.rs
   owners:
   - EMAIL-SELFHOST-001
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_utils_module
   override: false
-- file: crates/macro_db_migrator/Cargo.toml
+- file: crates/macro_db/macro_db_migrator/Cargo.toml
   owners:
   - SELFHOST-RUNTIME-001
   hooks: []
   override: false
-- file: crates/models_email/src/email/service/contact.rs
-  owners:
-  - EMAIL-PARTICIPANT-IDENTITY-001
-  hooks: []
-  override: false
-- file: crates/soup/src/outbound/pg_soup_repo/candidate_gates.rs
+- file: crates/search/soup/soup/outbound/src/pg_soup_repo/candidate_gates.rs
   owners:
   - AUTH-SELFHOST-001
   hooks: []
   override: false
-- file: crates/sqs_client/src/email.rs
+- file: crates/types/models/email_types/src/email/service/contact.rs
   owners:
-  - SELFHOST-HEALTH-001
-  hooks: []
-  override: false
-- file: crates/sqs_client/src/gmail.rs
-  owners:
-  - SELFHOST-HEALTH-001
-  hooks: []
-  override: false
-- file: crates/sqs_client/src/queue.rs
-  owners:
-  - SELFHOST-HEALTH-001
+  - EMAIL-PARTICIPANT-IDENTITY-001
   hooks: []
   override: false
 - file: docker/docker-compose-databases.yml
@@ -842,11 +841,6 @@ diffs:
 - file: docs/architecture/email.md
   owners:
   - EMAIL-REPLY-DIALOG-001
-  hooks: []
-  override: false
-- file: nix-support/node_modules-hashes.json
-  owners:
-  - FORK-PACKAGES-001
   hooks: []
   override: false
 - file: nix/cloud-storage.nix

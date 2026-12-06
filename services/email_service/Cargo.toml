@@ -92,7 +92,7 @@ default = [
   "sfs_map",
   "sfs_delete",
 ]
-event_broker = ["macro_event_broker/outbound"]
+event_broker = []
 gmail_webhook_auth = []
 local_auth = ["macro_authorization_inbound/local_auth"]
 local_queue = []

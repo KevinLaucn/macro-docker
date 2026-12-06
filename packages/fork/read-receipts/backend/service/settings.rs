@@ -6,7 +6,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use models_email::service::link::Link;
+use email_types::service::link::Link;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
