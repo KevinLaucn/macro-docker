@@ -427,6 +427,13 @@ draft (`s0.email-compose.draft` for the first pane): reloading reopens it with
 its From, including after a From switch. The draft stays in the URL across
 further reloads, even while an offline edit is still queued.
 
+On self-hosted deployments, an unavailable local cache can block saving and
+discarding while its mutation queue is preserved. After repairing the deployed
+WASM pair, visit `/app/cache-recovery` to restart from fresh HTTP assets without
+clearing draft storage or sign-in data. Reopen and retry any device-only draft.
+Verify saving, reopening after reload, and deleting a disposable draft; checking
+WASM metadata alone does not verify the active worker recovered.
+
 Opening an attachment opens it in a split from its Drive copy (the chip shows a
 spinner until the split opens, and an image or PDF starts loading as soon as
 the copy is found), except a calendar file: it opens its event (see the calendar invitations section of the

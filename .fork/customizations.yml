@@ -310,6 +310,7 @@ customizations:
   risk: high
   paths:
   - self-host/**
+  - docs/agent-guide/email.md
   - .github/workflows/self-host-images.yml
   - .github/workflows/upstream-sync-test-group.yml
   - .github/workspace-dep-closures.json
@@ -340,6 +341,7 @@ customizations:
   - apps/web/src/features/home/home-chat-input.tsx
   - services/sync-service/wrangler.docker.toml
   owned_paths:
+  - docs/agent-guide/email.md
   - apps/web/src/lib/core/constant/featureFlags.ts
   - apps/web/src/lib/queries/agents/models.ts
   - apps/web/src/lib/queries/auth/codex.ts

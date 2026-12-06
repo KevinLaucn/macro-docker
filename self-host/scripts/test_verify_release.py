@@ -49,6 +49,20 @@ class StandaloneReleaseTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("missing @static_assets handler", result.stderr)
 
+    def test_cache_recovery_preserves_draft_storage(self):
+        path = self.release / "Caddyfile"
+        path.write_text(path.read_text().replace('header Clear-Site-Data "\\"cache\\""', 'header Clear-Site-Data "\\"storage\\""'))
+        result = self.verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("clear only HTTP cache", result.stderr)
+
+    def test_cache_recovery_does_not_start_application_workers(self):
+        path = self.release / "Caddyfile"
+        path.write_text(path.read_text().replace('redir * /app/ 303', 'file_server'))
+        result = self.verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("redirect before loading application code", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -836,6 +836,7 @@ diffs:
   owners:
   - EMAIL-REPLY-DIALOG-001
   - EMAIL-TRANSLATION-001
+  - SELFHOST-RUNTIME-001
   hooks: []
   override: false
 - file: docs/architecture/email.md

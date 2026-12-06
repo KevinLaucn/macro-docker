@@ -66,6 +66,16 @@ def verify_caddyfile(caddy_text: str) -> list[str]:
     if not wasm_block or not re.search(r'@wasm\s+path\s+\*\.wasm', wasm_block.group(1)) or not re.search(r'header\s+@wasm\s+Content-Type\s+["\']application/wasm["\']', wasm_block.group(1)):
         errors.append("Caddyfile missing canonical handle /wasm/* route with application/wasm Content-Type")
 
+    recovery = re.search(r'^\thandle /app/cache-recovery \{(.*?)^\t\}', caddy_text, re.M | re.S)
+    if not recovery or (
+        'header Clear-Site-Data "\\"cache\\""' not in recovery.group(1)
+        or 'redir * /app/ 303' not in recovery.group(1)
+        or 'file_server' in recovery.group(1)
+        or 'respond' in recovery.group(1)
+        or len(re.findall(r'Clear-Site-Data', recovery.group(1))) != 1
+    ):
+        errors.append("Cache recovery must clear only HTTP cache and redirect before loading application code")
+
     app_block = re.search(r'^\thandle_path\s+/app/\*\s*\{(.*?)^\t\}', caddy_text, re.M | re.S)
     app_body = app_block.group(1) if app_block else ""
     static_def = re.search(r'@static_assets\s+path\s+([^\n]+)', app_body)
