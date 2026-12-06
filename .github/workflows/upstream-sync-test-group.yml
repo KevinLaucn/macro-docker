@@ -68,6 +68,10 @@ jobs:
         run: |
           python3 self-host/scripts/check-drift.py
           python3 self-host/scripts/verify-release.py
+          nix develop --command bash -euo pipefail -c '
+            just --justfile apps/web/justfile build-cache-wasm
+            node self-host/scripts/verify-cache-wasm.mjs apps/web/src/lib/graphql-cache/wasm
+          '
 
       - name: Check email Rust crates
         if: inputs.group == 'email-rust'

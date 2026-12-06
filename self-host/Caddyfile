@@ -198,6 +198,7 @@
 	}
 	handle /wasm/* {
 		root * /srv/frontend
+		header Cache-Control "no-cache, no-store, must-revalidate"
 		@js path *.js
 		header @js Content-Type "application/javascript; charset=utf-8"
 		@wasm path *.wasm

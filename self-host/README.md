@@ -171,6 +171,16 @@ they are absent rather than broken: the PDF service, and scheduled actions
 
 ## How this stays in sync with the product
 
+The Web image builds all WASM packages from the same checkout before Vite runs.
+`scripts/verify-cache-wasm.mjs` loads the generated cache module without opening
+storage and rejects package or storage versions that differ from the frontend.
+It also verifies the embedded schema hash. `just fork-gate` and the upstream
+sync `selfhost-config` job rebuild and run this check before a merge can pass.
+After bundling, the Web image checks that both hash-addressed cache assets
+contain exactly the verified module's bytes.
+Do not overlay the historical `self-host/wasm` snapshot onto a new bundle. Fixed
+`/wasm/*` URLs use `Cache-Control: no-cache, no-store, must-revalidate`.
+
 `docker-compose.yml`, `Caddyfile`, `init/`, `kickstart/`, and the verification
 scripts ship together in every CI release bundle. The host activates the whole
 bundle atomically; it must never copy individual files into an older release.

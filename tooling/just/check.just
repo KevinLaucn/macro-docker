@@ -33,6 +33,8 @@ fork-gate:
     ruby .github/scripts/check-fork-i18n.rb
     python3 self-host/scripts/check-drift.py
     python3 self-host/scripts/verify-release.py
+    just --justfile apps/web/justfile build-cache-wasm
+    node self-host/scripts/verify-cache-wasm.mjs apps/web/src/lib/graphql-cache/wasm
     just test-browser-runtime
     just test-mail-realtime
 
