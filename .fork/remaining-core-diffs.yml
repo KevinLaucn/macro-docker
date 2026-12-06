@@ -17,6 +17,11 @@ diffs:
   - FORK-CI-001
   hooks: []
   override: false
+- file: Cargo.lock
+  owners:
+  - SELFHOST-SEARCH-UPLOAD-001
+  hooks: []
+  override: false
 - file: Cargo.toml
   owners:
   - SELFHOST-SEARCH-UPLOAD-001

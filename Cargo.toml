@@ -16,8 +16,6 @@ exclude = [
 ]
 
 members = [
-  # PRIVATE-HOOK: search_upload_worker:workspace_member
-  "packages/fork/search-upload-worker",
   "crates/accounts/account_manager/core",
   "crates/accounts/account_manager/inbound",
   "crates/accounts/account_manager/outbound",
@@ -556,6 +554,8 @@ members = [
   "crates/types/primitives/natural_time",
   "crates/types/primitives/subsequence_match",
   "crates/workspace_hack",
+  # PRIVATE-HOOK: search_upload_worker:workspace_member
+  "packages/fork/search-upload-worker",
   "services/agent_harness_service",
   "services/agent_harness_service/load_test",
   "services/agent_trigger_service",
@@ -1369,6 +1369,7 @@ macro_kms = { path = "crates/platform/auth/macro_kms" }
 macro_middleware = { path = "crates/platform/http/macro_middleware", default-features = false }
 macro_queues = { path = "crates/platform/events/macro_queues" }
 macro_redis = { path = "crates/clients/vendors/macro_redis" }
+macro_service_urls = { package = "service_urls", path = "crates/platform/config/service_urls" }
 macro_sha_count_client = { path = "crates/clients/services/macro_sha_count_client" }
 macro_sync_service_jwt = { path = "crates/types/models/macro_sync_service_jwt" }
 macro_tower_layers = { path = "crates/platform/http/macro_tower_layers" }

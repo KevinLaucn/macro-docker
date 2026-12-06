@@ -318,6 +318,7 @@ customizations:
   - .github/workflows/self-host-images.yml
   - .github/workflows/upstream-sync-test-group.yml
   - .github/workspace-dep-closures.json
+  - Cargo.lock
   - apps/web/justfile
   - apps/web/scripts/cached-wasm-build.sh
   - apps/web/scripts/wasm-cache-key.ts
@@ -398,6 +399,7 @@ customizations:
   - ".fork/private-hooks.yml"
   owned_paths:
   - Cargo.toml
+  - Cargo.lock
   - nix/cloud-storage.nix
   tests:
   - conventions
