@@ -39,18 +39,33 @@ jobs:
           ref: ${{ github.ref }}
           persist-credentials: 'false'
 
-      - name: Cache Bun and Nix eval
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.10
+
+      - name: Setup Rust (wasm32)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+
+      - name: Cache Bun packages
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.bun/install/cache
-            ~/.cache/nix
-          key: ${{ runner.os }}-fork-win-frontend-${{ hashFiles('bun.lock', 'flake.lock') }}
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-fork-win-bun-${{ hashFiles('bun.lock') }}
           restore-keys: |
-            ${{ runner.os }}-fork-win-frontend-
+            ${{ runner.os }}-fork-win-bun-
 
-      - name: Setup Nix
-        uses: ./.github/actions/setup-nix
+      - name: Cache wasm Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: fork-win-cache-wasm
+          workspaces: |
+            . -> target/cache-wasm
 
       - id: metadata
         name: Derive artifact metadata
@@ -74,7 +89,7 @@ jobs:
           RELEASE_TAG: ${{ steps.metadata.outputs.tag }}
         run: |
           set -euo pipefail
-          nix develop --command bun apps/web/scripts/desktop-release.mjs prepare "$RELEASE_TAG"
+          bun apps/web/scripts/desktop-release.mjs prepare "$RELEASE_TAG"
           # Isolate from official macro.com auto-updater so self-hosted clients are never overwritten.
           tmp=$(mktemp)
           jq '.enabled = false | .endpoint = "" | .publicKey = ""' \
@@ -100,15 +115,15 @@ jobs:
           git_sha=$(jq -er '.gitSha // ""' apps/web/tauri/desktop-release.json)
           short_sha=$(git rev-parse --short HEAD)
 
-          nix develop --command bash -euo pipefail -c '
-            bun install --frozen-lockfile
-            printf production > apps/web/tauri/src-tauri/.macro-tauri-env
+          bun install --frozen-lockfile
+          printf production > apps/web/tauri/src-tauri/.macro-tauri-env
+          (
             cd apps/web
             bun run dev:prepare
             bun ../../node_modules/vite/bin/vite.js build -c vite.config.ts
-            printf "%s+%s\n" "$1" "$2" > dist/semver.txt
-            GIT_SHA="$3" BUNDLE_BUILD_NUMBER="$4" MIN_NATIVE_BUILD=0 bun scripts/write-bundle-manifest.mjs
-          ' -- "$version" "$short_sha" "$git_sha" "$bundle_build"
+            printf "%s+%s\n" "$version" "$short_sha" > dist/semver.txt
+            GIT_SHA="$git_sha" BUNDLE_BUILD_NUMBER="$bundle_build" MIN_NATIVE_BUILD=0 bun scripts/write-bundle-manifest.mjs
+          )
 
           # Verify self-hosted origin was inlined into the production bundle.
           if ! grep -rqF "https://app.example.com" apps/web/dist; then

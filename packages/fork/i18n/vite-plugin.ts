@@ -107,6 +107,20 @@ export function i18nAstPlugin(options: I18nAstPluginOptions = {}): Plugin {
       }
 
       const s = new MagicString(code);
+      const rawOverwrite = s.overwrite.bind(s);
+      const editedRanges: Array<[number, number]> = [];
+      s.overwrite = ((
+        start: number,
+        end: number,
+        content: string,
+        options?: any
+      ) => {
+        if (editedRanges.some(([a, b]) => start < b && end > a)) {
+          return s;
+        }
+        editedRanges.push([start, end]);
+        return rawOverwrite(start, end, content, options);
+      }) as typeof s.overwrite;
       let transformed = false;
       const contextKey = getContextKey(id);
       const ctxArg = contextKey ? `, ${JSON.stringify(contextKey)}` : '';
