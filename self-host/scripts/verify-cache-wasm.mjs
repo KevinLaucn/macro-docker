@@ -13,7 +13,7 @@ const source = await readFile(
 );
 const versions = source.match(/export const CACHE_STORAGE_VERSION = \{([^}]+)\}/)?.[1];
 if (!versions) throw new Error('Frontend cache storage version is missing');
-const manifest = await readFile(resolve(root, 'crates/client/cache-wasm/Cargo.toml'), 'utf8');
+const manifest = await readFile(resolve(root, 'crates/local_cache/cache_wasm/Cargo.toml'), 'utf8');
 const expected = {
   packageVersion: manifest.match(/^version\s*=\s*"([^"]+)"/m)?.[1],
   schemaHash: createHash('sha256')

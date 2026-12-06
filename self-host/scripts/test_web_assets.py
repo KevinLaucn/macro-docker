@@ -64,7 +64,7 @@ class WebAssetsTests(unittest.TestCase):
         source = Path(__file__).resolve().parents[2]
         protocol = (source / "apps/web/src/lib/graphql-cache/worker/coordinator-protocol.ts").read_text()
         versions = re.search(r"export const CACHE_STORAGE_VERSION = \{([^}]+)\}", protocol).group(1)
-        manifest = (source / "crates/client/cache-wasm/Cargo.toml").read_text()
+        manifest = (source / "crates/local_cache/cache_wasm/Cargo.toml").read_text()
         info = {"packageVersion": re.search(r'^version\s*=\s*"([^"]+)"', manifest, re.M).group(1), "schemaHash": "stale-schema"}
         for key in ("schemaCompatibilityEpoch", "formatVersion", "storageSchemaVersion"):
             info[key] = int(re.search(rf"\b{key}:\s*(\d+)", versions).group(1))

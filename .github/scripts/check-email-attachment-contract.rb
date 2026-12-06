@@ -14,20 +14,22 @@ check.call("attachment routes", routes.include?('get(get::handler)') &&
   routes.include?('get(get_document_id::handler)'))
 
 provider = read.call("services/email_service/src/outbound/attachment_access.rs")
-domain = read.call("crates/email/src/domain/attachment_access.rs")
-repo = read.call("crates/email/src/outbound/email_pg_repo/attachment_access.rs")
+domain = read.call("crates/email/email/core/src/attachment_access.rs")
+repo = read.call("crates/email/email/outbound/src/email_pg_repo/attachment_access.rs")
 check.call("cache-first read and owning-inbox provider fallback",
   repo.include?("fetch_attachment_by_id") &&
   domain.include?("self.files.cached_url(&record).await?") &&
   domain.include?("let bytes = self.provider.bytes(&record).await?;") &&
   domain.include?("self.files.store_download(&record, bytes).await?") &&
   provider.match?(/\.exists\(&self\.bucket, &key\)/) &&
-  provider.include?(".get_attachment(record.link.id, &record.message_provider_id, id)") &&
+  provider.include?("self.download(") &&
+  provider.include?("record.mailbox,") &&
+  provider.include?("&record.message_provider_id,") &&
   provider.include?("async fn store_download("))
 
 document = read.call("services/email_service/src/api/email/attachments/get_document_id.rs")
-document_repo = read.call("crates/documents/src/outbound/pg_document_repo.rs")
-document_create = read.call("crates/documents/src/outbound/pg_document_repo/create.rs")
+document_repo = read.call("crates/documents/documents/outbound/src/pg_document_repo.rs")
+document_create = read.call("crates/documents/documents/outbound/src/pg_document_repo/create.rs")
 import_flow = document_repo.split("async fn import_email_attachment_document(", 2).last.to_s
 reuse_position = import_flow.index("create::reuse_email_document(")
 insert_position = import_flow.index("create::insert_new_document(")
@@ -40,7 +42,7 @@ check.call("private missing-document recovery reaches the existing upload",
   document_repo.include?("create::reuse_email_document(") &&
   document_repo.include?(".reused_linked_email_attachment(email_attachment_id)") &&
   import_flow.include?("db_err.is_unique_violation()") &&
-  import_flow.include?("transaction.rollback().await?") &&
+  import_flow.include?("transaction.rollback().await.map_err(map_sqlx_error)?;") &&
   reuse_position && insert_position && reuse_position < insert_position &&
   document_create.include?("pg_advisory_xact_lock(hashtext($1), hashtext($2))") &&
   document_create.include?("find_document_id_for_email_attachment(&mut **transaction, email_attachment_id)") &&

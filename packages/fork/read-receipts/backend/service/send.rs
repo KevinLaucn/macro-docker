@@ -4,7 +4,7 @@ use anyhow::Context;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use models_email::service::message::MessageToSend;
+use email_types::service::message::MessageToSend;
 
 /// Embed a read-receipt tracking pixel in the outgoing HTML when the sending
 /// inbox has read receipts enabled.

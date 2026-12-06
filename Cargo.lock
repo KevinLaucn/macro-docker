@@ -1387,6 +1387,7 @@ dependencies = [
  "rdkafka",
  "readonly_pool",
  "redis",
+ "regex",
  "reqwest 0.13.4",
  "rmcp",
  "roles_and_permissions_core",
@@ -24515,6 +24516,25 @@ dependencies = [
  "tokio",
  "tracing",
  "workspace-hack",
+]
+
+[[package]]
+name = "search_upload_worker"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-sdk-sqs",
+ "document_storage_service_client",
+ "macro_aws_config",
+ "macro_entrypoint",
+ "macro_env_var",
+ "s3_key",
+ "serde",
+ "serde_json",
+ "service_urls",
+ "tokio",
+ "tracing",
+ "urlencoding",
 ]
 
 [[package]]

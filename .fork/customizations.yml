@@ -11,18 +11,18 @@ customizations:
   - apps/web/src/lib/core/constant/featureFlags.ts
   - apps/web/src/lib/queries/ai/**
   - apps/web/src/components/app/split-layout/**
-  - crates/agent/src/model/router.rs
-  - crates/agent/src/test/test_router.rs
-  - crates/code_execution/src/outbound/deno.rs
+  - crates/ai/primitives/agent_loop/src/model/router.rs
+  - crates/ai/primitives/agent_loop/src/test/test_router.rs
+  - crates/ai/code_mode/code_execution/outbound/src/deno.rs
   - apps/web/src/lib/queries/ai/homeRecommendations.ts
   - apps/web/src/lib/queries/ai/tests/homeRecommendations.test.ts
   - apps/web/src/lib/core/hotkey/utils.ts
   - apps/web/src/lib/core/hotkey/utils.test.ts
   - apps/web/src/components/app/split-layout/components/SplitPanel.tsx
   owned_paths:
-  - crates/agent/src/model/router.rs
-  - crates/agent/src/test/test_router.rs
-  - crates/code_execution/src/outbound/deno.rs
+  - crates/ai/primitives/agent_loop/src/model/router.rs
+  - crates/ai/primitives/agent_loop/src/test/test_router.rs
+  - crates/ai/code_mode/code_execution/outbound/src/deno.rs
   - apps/web/src/lib/core/hotkey/utils.ts
   - apps/web/src/lib/core/hotkey/utils.test.ts
   - apps/web/src/components/app/split-layout/components/SplitPanel.tsx
@@ -62,7 +62,6 @@ customizations:
   owned_paths:
   - package.json
   - bun.lock
-  - nix-support/node_modules-hashes.json
   tests:
   - conventions
 - id: EMAIL-PARTICIPANT-IDENTITY-001
@@ -85,7 +84,7 @@ customizations:
   - apps/web/src/features/entity/types/entity.ts
   - apps/web/src/lib/core/component/UserIcon.tsx
   - apps/web/src/features/email-view/queries/use-email-query.ts
-  - crates/models_email/src/email/service/contact.rs
+  - crates/types/models/email_types/src/email/service/contact.rs
   - apps/web/tsconfig.json
   - ".fork/private-hooks.yml"
   - apps/web/src/features/email-message/components/email-user-tooltip.tsx
@@ -96,7 +95,7 @@ customizations:
   - apps/web/src/features/entity/types/entity.ts
   - apps/web/src/lib/core/component/UserIcon.tsx
   - apps/web/tsconfig.json
-  - crates/models_email/src/email/service/contact.rs
+  - crates/types/models/email_types/src/email/service/contact.rs
   - apps/web/src/features/email-message/components/email-user-tooltip.tsx
   tests:
   - conventions
@@ -124,9 +123,9 @@ customizations:
   - services/email_service/src/api/email/settings.rs
   - services/email_service/src/features/mod.rs
   - services/email_service/src/lib.rs
-  - crates/email_db_client/src/lib.rs
-  - crates/email_db_client/src/settings.rs
-  - crates/email_utils/src/lib.rs
+  - crates/email/email_db_client/src/lib.rs
+  - crates/email/email_db_client/src/settings.rs
+  - crates/email/email_utils/src/lib.rs
   - apps/web/src/lib/queries/email/thread.ts
   - services/email_service/src/server.rs
   - apps/web/src/features/email-message/**
@@ -162,9 +161,9 @@ customizations:
   - apps/web/src/index.css
   - apps/web/src/lib/queries/sync/use-query-sync.ts
   - apps/web/vitest.config.ts
-  - crates/email_db_client/src/lib.rs
-  - crates/email_db_client/src/settings.rs
-  - crates/email_utils/src/lib.rs
+  - crates/email/email_db_client/src/lib.rs
+  - crates/email/email_db_client/src/settings.rs
+  - crates/email/email_utils/src/lib.rs
   - apps/web/src/lib/queries/email/thread.ts
   - services/email_service/src/api.rs
   - services/email_service/src/api/email/messages.rs
@@ -266,9 +265,9 @@ customizations:
   - ".github/workflows/self-host-images.yml"
   - services/email_service/src/api/email/links/health_check.rs
   - services/authentication_service/Cargo.toml
-  - crates/sqs_client/src/email.rs
-  - crates/sqs_client/src/gmail.rs
-  - crates/sqs_client/src/queue.rs
+  - crates/aws/sqs_client/src/email.rs
+  - crates/aws/sqs_client/src/gmail.rs
+  - crates/aws/sqs_client/src/queue.rs
   owned_paths:
   - apps/web/src/components/app/Layout.tsx
   - apps/web/src/features/settings/SettingsTabContent.tsx
@@ -282,9 +281,9 @@ customizations:
   - services/document_storage_service/src/service/s3.rs
   - services/email_service/src/api/email/links/health_check.rs
   - services/authentication_service/Cargo.toml
-  - crates/sqs_client/src/email.rs
-  - crates/sqs_client/src/gmail.rs
-  - crates/sqs_client/src/queue.rs
+  - crates/aws/sqs_client/src/email.rs
+  - crates/aws/sqs_client/src/gmail.rs
+  - crates/aws/sqs_client/src/queue.rs
   tests:
   - conventions
   - auth-rust
@@ -334,7 +333,7 @@ customizations:
   - docker/**
   - nix/**
   - nix-support/**
-  - crates/macro_db_migrator/**
+  - crates/macro_db/macro_db_migrator/**
   - tooling/xtask/crates/xtask_local/**
   - tooling/just/**
   - apps/web/src/lib/core/constant/featureFlags.ts
@@ -357,7 +356,7 @@ customizations:
   - apps/web/src/lib/queries/agents/capabilities.ts
   - apps/web/src/lib/queries/agents/models.test.tsx
   - apps/web/src/lib/queries/agent-session/warm.ts
-  - crates/macro_db_migrator/Cargo.toml
+  - crates/macro_db/macro_db_migrator/Cargo.toml
   - docker/docker-compose-databases.yml
   - docker/sync-service.Dockerfile
   - docker/websocket-service.Dockerfile
@@ -398,8 +397,6 @@ customizations:
   - ".github/workspace-dep-closures.json"
   - ".fork/private-hooks.yml"
   owned_paths:
-  - ".github/workspace-dep-closures.json"
-  - Cargo.lock
   - Cargo.toml
   - nix/cloud-storage.nix
   tests:
@@ -451,9 +448,9 @@ customizations:
   - services/email_service/src/api/email/attachments.rs
   - services/email_service/src/api/email/attachments/**
   - services/email_service/src/util/upload_attachment.rs
-  - crates/email_db_client/src/attachments/**
-  - crates/documents/src/outbound/pg_document_repo.rs
-  - crates/documents/src/outbound/pg_document_repo/**
+  - crates/email/email_db_client/src/attachments/**
+  - crates/documents/documents/outbound/src/pg_document_repo.rs
+  - crates/documents/documents/outbound/src/pg_document_repo/**
   - apps/web/src/features/email-compose/**
   - apps/web/src/features/email-message/**
   - apps/web/src/lib/queries/email/integration.ts
@@ -473,9 +470,9 @@ customizations:
   - services/email_service/src/bin/pubsub_workers/pubsub_workers.rs
   - services/email_service/src/api/email/links/health_check.rs
   - crates/email/**
-  - crates/email_db_client/**
-  - crates/email_api_client/**
-  - crates/email_utils/**
+  - crates/email/email_db_client/**
+  - crates/email/email_api_client/**
+  - crates/email/email_utils/**
   - apps/web/src/features/block-email/**
   - apps/web/src/features/email-message/**
   - apps/web/src/lib/service-clients/service-email/**
@@ -494,12 +491,11 @@ customizations:
   - apps/web/src/features/email-message/views/email-message-body.tsx
   - apps/web/src/lib/service-clients/service-email/client.ts
   - apps/web/src/lib/service-clients/service-email/generated/client.ts
-  - crates/email/Cargo.toml
-  - crates/email_db_client/src/lib.rs
-  - crates/email_db_client/src/links/get.rs
-  - crates/email_db_client/src/messages/mod.rs
-  - crates/email_db_client/src/settings.rs
-  - crates/email_utils/src/lib.rs
+  - crates/email/email_db_client/src/lib.rs
+  - crates/email/email_db_client/src/links/get.rs
+  - crates/email/email_db_client/src/messages/mod.rs
+  - crates/email/email_db_client/src/settings.rs
+  - crates/email/email_utils/src/lib.rs
   - services/email_service/Cargo.toml
   - services/email_service/src/api.rs
   - services/email_service/src/api/email/attachments.rs
@@ -534,7 +530,7 @@ customizations:
   - services/authentication_service/src/api/link/gmail.rs
   - services/authentication_service/src/api/link/gmail/test.rs
   - services/authentication_service/src/api/oauth.rs
-  - crates/soup/src/outbound/pg_soup_repo/candidate_gates.rs
+  - crates/search/soup/soup/outbound/src/pg_soup_repo/candidate_gates.rs
   - services/authentication_service/src/main.rs
   - services/authentication_service/Cargo.toml
   - self-host/init/Dockerfile
@@ -546,7 +542,7 @@ customizations:
   - apps/web/src/routes/Root.tsx
   owned_paths:
   - apps/web/src/lib/service-clients/service-auth/client.ts
-  - crates/soup/src/outbound/pg_soup_repo/candidate_gates.rs
+  - crates/search/soup/soup/outbound/src/pg_soup_repo/candidate_gates.rs
   - services/authentication_service/Cargo.toml
   - services/authentication_service/src/api/link/gmail.rs
   - services/authentication_service/src/api/login/sso.rs
@@ -632,7 +628,6 @@ customizations:
   - apps/web/src/features/slack-import/components/slack-connect-card.tsx
   - apps/web/src/features/slack-import/components/slack-import-card.tsx
   - apps/web/src/features/slack-import/slack-import-sidebar.tsx
-  - apps/web/src/features/slack-import/slack-import.tsx
   - apps/web/src/features/slack-import/views/import-dialog.tsx
   tests:
   - conventions
@@ -657,7 +652,7 @@ customizations:
   - apps/web/src/features/block-email/browser-test/sent-reply.tsx
   - apps/web/src/features/block-email/browser-test/sent-reply.browser.e2e.ts
   - apps/web/src/features/block-email/util/emailHotkeys.ts
-  - crates/macro_db_client/migrations/20261106233639_email_translations.sql
+  - crates/macro_db/macro_db_client/migrations/20261106233639_email_translations.sql
   - services/agent_harness_service/Cargo.toml
   - services/agent_harness_service/src/cognition/mod.rs
   - services/agent_harness_service/src/cognition/api.rs
@@ -750,12 +745,11 @@ customizations:
   - conventions
   - web
 - id: WINDOWS-DESKTOP-EXPERIMENT-001
-  title: Windows 10 x64 desktop client decoupled experiment
-  rationale: Provide decoupled build entrypoint, configuration overlay, and isolated artifacts for Windows 10 x64 without modifying upstream core source or release pipeline.
+  title: Windows x64 self-host desktop client workflow and Tauri hooks
+  rationale: Provide standalone GitHub Actions workflow and minimal self-host Tauri runtime hooks for Windows x64 desktop client builds without modifying upstream release pipelines.
   risk: low
   paths:
-  - packages/fork/windows-desktop/**
-  - ".github/workflows/windows-desktop-experiment.yml"
+  - ".github/workflows/fork-windows-desktop.yml"
   - apps/web/scripts/keep-import-meta-dev.ts
   - apps/web/src/features/auth/primitives/session.ts
   - apps/web/src/features/email-compose/context/compose-capabilities.ts
@@ -785,17 +779,6 @@ customizations:
   - apps/web/tauri/src-tauri/src/lib.rs
   tests:
   - conventions
-- id: WINDOWS7-DESKTOP-001
-  title: Windows 7 SP1 x64 isolated formal desktop client
-  rationale: Reuse official apps/web and Tauri native host for Windows 7 SP1 x64 via isolated WebView2 109 build config, static CRT and COFF API compatibility shims, isolated D:\MacroData-Win7\<SID> storage, and dedicated CI artifact packaging without modifying upstream sources or official release pipelines.
-  risk: low
-  paths:
-  - packages/fork/windows7-desktop/**
-  - ".github/workflows/windows7-desktop.yml"
-  owned_paths: []
-  tests:
-  - conventions
-  - workflow-lint
 - id: EMAIL-REPLY-DIALOG-001
   title: Shared email reply dialog
   rationale: Route reply actions through a fork-owned dialog while preserving the original editor and draft lifecycle.

@@ -388,10 +388,8 @@ describe('GraphQL Soup subscription lifecycle', () => {
       expect(documents).toContain(NotificationUpdatesDocument);
       expect(documents).toContain(ActivityUpdatesDocument);
       expect(documents).toContain(AiUsageUpdatesDocument);
-      expect(documents.includes(SoupUpdatesDocument)).toBe(
-        host?.disabled === false
-      );
-      expect(lifecycle.receivesSoupUpdates()).toBe(host?.disabled === false);
+      expect(documents.includes(SoupUpdatesDocument)).toBe(true);
+      expect(lifecycle.receivesSoupUpdates()).toBe(true);
       expect(Boolean(lifecycle.soupSubscription())).toBe(
         host?.disabled === false
       );
@@ -1423,7 +1421,7 @@ describe('GraphQL Soup subscription lifecycle', () => {
     lifecycle.replace(client as never);
     dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
     dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-    expect(client.subscription).toHaveBeenCalledTimes(3);
+    expect(client.subscription).toHaveBeenCalledTimes(4);
     expect(unsubscribe).not.toHaveBeenCalled();
     lifecycle.dispose();
   });
@@ -1481,22 +1479,22 @@ describe('GraphQL Soup subscription lifecycle', () => {
     };
     const lifecycle = createGraphqlSoupSubscriptionsLifecycle();
     lifecycle.replace(client as never);
-    expect(client.subscription).toHaveBeenCalledTimes(3);
+    expect(client.subscription).toHaveBeenCalledTimes(4);
 
     // Results that keep the stream open never reattach it.
     receive[0]?.({ hasNext: true });
     setVisibility('visible');
-    expect(client.subscription).toHaveBeenCalledTimes(3);
+    expect(client.subscription).toHaveBeenCalledTimes(4);
 
     // A terminal result waits for an opportunity rather than a timer.
     const failed = receive[0];
     failed?.({ error: new Error('session rejected'), hasNext: false });
     receive[1]?.({ error: new Error('session rejected'), hasNext: false });
-    expect(client.subscription).toHaveBeenCalledTimes(3);
+    expect(client.subscription).toHaveBeenCalledTimes(4);
 
     setVisibility('visible');
-    expect(client.subscription).toHaveBeenCalledTimes(6);
-    for (const unsubscribe of unsubscribes.slice(0, 3))
+    expect(client.subscription).toHaveBeenCalledTimes(8);
+    for (const unsubscribe of unsubscribes.slice(0, 4))
       expect(unsubscribe).toHaveBeenCalledOnce();
 
     // Late results from the replaced set and repeated signals do not
@@ -1504,13 +1502,13 @@ describe('GraphQL Soup subscription lifecycle', () => {
     failed?.({ error: new Error('stale'), hasNext: false });
     setVisibility('visible');
     dispatchEvent(new Event('online'));
-    expect(client.subscription).toHaveBeenCalledTimes(6);
+    expect(client.subscription).toHaveBeenCalledTimes(8);
     expect(telemetryError).toHaveBeenCalledOnce();
 
-    receive[3]?.({ error: new Error('again'), hasNext: false });
+    receive[4]?.({ error: new Error('again'), hasNext: false });
     lifecycle.dispose();
     dispatchEvent(new Event('online'));
-    expect(client.subscription).toHaveBeenCalledTimes(6);
+    expect(client.subscription).toHaveBeenCalledTimes(8);
   });
 
   it('says since when updates reached the cache host without a break', () => {
