@@ -1389,8 +1389,8 @@
           documentStorageSrc = selfHostEmailPrunedDeploySrc "source-check-document-storage" "document_storage_service";
           xtaskLocalSrc = crateDirSrc "tooling/xtask/crates/xtask_local";
           syncServiceSrc = crateDirSrc "services/sync_service";
-          agentFoldSrc = crateDirSrc "crates/folds/agent_fold";
-          codingAgentWorkerSrc = crateDirSrc "crates/coding_agent_worker";
+          agentFoldSrc = crateDirSrc "crates/ai/folds/agent_fold";
+          codingAgentWorkerSrc = crateDirSrc "crates/ai/teammates/macrod";
           agentHarnessSrc = selfHostEmailPrunedDeploySrc "source-check-agent-harness" "agent_harness_service";
         in
         pkgs.runCommand "self-host-email-source-check" {
@@ -1408,9 +1408,9 @@
         } ''
           cargo metadata --manifest-path ${selfHostEmailSrc}/Cargo.toml --no-deps --offline --locked --format-version 1 > /dev/null
           test -f ${agentHarnessSrc}/packages/starter-agent/package.json
-          test -f ${migratorSrc}/crates/macro_db_migrator/src/lib.rs
-          test -f ${migratorSrc}/crates/macro_db_client/migrations/0001_baseline.sql
-          test -n "$(find ${migratorSrc}/crates/macro_db_client/migrations -maxdepth 1 -type f -name '*.sql' -print -quit)"
+          test -f ${migratorSrc}/crates/macro_db/macro_db_migrator/src/lib.rs
+          test -f ${migratorSrc}/crates/macro_db/macro_db_client/migrations/0001_baseline.sql
+          test -n "$(find ${migratorSrc}/crates/macro_db/macro_db_client/migrations -maxdepth 1 -type f -name '*.sql' -print -quit)"
           test -f ${authenticationSrc}/services/authentication_service/src/api/email/_verify_email_template.html
           test -f ${authenticationSrc}/packages/fork/self-host-health/backend/self_host_health/probes.rs
           test -f ${authenticationSrc}/packages/fork/self-host-health/backend/mod.rs
