@@ -21,10 +21,6 @@ export type ActivityFilters = {
 };
 
 import type {
-  CrmDisplayOptions,
-  CrmListColumnId,
-} from '../core/display-options';
-import type {
   EmailPrivacy,
   EmailPrivacyChange,
   ExcludedThreads,
@@ -48,13 +44,12 @@ import type {
   CrmQuery,
   CrmStageInput,
   CrmStagesResult,
-  DealStages,
+  DefaultStagesSource,
   ExportDefinitionsSource,
   ItemListSource,
   ListsSource,
   MailboxRemovalSource,
   PersonalViewsSource,
-  PropertyCommands,
   TeamConfigSource,
   TeamSource,
   TeamViewsSource,
@@ -124,11 +119,11 @@ export type CrmContext = {
   createContactPhoto?(email: string): Accessor<string | undefined>;
   contactInitials(name: string | null | undefined, email: string): string;
   userEmail(id: string): string;
+  /** Copy links resolve to whether they copied; failures toast. */
   copyViewLink(
-    config: import('../core/saved-view').CrmViewConfig,
-    options?: { silent?: boolean }
+    config: import('../core/saved-view').CrmViewConfig
   ): Promise<boolean>;
-  copyPipelineLink(pipelineId: string): void;
+  copyPipelineLink(pipelineId: string): Promise<boolean>;
   copyRecordLink(target: {
     type: 'company' | 'contact';
     id: string;
@@ -218,7 +213,6 @@ export type CrmContext = {
     record: { type: 'company' | 'contact'; id: string };
     order: number;
   }>;
-  createPropertyCommands(): PropertyCommands;
   /** Review and commit merges of one record type; admins and owners only. */
   createMergeCommands(recordType: MergeRecordType): MergeCommands;
   /** A stored property value as text, by its property, for a merge review. */
@@ -230,6 +224,7 @@ export type CrmContext = {
     { enabled: boolean; backfill?: boolean },
     { enabled: boolean }
   >;
+  createDefaultStages(): DefaultStagesSource;
   createReplaceStages(): CrmMutation<CrmStageInput[], CrmStagesResult>;
   createResetStages(): CrmMutation<void>;
   createExportDefinitions(enabled: Accessor<boolean>): ExportDefinitionsSource;
@@ -302,10 +297,6 @@ export type CrmContext = {
     progress: (count: number) => void
   ): Promise<CrmCompanyEntity[]>;
 
-  createDisplayOptions(): {
-    options: Accessor<CrmDisplayOptions>;
-    toggleListColumn(column: CrmListColumnId): void;
-  };
   openCreateCompany(): void;
   /** Without a company, the dialog asks which company the contact joins. */
   openCreateContact(company?: { companyId: string }): void;
@@ -321,7 +312,6 @@ export type CrmContext = {
   createTeamConfigSource(): TeamConfigSource;
   createBlockedDomains(): BlockedDomainsSource;
   createCapabilities(): CrmCapabilities;
-  createDealStages(): DealStages;
   createPersonalViews(): PersonalViewsSource;
   createTeamViews(): TeamViewsSource;
   createLists(teamId: Accessor<string | undefined>): ListsSource;
@@ -347,6 +337,11 @@ export type CrmContext = {
   >;
   editContactCompany(): CrmMutation<
     { contact: CrmContact; companyId: string | null },
+    CrmContact
+  >;
+  /** Null removes the link. */
+  editContactLinkedin(): CrmMutation<
+    { contactId: string; url: string | null },
     CrmContact
   >;
   editCompanyDomain(): CrmMutation<{

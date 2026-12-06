@@ -6,11 +6,14 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
-use models_email::service::attachment;
+use email_types::service::attachment;
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
 use uuid::Uuid;
+use {
+    macro_authorization_inbound::MacroAuthorizationExtractor,
+    macro_authorization_inbound::UserOrInternal,
+};
 
 /// The response returned from the get attachment endpoint
 #[derive(Debug, serde::Serialize, serde::Deserialize, ToSchema)]
@@ -34,6 +37,7 @@ pub struct GetAttachmentResponse {
             (status = 403, body=ErrorResponse),
             (status = 404, body=ErrorResponse),
             (status = 409, body=ErrorResponse),
+            (status = 413, body=crate::api::email::provider_error::ContentTooLargeResponse),
             (status = 429, body=ErrorResponse),
             (status = 500, body=ErrorResponse),
     )

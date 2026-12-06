@@ -1,7 +1,18 @@
 import { registerEmailRealtimeReader } from '@macro/email-realtime';
 import { err, ok } from 'neverthrow';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { make, type Source, subscribe } from 'wonka';
+import {
+  filter,
+  make,
+  makeSubject,
+  map,
+  merge,
+  mergeMap,
+  pipe,
+  type Source,
+  share,
+  subscribe,
+} from 'wonka';
 
 const telemetryError = vi.hoisted(() => vi.fn());
 /** Each span the code under test ran, by name, with the attributes it set. */
@@ -26,12 +37,16 @@ vi.mock('@macro-inc/observability', () => ({
 
 const nativeStatus = vi.hoisted(() => ({
   listeners: new Set<(status: string) => void>(),
+  unsubscribes: 0,
 }));
 vi.mock('@core/mobile/native-network-status', () => ({
   subscribeNativeNetworkStatus: (listener: (status: string) => void) => {
     nativeStatus.listeners.add(listener);
     listener('online');
-    return () => nativeStatus.listeners.delete(listener);
+    return () => {
+      nativeStatus.unsubscribes += 1;
+      nativeStatus.listeners.delete(listener);
+    };
   },
 }));
 
@@ -75,13 +90,20 @@ import {
   type InfiniteData,
   InfiniteQueryObserver,
 } from '@tanstack/solid-query';
+import { createClient, type Exchange, makeResult } from '@urql/core';
 import { registerActivityRevalidator } from '../../queries/activity/push-registry';
 import { channelNotificationRefresh } from '../../queries/channel/notification-refresh';
 import { queryClient } from '../../queries/client';
+import {
+  emailFolderWrite,
+  holdEmailRestore,
+} from '../../queries/email/trash-visibility';
 import { registerActiveGraphqlSoupQuery } from '../../queries/soup/graphql/active-queries';
 import { soupKeys } from '../../queries/soup/keys';
+import { createEmailRestoreDeletionExchange } from './email-restore-deletions';
 import {
   ActivityUpdatesDocument,
+  AiUsageUpdatesDocument,
   NotificationUpdatesDocument,
   SoupUpdatesDocument,
 } from './graphql/generated/graphql';
@@ -99,6 +121,7 @@ import {
   shouldRetryGraphqlSoupWebSocket,
   subscribeToGraphqlNotificationPatches,
   waitToRetryGraphqlSoupWebSocket,
+  wakeGraphqlSoupWebSocketRetries,
 } from './graphql-soup-websocket';
 
 type SearchPage = { results: UnifiedSearchResponseItem[] };
@@ -224,6 +247,29 @@ describe('GraphQL Soup websocket retry policy', () => {
     expect(nativeStatus.listeners.size).toBe(0);
   });
 
+  it('stops waiting when a login as another account wakes the waits', async () => {
+    vi.useFakeTimers();
+    setVisibility('hidden');
+    setNativeStatus('offline');
+    const resolved = vi.fn();
+    const waiting = (async () => {
+      await waitToRetryGraphqlSoupWebSocket(10);
+      resolved();
+    })();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(resolved).not.toHaveBeenCalled();
+
+    const unsubscribes = nativeStatus.unsubscribes;
+    wakeGraphqlSoupWebSocketRetries();
+    await waiting;
+    expect(resolved).toHaveBeenCalledOnce();
+    expect(nativeStatus.listeners.size).toBe(0);
+    expect(nativeStatus.unsubscribes).toBe(unsubscribes + 1);
+    // A finished wait is not woken again: it would stop listening twice.
+    wakeGraphqlSoupWebSocketRetries();
+    expect(nativeStatus.unsubscribes).toBe(unsubscribes + 1);
+  });
+
   it('does not treat the current native status as a reconnect opportunity', async () => {
     vi.useFakeTimers();
     const resolved = vi.fn();
@@ -341,8 +387,11 @@ describe('GraphQL Soup subscription lifecycle', () => {
       );
       expect(documents).toContain(NotificationUpdatesDocument);
       expect(documents).toContain(ActivityUpdatesDocument);
-      expect(documents).toContain(SoupUpdatesDocument);
-      expect(lifecycle.receivesSoupUpdates()).toBe(true);
+      expect(documents).toContain(AiUsageUpdatesDocument);
+      expect(documents.includes(SoupUpdatesDocument)).toBe(
+        host?.disabled === false
+      );
+      expect(lifecycle.receivesSoupUpdates()).toBe(host?.disabled === false);
       expect(Boolean(lifecycle.soupSubscription())).toBe(
         host?.disabled === false
       );
@@ -500,6 +549,151 @@ describe('GraphQL Soup subscription lifecycle', () => {
     ]);
 
     lifecycle.dispose();
+  });
+
+  describe('a thread a restore brings back to Mail', () => {
+    const threadDeletion = (threadId: string) => ({
+      __typename: 'GraphqlCacheDeletion',
+      graphqlTypeName: 'GraphqlSoupEmailThread',
+      entityId: threadId,
+    });
+    const searchKey = soupKeys.search({
+      params: { page_size: 20 },
+      body: { query: 'invoice', match_type: 'partial' },
+    }).queryKey;
+    const searchedThreads = () =>
+      queryClient
+        .getQueryData<SearchCache>(searchKey)
+        ?.pages.flatMap((page) =>
+          page.results.flatMap((result) =>
+            result.type === 'email' ? [result.thread_id] : []
+          )
+        );
+    /** Mail's search lists 'one' and 'two'; Undo restores 'one'. */
+    function searchWithRestore() {
+      queryClient.setQueryData<SearchCache>(searchKey, {
+        pages: [
+          {
+            results: ['one', 'two'].map(
+              (id) =>
+                ({
+                  type: 'email',
+                  id,
+                  thread_id: id,
+                }) as UnifiedSearchResponseItem
+            ),
+          },
+        ],
+        pageParams: [null],
+      });
+      const restore = holdEmailRestore(emailFolderWrite(), ['one']);
+      onTestFinished(restore.release);
+      return restore;
+    }
+    function connect(soupUpdates: Source<unknown>) {
+      const client = {
+        query: vi.fn(),
+        subscription: vi.fn((document) =>
+          document === SoupUpdatesDocument
+            ? soupUpdates
+            : resultSource(() => ({ unsubscribe: vi.fn() }))
+        ),
+      };
+      const lifecycle = createGraphqlSoupSubscriptionsLifecycle();
+      lifecycle.replace(
+        client as never,
+        { disabled: false, onCacheGenerationChanged: () => () => {} } as never
+      );
+      onTestFinished(lifecycle.dispose);
+    }
+
+    // A slow cache hands on the Trash's deletion, which reached the socket
+    // before the Undo, after the Undo put the thread back in the searches.
+    it("keeps it in cached search results when its Trash's deletion lands after the restore began", () => {
+      const restore = searchWithRestore();
+      const frames = makeSubject<unknown>();
+      connect(frames.source);
+
+      frames.next({
+        data: { soupUpdates: [threadDeletion('one'), threadDeletion('two')] },
+      });
+      expect(searchedThreads()).toEqual(['one']);
+
+      restore.release();
+      frames.next({ data: { soupUpdates: [threadDeletion('one')] } });
+      expect(searchedThreads()).toEqual([]);
+    });
+
+    /** What the restore deletion exchange passes on for a deletion of 'one'
+     * that arrives during `restore`, once the restore is answered and the
+     * primary no longer has the thread: held back, as a slow cache holds it. */
+    async function confirmedDeletion(
+      restore: ReturnType<typeof holdEmailRestore>
+    ) {
+      const frames = makeSubject<{ data: { soupUpdates: unknown[] } }>();
+      const transport: Exchange = () => (operations$) => {
+        const operations = pipe(operations$, share);
+        return merge([
+          pipe(
+            operations,
+            filter((operation) => operation.kind === 'query'),
+            map((operation) =>
+              makeResult(operation, {
+                data: { user: { id: 'user', soupEntity: null } },
+              })
+            )
+          ),
+          pipe(
+            operations,
+            filter((operation) => operation.kind === 'subscription'),
+            mergeMap((operation) =>
+              pipe(
+                frames.source,
+                map((payload) => makeResult(operation, payload))
+              )
+            )
+          ),
+        ]);
+      };
+      const restoreExchangeClient = createClient({
+        url: 'http://localhost/graphql',
+        exchanges: [createEmailRestoreDeletionExchange(), transport],
+      });
+      const passedOn: unknown[] = [];
+      const { unsubscribe } = pipe(
+        restoreExchangeClient.subscription(SoupUpdatesDocument, {}),
+        subscribe((result) => passedOn.push(result))
+      );
+      onTestFinished(unsubscribe);
+      frames.next({ data: { soupUpdates: [threadDeletion('one')] } });
+      restore.settle(['one']);
+      await vi.waitFor(() => expect(passedOn).toHaveLength(2));
+      return passedOn[1];
+    }
+
+    it('drops it when its deletion arrives during the restore and the primary no longer has it', async () => {
+      const restore = searchWithRestore();
+      const socket = makeSubject<unknown>();
+      connect(socket.source);
+      const deletion = await confirmedDeletion(restore);
+
+      socket.next(deletion);
+      expect(searchedThreads()).toEqual(['two']);
+    });
+
+    it('keeps it when a later Undo brought it back before that deletion reached the searches', async () => {
+      const restore = searchWithRestore();
+      const socket = makeSubject<unknown>();
+      connect(socket.source);
+      const deletion = await confirmedDeletion(restore);
+      // Trashed again, then brought back again.
+      restore.release();
+      const later = holdEmailRestore(emailFolderWrite(), ['one']);
+      onTestFinished(later.release);
+
+      socket.next(deletion);
+      expect(searchedThreads()).toEqual(['one', 'two']);
+    });
   });
 
   it('leaves a search with nothing to remove untouched, invalidation included', () => {
@@ -1199,21 +1393,21 @@ describe('GraphQL Soup subscription lifecycle', () => {
         onCacheGenerationChanged: () => () => {},
       } as never
     );
-    expect(client.subscription).toHaveBeenCalledTimes(3);
+    expect(client.subscription).toHaveBeenCalledTimes(4);
     for (let cycle = 0; cycle < 2; cycle += 1) {
       dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
       for (const unsubscribe of unsubscribes)
         expect(unsubscribe).toHaveBeenCalledOnce();
       dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
-      expect(client.subscription).toHaveBeenCalledTimes((cycle + 1) * 3);
+      expect(client.subscription).toHaveBeenCalledTimes((cycle + 1) * 4);
       dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
       dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-      expect(client.subscription).toHaveBeenCalledTimes((cycle + 2) * 3);
+      expect(client.subscription).toHaveBeenCalledTimes((cycle + 2) * 4);
     }
     dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
     lifecycle.dispose();
     dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-    expect(client.subscription).toHaveBeenCalledTimes(9);
+    expect(client.subscription).toHaveBeenCalledTimes(12);
     for (const unsubscribe of unsubscribes)
       expect(unsubscribe).toHaveBeenCalledOnce();
   });
@@ -1446,7 +1640,7 @@ describe('GraphQL Soup subscription lifecycle', () => {
 
       // The next foreground signal attaches a new set.
       setVisibility('visible');
-      expect(client.subscription).toHaveBeenCalledTimes(6);
+      expect(client.subscription).toHaveBeenCalledTimes(8);
       expect(lifecycle.updatesLiveSince()).toBeDefined();
     } finally {
       lifecycle.dispose();
@@ -1489,7 +1683,7 @@ describe('GraphQL Soup subscription lifecycle', () => {
       // The next foreground signal attaches a new set.
       vi.setSystemTime(10_000);
       setVisibility('visible');
-      expect(client.subscription).toHaveBeenCalledTimes(6);
+      expect(client.subscription).toHaveBeenCalledTimes(8);
       expect(lifecycle.updatesLiveSince()).toBe(
         10_000 + SUBSCRIBE_REGISTRATION_MS
       );
@@ -1509,7 +1703,7 @@ describe('GraphQL Soup subscription lifecycle', () => {
         20_000 + SUBSCRIBE_REGISTRATION_MS
       );
       setVisibility('visible');
-      expect(client.subscription).toHaveBeenCalledTimes(6);
+      expect(client.subscription).toHaveBeenCalledTimes(8);
     } finally {
       lifecycle.dispose();
     }
@@ -1582,5 +1776,59 @@ describe('GraphQL Soup subscription lifecycle', () => {
 
     expect(telemetryError).toHaveBeenCalledTimes(2);
     lifecycle.dispose();
+  });
+});
+
+describe('AI usage over the Soup websocket', () => {
+  it('hands pushed usage to the summary and reads it again after a break', async () => {
+    const pushes: Array<(result: unknown) => void> = [];
+    const client = {
+      query: vi.fn(),
+      subscription: vi.fn((document: unknown) =>
+        resultSource((next: (result: unknown) => void) => {
+          if (document === AiUsageUpdatesDocument) pushes.push(next);
+          return { unsubscribe: vi.fn() };
+        })
+      ),
+    };
+    const applied = Promise.withResolvers<number>();
+    let resyncs = 0;
+    const lifecycle = createGraphqlSoupSubscriptionsLifecycle({
+      aiUsage: {
+        apply: async (snapshot) => applied.resolve(snapshot.used_cents),
+        resync: async () => {
+          resyncs += 1;
+        },
+      },
+    });
+    try {
+      lifecycle.replace(client as never);
+      expect(pushes).toHaveLength(1);
+      pushes[0]?.({
+        data: {
+          aiUsageUpdates: {
+            snapshot: {
+              tier: 'premium',
+              unlimited: false,
+              payer: 'macro|owner@example.com',
+              period_start: '2026-12-01T00:00:00Z',
+              period_end: '2027-01-01T00:00:00Z',
+              included_cents: 2_000,
+              used_cents: 1_250,
+              remaining_cents: 750,
+            },
+            traceparent: null,
+          },
+        },
+      });
+      expect(await applied.promise).toBe(1_250);
+
+      // A reconnect means pushes were missed: one read of the summary.
+      lifecycle.socketClosed();
+      lifecycle.socketConnected();
+      expect(resyncs).toBe(1);
+    } finally {
+      lifecycle.dispose();
+    }
   });
 });

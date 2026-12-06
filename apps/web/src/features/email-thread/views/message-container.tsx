@@ -3,10 +3,13 @@ import { createMemo, Show } from 'solid-js';
 import type { EmailMessageAction } from '../../email-message/components/message-actions';
 import { isPersonalMessage } from '../../email-message/core/is-personal-message';
 import { EmailMessageView } from '../../email-message/views/email-message';
+import { DraftReplyButton } from '../components/draft-reply-button';
 import { DraftReplyPreview } from '../components/draft-reply-preview';
 import { useEmailThreadState } from '../context/email-thread-state-context';
 import { useEmailThreadViewContext } from '../context/email-thread-view-context';
 import { draftPreviewText } from '../core/draft-preview';
+import { discardReplyDraft } from '../primitives/discard-reply-draft';
+import { createDraftRefresh } from '../primitives/draft-refresh';
 import {
   offersReplyAll,
   openEmailReplyComposerForMessage,
@@ -32,6 +35,7 @@ export function MessageContainer(props: MessageContainerProps) {
     thread: threadContext,
     rendering,
     compose,
+    draftReply,
   } = useEmailThreadViewContext();
   const isTouchDevice = threadContext.isTouch;
   const context = useEmailThreadState();
@@ -92,6 +96,7 @@ export function MessageContainer(props: MessageContainerProps) {
       isSelected={props.isSelected}
       allowHover={props.allowHover}
       isExpanded={props.isExpanded}
+      aboveSentReply={context.messages.aboveSentReply(props.message)}
       onExpand={handleExpand}
       onExpandedChange={(expanded) =>
         context.messages.setExpandedBodyId(props.message.db_id, expanded)
