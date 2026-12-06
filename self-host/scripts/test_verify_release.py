@@ -35,6 +35,13 @@ class StandaloneReleaseTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must keep DEV_DANGEROUS_LOCAL_CONTAINERS=false", result.stderr)
 
+    def test_default_compose_sender_is_injected_into_runtime(self):
+        path = self.release / "docker-compose.yml"
+        path.write_text(path.read_text().replace('          DEFAULT_COMPOSE_SENDER: "$${DEFAULT_COMPOSE_SENDER:-}",\n', ''))
+        result = self.verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("DEFAULT_COMPOSE_SENDER missing", result.stderr)
+
     def test_release_checks_caddyfile_wasm_routes(self):
         path = self.release / "Caddyfile"
         original = path.read_text()

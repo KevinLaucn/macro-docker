@@ -19,7 +19,13 @@ test('reply all opens centered and closing saves a draft that can be reopened', 
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: 'Open reply' }).click();
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: /^Replying to/ }).click();
+  await expect(
+    dialog.getByRole('button', { name: 'From address' })
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: /^Replying to/ })
+  ).toHaveCount(0);
+  expect((await dialog.boundingBox())?.height).toBeGreaterThanOrEqual(440);
   await expect(
     dialog.getByText('teammate@example.com', { exact: true })
   ).toBeVisible();

@@ -318,7 +318,11 @@ function LoadedReplyInputView(
     }
     reloadApp('user_recovery');
   };
-  onMount(() => props.mobileCompose?.registerClose(requestClose));
+  onMount(() => {
+    props.mobileCompose?.registerClose(requestClose);
+    // PRIVATE-HOOK: email_reply_dialog:expanded-envelope
+    if (props.mobileCompose) state.recipients.setShowExpandedRecipients(true);
+  });
   // PRIVATE-HOOK: email_reply_dialog:layout
   const hasReplyDialog = () => props.mobileCompose !== undefined;
   const isMobileCompose = () =>

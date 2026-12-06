@@ -2,6 +2,11 @@
 
 Run Macro on your own machine, on your own domain, with `docker compose`.
 
+Set `DEFAULT_COMPOSE_SENDER` in `.env` to a linked inbox address to prefer it for
+new messages. Compose injects it into the frontend runtime configuration;
+`doctor.py` checks that the served value matches. Restored drafts, replies, and
+manual sender selections keep their existing sending inbox.
+
 Macro is AGPLv3, so self-hosting is a right, not a favour. This directory is
 the supported way to exercise it: one box, one command, your DNS, your data.
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { configuredComposeInboxId } from '../identity/default-compose-sender';
 import {
   buildSentDisplay,
   buildThreadDisplay,
@@ -17,6 +18,20 @@ const self = resolveSelfEmails([
 ]);
 
 describe('email participant identity', () => {
+  it('limits a configured compose sender to available inboxes', () => {
+    const inboxes = [{ id: 'work', email_address: 'work@example.com' }];
+    expect(
+      configuredComposeInboxId(inboxes, {
+        DEFAULT_COMPOSE_SENDER: ' WORK@example.com ',
+      })
+    ).toBe('work');
+    expect(
+      configuredComposeInboxId(inboxes, {
+        DEFAULT_COMPOSE_SENDER: 'unavailable@example.com',
+      })
+    ).toBeUndefined();
+    expect(configuredComposeInboxId(inboxes, {})).toBeUndefined();
+  });
   it('collapses every linked inbox into one me identity and leaves external names distinct', () => {
     expect(
       resolveParticipantIdentities(

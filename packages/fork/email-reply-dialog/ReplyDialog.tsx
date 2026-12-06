@@ -1,6 +1,6 @@
 import { type Accessor, createSignal, type JSX, Show } from 'solid-js';
 import XIcon from '../../../apps/web/src/components/icon/system/regular/x.svg';
-import { Button, Dialog } from '../../../apps/web/src/components/ui';
+import { Button, cn, Dialog } from '../../../apps/web/src/components/ui';
 import { isMobileWidth } from '../../../apps/web/src/lib/core/mobile/mobileWidth';
 import { t } from '../i18n/context';
 
@@ -31,7 +31,10 @@ export function ReplyDialog(props: {
         event.preventDefault();
         requestClose();
       }}
-      class="flex max-h-full min-h-0 flex-col overflow-hidden bg-surface text-ink"
+      class={cn(
+        'flex max-h-full min-h-0 flex-col overflow-hidden bg-surface text-ink',
+        !isMobileWidth() && 'h-112'
+      )}
     >
       <Dialog.Title class="sr-only">{t('Reply composer')}</Dialog.Title>
       <Show when={!isMobileWidth()}>

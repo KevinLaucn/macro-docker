@@ -394,6 +394,8 @@ export interface EmailComposeAccounts {
   loading: Accessor<boolean>;
   failed: Accessor<boolean>;
   primaryId: Accessor<string | undefined>;
+  /** New-message preference; never changes the primary inbox's transport identity. */
+  defaultComposeId?: Accessor<string | undefined>;
 }
 
 /** View wiring; controllers do not receive these presentation capabilities. */

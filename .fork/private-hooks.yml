@@ -4,6 +4,21 @@ version: 1
 # Keep hooks small: marker + the expected one-line import/call/router/component
 # entry that connects upstream code to private feature modules.
 hooks:
+  - id: email_reply_dialog_expanded_envelope
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:expanded-envelope"
+    expected: "if (props.mobileCompose) state.recipients.setShowExpandedRecipients(true);"
+  - id: selfhost_runtime_default_compose_sender
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/features/email-compose/compose-adapter.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:default-compose-sender"
+    expected: "defaultComposeId: () =>"
+  - id: selfhost_runtime_preferred_compose_inbox
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/features/email-compose/primitives/email-composer.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:preferred-compose-inbox"
+    expected: "props.accounts.defaultComposeId?.() ??"
   - id: email_reply_dialog_open
     customization: EMAIL-REPLY-DIALOG-001
     file: apps/web/src/features/email-thread/primitives/reply-actions.ts

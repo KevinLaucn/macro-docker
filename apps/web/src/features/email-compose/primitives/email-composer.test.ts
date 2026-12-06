@@ -22,18 +22,38 @@ describe('standalone compose controller', () => {
   it.each([
     {
       initialInboxId: undefined,
+      preferredInboxId: undefined,
       expectedId: 'inbox',
       expectedAddress: 'me@example.com',
     },
     {
       initialInboxId: 'work',
+      preferredInboxId: undefined,
       expectedId: 'work',
       expectedAddress: 'work@example.com',
     },
+    {
+      initialInboxId: undefined,
+      preferredInboxId: 'work',
+      expectedId: 'work',
+      expectedAddress: 'work@example.com',
+    },
+    {
+      initialInboxId: 'inbox',
+      preferredInboxId: 'work',
+      expectedId: 'inbox',
+      expectedAddress: 'me@example.com',
+    },
   ])(
     'uses $expectedAddress as the initial sender and saves to that inbox',
-    async ({ initialInboxId, expectedId, expectedAddress }) => {
+    async ({
+      initialInboxId,
+      preferredInboxId,
+      expectedId,
+      expectedAddress,
+    }) => {
       const context = createComposeContext();
+      context.accounts.defaultComposeId = () => preferredInboxId;
       context.accounts.inboxes = () => [
         { id: 'work', email_address: 'work@example.com', settings: {} },
         { id: 'inbox', email_address: 'me@example.com', settings: {} },

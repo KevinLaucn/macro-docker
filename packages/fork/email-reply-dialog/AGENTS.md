@@ -2,6 +2,8 @@
 
 The shell owns layout and close controls. Keep reply targeting in
 `email-thread` and draft persistence and delivery in `email-compose`.
+Open the sender and recipient envelope by default in dialog replies; use a
+28rem desktop dialog height capped by the viewport, keeping phone replies fullscreen.
 
 ## Checks
 
