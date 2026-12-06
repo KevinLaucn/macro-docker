@@ -1389,7 +1389,6 @@
           documentStorageSrc = selfHostEmailPrunedDeploySrc "source-check-document-storage" "document_storage_service";
           xtaskLocalSrc = crateDirSrc "tooling/xtask/crates/xtask_local";
           syncServiceSrc = crateDirSrc "services/sync_service";
-          agentFoldSrc = crateDirSrc "crates/ai/folds/agent_fold";
           codingAgentWorkerSrc = crateDirSrc "crates/ai/teammates/macrod";
           agentHarnessSrc = selfHostEmailPrunedDeploySrc "source-check-agent-harness" "agent_harness_service";
         in
@@ -1422,7 +1421,6 @@
           test -f ${xtaskLocalSrc}/src/local/identity/macro-api-token.local.public.pem
           test -f ${xtaskLocalSrc}/src/local/identity/macro-api-token.local.private.pem
           test -f ${syncServiceSrc}/bebop/schema.bop
-          test -f ${agentFoldSrc}/fixtures/turn.jsonl
           test -f ${codingAgentWorkerSrc}/default.macrod.toml
           touch $out
         '';
