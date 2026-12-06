@@ -341,7 +341,7 @@
         cloudStorageCargoToml
         // {
           workspace = cloudStorageCargoToml.workspace // {
-            members = selfHostEmailWorkspaceDirs;
+            members = builtins.filter (dir: !(isFamilyRoot dir)) selfHostEmailWorkspaceDirs;
           };
         }
       );
@@ -360,7 +360,7 @@
         chmod -R +w $out
         ${pkgs.lib.concatMapStrings (dir: ''
           mkdir -p "$out/$(dirname '${dir}')"
-          cp -rT ${crateDirSrc dir} "$out/${dir}"
+          cp -rfT ${if isFamilyRoot dir then familyRootSrc dir else crateDirSrc dir} "$out/${dir}"
           chmod -R +w "$out/${dir}"
         '') selfHostEmailWorkspaceDirs}
       '';
