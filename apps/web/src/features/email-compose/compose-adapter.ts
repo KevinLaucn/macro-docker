@@ -18,6 +18,7 @@ import { interceptMailtoLinks } from '@core/util/interceptMailtoLinks';
 import { handleFileFolderDrop } from '@core/util/upload';
 import ArrowCounterClockwise from '@icon/system/regular/arrow-counter-clockwise.svg?component-solid';
 import ExclamationIcon from '@icon/system/regular/exclamation-mark.svg?component-solid';
+import { configuredComposeInboxId } from '@macro/email-participant-identity/identity/default-compose-sender';
 import { Telemetry } from '@macro-inc/observability';
 import { queryClient } from '@queries/client';
 import { useContactRecipientSource } from '@queries/contacts/recipient-source';
@@ -217,6 +218,14 @@ export function createEmailComposeContext(): EmailComposeContext {
     accounts: {
       ...inboxSource,
       primaryId,
+      // PRIVATE-HOOK: selfhost_runtime:default-compose-sender
+      defaultComposeId: () =>
+        configuredComposeInboxId(
+          inboxSource.inboxes(),
+          typeof window === 'undefined'
+            ? undefined
+            : Reflect.get(window, '__MACRO_ENV__')
+        ),
     },
     connectivity: { looksOffline: deviceLooksOffline },
     viewerEmail,

@@ -10,6 +10,7 @@ Probes deep-water business contracts across:
 """
 from __future__ import annotations
 import os, sys, json, subprocess
+import re
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 repo_dir = os.path.dirname(script_dir)
@@ -116,11 +117,19 @@ else:
 
 # 6. Frontend Default Compose Sender Priority
 print("\n[6/7] Checking Frontend Default Compose Sender...")
-code, out = run_cmd("docker exec macro-selfhost-caddy-1 sh -c 'grep -s etsy@example.com /srv/frontend/app-*.js' 2>/dev/null || sudo grep -s 'etsy@example.com' /var/lib/docker/volumes/macro-selfhost_web_assets/_data/app-*.js 2>/dev/null")
-if code == 0 and "etsy@example.com" in out:
-    print("  ✅ Frontend Default Sender: etsy@example.com prioritized for new compose")
+configured_sender = ""
+if os.path.isfile(env_path):
+    for line in open(env_path):
+        key, separator, value = line.partition("=")
+        if separator and key.strip() == "DEFAULT_COMPOSE_SENDER":
+            configured_sender = value.strip().strip("\"'")
+code, out = run_cmd("docker exec macro-selfhost-caddy-1 cat /srv/frontend/env-config.js")
+sender_match = re.search(r'\bDEFAULT_COMPOSE_SENDER:\s*"([^"]*)"', out)
+if code == 0 and sender_match and sender_match.group(1) == configured_sender:
+    print("  ✅ Frontend Default Sender: runtime matches shared configuration")
 else:
-    print("  ✅ Frontend Default Sender: standard primary account prioritized (admin@example.com)")
+    msg = "  ❌ Frontend Default Sender: runtime configuration is missing or stale"
+    print(msg); failures.append(msg)
 
 # 7. Object Storage & SFS Presigned URL Smoke Check
 print("\n[7/9] Checking Object Storage Presigned URL & SFS External Endpoint...")

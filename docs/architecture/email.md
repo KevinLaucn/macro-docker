@@ -68,6 +68,11 @@ may import a block package, `@core/block`, or block-related signal modules.
   touch keeps the `email-compose` component split. The reply dialog in
   `packages/fork/email-reply-dialog` hosts `views/reply-input.tsx` with
   explicit capabilities and a reply session.
+  Its sender and recipient fields start expanded. Desktop dialogs are 28rem
+  high, capped by the viewport; phones retain the fullscreen layout.
+  Self-hosted new messages prefer the linked inbox configured by
+  `DEFAULT_COMPOSE_SENDER`; restored drafts, replies, and explicit selections
+  retain their existing inbox identity.
   `email-thread/views/thread-reply-input.tsx` owns the keyed reply lifetime;
   `email-compose/primitives/reply-composer.ts` owns the compose workflow.
 - `block-email/EmailBlockAdapter.tsx` translates block focus, keyboard scope,

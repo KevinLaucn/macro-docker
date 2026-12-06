@@ -309,6 +309,11 @@ customizations:
     dependencies.
   risk: high
   paths:
+  - packages/fork/email-participant-identity/identity/default-compose-sender.ts
+  - apps/web/src/features/email-compose/compose-adapter.ts
+  - apps/web/src/features/email-compose/context/compose-capabilities.ts
+  - apps/web/src/features/email-compose/primitives/email-composer.ts
+  - apps/web/src/features/email-compose/primitives/email-composer.test.ts
   - self-host/**
   - docs/agent-guide/email.md
   - .github/workflows/self-host-images.yml
@@ -341,6 +346,10 @@ customizations:
   - apps/web/src/features/home/home-chat-input.tsx
   - services/sync-service/wrangler.docker.toml
   owned_paths:
+  - apps/web/src/features/email-compose/compose-adapter.ts
+  - apps/web/src/features/email-compose/context/compose-capabilities.ts
+  - apps/web/src/features/email-compose/primitives/email-composer.ts
+  - apps/web/src/features/email-compose/primitives/email-composer.test.ts
   - docs/agent-guide/email.md
   - apps/web/src/lib/core/constant/featureFlags.ts
   - apps/web/src/lib/queries/agents/models.ts

@@ -16,7 +16,10 @@ or its saved draft preview. Hidden messages unfold with the shared collapse
 transition. Check repeated toggles during motion: the card should continue from
 its visible height and settle to natural sizing, with no clipped editor or
 attachments. Resizing the viewport and enabling reduced motion should settle
-immediately. Replies open in a separate dialog.
+immediately. Replies open in a separate dialog with From and To expanded by
+default. The desktop reply window is 28rem high, capped by the viewport.
+Self-hosted new messages use `DEFAULT_COMPOSE_SENDER` when that address is a
+linked inbox; existing drafts and replies retain their original sending inbox.
 
 An open thread keeps the layout it opened with: each message's default
 expansion is decided the first time the thread shows it (expanded if it was the

@@ -154,6 +154,7 @@ def verify_env_config_template(compose_text: str) -> list[str]:
 if (!window.__MACRO_ENV__) throw new Error("window.__MACRO_ENV__ not assigned");
 const env = window.__MACRO_ENV__;
 if (!env.FEATURES || typeof env.FEATURES !== 'object') throw new Error("FEATURES missing");
+if (typeof env.DEFAULT_COMPOSE_SENDER !== 'string') throw new Error("DEFAULT_COMPOSE_SENDER missing");
 if (typeof env.ENABLE_SCHEDULED_ACTIONS !== 'string') throw new Error("ENABLE_SCHEDULED_ACTIONS missing");
 if (typeof env.ENABLE_COGNITION !== 'string') throw new Error("ENABLE_COGNITION missing");
 if (!env.PERMISSIONS || typeof env.PERMISSIONS !== 'object') throw new Error("PERMISSIONS missing");
