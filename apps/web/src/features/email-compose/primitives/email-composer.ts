@@ -465,12 +465,14 @@ export function createEmailComposer(props: EmailComposerOptions) {
     inboxId,
     generation,
     revision,
+    waitForCommit,
   }: {
     draft: ReturnType<typeof collectDraft>;
     inboxId: string | undefined;
     generation: number;
     revision: number;
     attachments: readonly DraftFormAttachment[];
+    waitForCommit?: boolean;
   }) {
     if (generation !== identityVersion) return;
     try {
@@ -479,7 +481,11 @@ export function createEmailComposer(props: EmailComposerOptions) {
         if (generation === identityVersion) persistence.saved(revision);
         return;
       }
-      const saved = await persistence.save({ draft: draftToSave, inboxId });
+      const saved = await persistence.save({
+        draft: draftToSave,
+        inboxId,
+        waitForCommit,
+      });
       if (generation !== identityVersion || !saved) return;
       if (saved.persistence !== 'queued') persistence.saved(revision);
       return saved.draftId;
@@ -545,7 +551,10 @@ export function createEmailComposer(props: EmailComposerOptions) {
     !!operationSource?.needsReload?.() ||
     operationBlocksDiscard(currentOperation());
 
-  const autosave = createDraftAutosave({
+  const autosave = createDraftAutosave<
+    Parameters<typeof persistDraft>[0],
+    string | undefined
+  >({
     ...createDraftSaveNotice(props.notices.feedback),
     capture: () => ({
       draft: collectDraft(),
@@ -620,6 +629,7 @@ export function createEmailComposer(props: EmailComposerOptions) {
       return persistence.confirmed(
         await autosave.save({
           draft: collectDraft(true),
+          waitForCommit: true,
           inboxId: activeInboxId(),
           generation: identityVersion,
           revision: editVersion,
@@ -1005,11 +1015,7 @@ export function createEmailComposer(props: EmailComposerOptions) {
         if (scheduledDraftId) rememberForUndo(scheduledDraftId, currentLink.id);
         setCompleted(true);
         const threadId = currentThreadId();
-        try {
-          if (threadId) props.host?.showThread?.(threadId);
-        } catch (error) {
-          props.notices.reportError(error);
-        }
+        if (threadId) showSentThread(threadId);
       }
       return;
     }
@@ -1246,6 +1252,14 @@ export function createEmailComposer(props: EmailComposerOptions) {
       props.notices.reportError(error);
     }
     try {
+      // Recorded before waiting for a save still on its way, which can take
+      // the server's round trip: a page closed meanwhile still discards it.
+      await autosave.flushLocal().catch(props.notices.reportError);
+      const requested = currentDraftId();
+      if (requested)
+        await props.drafts
+          .requestDiscard?.({ draftId: requested, threadId: currentThreadId() })
+          .catch(props.notices.reportError);
       // A first save may still be creating the draft. Delete its returned ID
       // after it settles so discard cannot leave an orphan behind.
       await autosave.settled().catch(() => {});

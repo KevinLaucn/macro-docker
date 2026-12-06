@@ -4,8 +4,8 @@ pub mod attachment_snapshot;
 // PRIVATE-HOOK: read_receipts:registration
 #[path = "../../../../../packages/fork/read-receipts/backend/service/send.rs"]
 mod read_receipts_send;
-use models_email::service::attachment::AttachmentDraft;
-use models_email::service::message;
+use email_types::service::attachment::AttachmentDraft;
+use email_types::service::message;
 use sqlx::PgPool;
 use uuid::Uuid;
 

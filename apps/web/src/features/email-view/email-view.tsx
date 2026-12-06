@@ -9,6 +9,7 @@ import {
   DEFAULT_ASIDE_LAYOUT,
   WIDE_TOUCH_ASIDE_SCALE,
 } from '@app/components/view-shell/view-shell-layout';
+import { SoupListSkeleton } from '@app/features/next-soup/soup-view/soup-list-skeleton';
 import {
   useSavedView,
   useSavedViews,
@@ -31,7 +32,6 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { ListEntityMetadataQueryProvider } from '@entity';
 import { EmailListTranslationProvider } from '@macro/email-translation';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
-import SpinnerIcon from '@icon/system/regular/spinner.svg';
 import { Button } from '@ui';
 import {
   createEffect,
@@ -107,12 +107,8 @@ function EmailViewBreadcrumbs(props: ParentProps) {
 
 function EmailListFallback() {
   return (
-    <div class="grid size-full min-h-0 min-w-0 place-items-center text-ink-muted touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
-      <SpinnerIcon
-        aria-hidden={false}
-        aria-label="Loading email"
-        class="size-5 animate-spin"
-      />
+    <div class="size-full min-h-0 min-w-0 overflow-hidden touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
+      <SoupListSkeleton label="Loading email" />
     </div>
   );
 }
@@ -394,7 +390,7 @@ export function EmailMobileLayout(props: ParentProps) {
   useAndroidBackNavigation(() => {
     if (!searching()) return false;
 
-    closeSearch();
+    mobileSearch.leave();
     return true;
   });
 
@@ -440,6 +436,8 @@ export function EmailMobileLayout(props: ParentProps) {
             setSearch={(search) => setState('search', search)}
             suggestions={suggestions}
             onCancel={closeSearch}
+            onLeave={mobileSearch.leave}
+            restored={mobileSearch.restored()}
           />
         </Show>
       }
@@ -469,6 +467,8 @@ function EmailViewRoot() {
     state,
     setTab,
     searchOpen,
+    searchHasText,
+    closeSearchField,
     selectedThread,
     composing,
     list: listController,
@@ -513,6 +513,8 @@ function EmailViewRoot() {
     },
     hasSelection: () => listController.selection.count() > 0,
     hasSearch: searchOpen,
+    searchFieldEmpty: () => searchOpen() && !searchHasText(),
+    closeSearchField,
   });
 
   const savedViewKind = () => savedViews?.view().kind;

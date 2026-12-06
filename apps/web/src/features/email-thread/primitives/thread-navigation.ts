@@ -20,10 +20,11 @@ import {
   adjacentStop,
   nextThreadStop,
   shownStops,
+  stepOverComposer,
   type ThreadStop,
   threadStopFromHover,
 } from '../core/thread-stops';
-import { isUnreadMessage } from '../core/thread-window';
+import { isUnreadMessage, type NavDirection } from '../core/thread-window';
 import { openEmailReplyComposerForMessage } from '../primitives/reply-actions';
 import {
   hiddenMessagesControl,
@@ -151,6 +152,18 @@ export function createThreadNavigation(
   const clearSelection = () => {
     releaseKeyboardPointer();
     context.messages.setFocused(undefined);
+    releaseCardFocus();
+  };
+
+  // A clicked card keeps the browser's focus outline after the selection
+  // leaves it. Hand the keyboard back to the thread, as arrows already do
+  // from a button, so the selection is the only mark and its keys still work.
+  const releaseCardFocus = () => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return;
+    if (!active.hasAttribute('data-message-body-id')) return;
+    if (!untrack(context.messagesListRef)?.contains(active)) return;
+    host.focusContainer?.();
   };
 
   const armKeyboardPointer = () => {
@@ -366,7 +379,7 @@ export function createThreadNavigation(
       .exhaustive();
   };
 
-  const navigateMessage = createCallback((dir: 'prev' | 'next') => {
+  const navigateMessage = createCallback((dir: NavDirection, key?: string) => {
     const messages = context.messages.list();
     const list = context.messagesListRef();
     if (!messages?.length || !list) return false;
@@ -378,6 +391,7 @@ export function createThreadNavigation(
       activeElement.blur();
       host.focusContainer?.();
     }
+    releaseCardFocus();
 
     const stops = shownStops({
       length: messages.length,
@@ -391,7 +405,11 @@ export function createThreadNavigation(
       if (context.messages.hiddenChipFocused())
         return { kind: 'hidden-chip' } as const;
       const anchor = listAnchor();
-      if (anchor === 'title' || anchor === 'composer') {
+      // A reply that handed the keyboard back selects its message.
+      if (
+        anchor === 'title' ||
+        (anchor === 'composer' && !context.messages.focusedId())
+      ) {
         return { kind: anchor } as const;
       }
       const focusedId = context.messages.focusedId();
@@ -442,14 +460,21 @@ export function createThreadNavigation(
         : undefined);
 
     return applyStop(
-      nextThreadStop({ stops, keyboard, hover: cursor, dir }),
+      stepOverComposer(
+        stops,
+        nextThreadStop({ stops, keyboard, hover: cursor, dir }),
+        dir,
+        key
+      ),
       messages,
       list
     );
   });
 
-  const navigateToPreviousMessage = () => navigateMessage('prev');
-  const navigateToNextMessage = () => navigateMessage('next');
+  const navigateToPreviousMessage = (event?: KeyboardEvent) =>
+    navigateMessage('prev', event?.key);
+  const navigateToNextMessage = (event?: KeyboardEvent) =>
+    navigateMessage('next', event?.key);
 
   // Space pages the list from wherever the keyboard is in the thread. Focus
   // usually sits on the host's frame around the list, outside its scroller, so
@@ -511,6 +536,8 @@ export function createThreadNavigation(
   const openHotkeyTarget = (replyType: ReplyType) => {
     const target = getHotkeyTarget();
     if (!target) return false;
+    // The reply answers the newest message, not the hidden-messages row.
+    if (context.messages.hiddenChipFocused()) leaveHiddenChip();
 
     return openEmailReplyComposerForMessage({
       ctx: context,
@@ -626,6 +653,7 @@ export function createThreadNavigation(
       activeEl.closest(`[data-message-body-id="${CSS.escape(focusedId)}"]`)
     ) {
       activeEl.blur();
+      host.focusContainer?.();
     }
     return true;
   };

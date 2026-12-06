@@ -1,4 +1,5 @@
 import { IS_MAC } from '@core/constant/isMac';
+import { isDesktopPlatform } from '@core/util/platform';
 import { t } from '@macro/i18n';
 import { cn, Hotkey } from '@ui';
 import { createMemo, createSignal, For, Index, type JSX, Show } from 'solid-js';
@@ -963,6 +964,20 @@ const shortcutSections: ShortcutSection[] = [
           return t('Go forward in current split');
         },
       },
+      ...(isDesktopPlatform() && IS_MAC
+        ? [
+            {
+              keys: ['cmd+arrowleft'],
+              codes: ['MetaLeft', 'ArrowLeft'],
+              description: 'Go back in current split (desktop app)',
+            },
+            {
+              keys: ['cmd+arrowright'],
+              codes: ['MetaLeft', 'ArrowRight'],
+              description: 'Go forward in current split (desktop app)',
+            },
+          ]
+        : []),
       {
         keys: ['shift+arrowleft'],
         codes: ['ShiftLeft', 'ArrowLeft'],
@@ -1100,13 +1115,6 @@ const shortcutSections: ShortcutSection[] = [
         codes: ['ShiftLeft', 'Enter'],
         get description() {
           return t('Open item in a new split');
-        },
-      },
-      {
-        keys: ['opt+enter'],
-        codes: ['AltLeft', 'Enter'],
-        get description() {
-          return t('Open item in place of the preview');
         },
       },
       {

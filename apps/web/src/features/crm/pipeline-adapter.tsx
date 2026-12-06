@@ -37,6 +37,7 @@ import {
 import { DatabaseToolbar } from '../database/components/database-toolbar';
 import { DatabaseProvider, useDatabase } from '../database/context/database';
 import type { CardMove } from '../database/core/board-moves';
+import type { DatabaseEntityType } from '../database/core/column-inference';
 import type { DatabaseCellValue } from '../database/core/database-view';
 import { newViewNeedsColumn } from '../database/core/view-creation';
 import type { ViewChange } from '../database/core/view-state';
@@ -69,7 +70,8 @@ import { AddPipelineRecordDialog } from './views/add-pipeline-record';
 /** Pipelines supply their own identity and owner to the existing share dialog. */
 export function PipelineShare(props: {
   pipeline: Pipeline;
-  onCopyLink(): void;
+  /** Resolves to whether the link was copied; the copy button checks in place. */
+  onCopyLink(): Promise<boolean>;
 }) {
   const openShare = useShareModal(() => ({
     id: props.pipeline.id,
@@ -94,7 +96,10 @@ export function PipelineShare(props: {
 export function PipelineDatabaseEditor(props: {
   pipeline: Pipeline;
   actions?: JSX.Element;
-  onOpenRecord?(record: { type: 'company' | 'contact'; id: string }): void;
+  onOpenRecord?(
+    record: { type: 'company' | 'contact'; id: string },
+    event?: MouseEvent | KeyboardEvent
+  ): void;
 }) {
   return (
     <div
@@ -122,7 +127,10 @@ const viewFailure = (failure: DatabaseOpFailure) =>
 function PipelineRecords(props: {
   pipeline: Pipeline;
   actions?: JSX.Element;
-  onOpenRecord?(record: { type: 'company' | 'contact'; id: string }): void;
+  onOpenRecord?(
+    record: { type: 'company' | 'contact'; id: string },
+    event?: MouseEvent | KeyboardEvent
+  ): void;
 }) {
   const deps = { storage: storageServiceClient, client: useQueryClient() };
   const openProjectMention = createDatabaseProjectNavigation();
@@ -187,6 +195,16 @@ function PipelineRecords(props: {
     canEdit() && isTrackedPipeline(props.pipeline) && crmAccessAllowed();
   const recordEntityType = () =>
     props.pipeline.recordType === 'company' ? 'COMPANY' : 'CONTACT';
+  const openTitleMention = (
+    id: string,
+    entityType: DatabaseEntityType,
+    event?: MouseEvent | KeyboardEvent
+  ) => {
+    if (entityType === 'COMPANY')
+      props.onOpenRecord?.({ type: 'company', id }, event);
+    else if (entityType === 'CONTACT')
+      props.onOpenRecord?.({ type: 'contact', id }, event);
+  };
   const api = createPipelineApi(storageServiceClient, props.pipeline);
   const [composing, setComposing] =
     createSignal<Record<string, DatabaseCellValue>>();
@@ -235,12 +253,11 @@ function PipelineRecords(props: {
             )}
             onOpenProjectMention={openProjectMention}
             onProjectReferencesChanged={refreshReferencedProjects}
-            onOpenTitleMention={(id, entityType) => {
-              if (entityType === 'COMPANY')
-                props.onOpenRecord?.({ type: 'company', id });
-              else if (entityType === 'CONTACT')
-                props.onOpenRecord?.({ type: 'contact', id });
-            }}
+            onOpenTitleMention={
+              isTrackedPipeline(props.pipeline) && props.onOpenRecord
+                ? openTitleMention
+                : undefined
+            }
             renderToolbar={(actions) => (
               <PipelineToolbar
                 views={views}

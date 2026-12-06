@@ -4,11 +4,14 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use email::domain::draft_attachments::AttachmentError;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
+use email_core::draft_attachments::AttachmentError;
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
 use uuid::Uuid;
+use {
+    macro_authorization_inbound::MacroAuthorizationExtractor,
+    macro_authorization_inbound::UserOrInternal,
+};
 
 /// The response returned from the get attachment endpoint
 #[derive(Debug, serde::Serialize, serde::Deserialize, ToSchema)]
