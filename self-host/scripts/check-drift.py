@@ -227,6 +227,22 @@ for volume in sorted(required_persistent_volumes):
 # --- image and profile invariants ------------------------------------------
 workflow = (ROOT / ".github/workflows/self-host-images.yml").read_text()
 
+# A new frontend must never be paired with a historical cache engine.
+web_build = workflow.split("      - name: Build the frontend bundle\n", 1)[-1].split("      - name:", 1)[0]
+build_wasm = web_build.find("just build-wasm")
+verify_wasm = web_build.find("node ../../self-host/scripts/verify-cache-wasm.mjs")
+bundle_web = web_build.find("bun run --bun build")
+if not (0 <= build_wasm < verify_wasm < bundle_web):
+    fail("Web image must build and verify matching WASM before bundling the frontend")
+if web_build.find("verify-cache-wasm.mjs src/lib/graphql-cache/wasm dist") < bundle_web:
+    fail("Web image must verify content-hashed JS/WASM artifacts after bundling")
+if "cp -a self-host/wasm/" in web_build:
+    fail("Web image must not overlay historical self-host/wasm artifacts")
+sync_workflow = (ROOT / ".github/workflows/upstream-sync-test-group.yml").read_text()
+sync_checks = sync_workflow.split("      - name: Validate self-host artifacts\n", 1)[-1].split("      - name:", 1)[0]
+if "build-cache-wasm" not in sync_checks or "verify-cache-wasm.mjs" not in sync_checks:
+    fail("Upstream selfhost-config gate must build and verify the cache WASM")
+
 expected_email_capabilities = {
     "email": True,
     "contacts": True,

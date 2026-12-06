@@ -62,11 +62,14 @@ jobs:
           git merge-base --is-ancestor "$target" upstream/main
           echo "sha=$target" >> "$GITHUB_OUTPUT"
 
+      - name: Set up Nix for the WASM contract
+        uses: ./.github/actions/setup-nix
+
       - name: Run unified fork gate
         env:
           CHECK_BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.base || contains(github.event.pull_request.labels.*.name, 'sync-target-pinned') && steps.target.outputs.sha || 'upstream/main' }}
           FORK_SYNC_STRICT: "1"
-        run: just fork-gate
+        run: nix develop --command just fork-gate
 
       - name: Detect overlaps for targeted-test matrix
         id: overlap

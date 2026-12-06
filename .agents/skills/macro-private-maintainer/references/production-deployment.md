@@ -30,6 +30,7 @@
 - **构建原则**：生产主机禁止承担任何高负载编译任务，镜像统一由独立专用编译机或 GitHub Actions 预构建发布后 pull 拉取。
 - **独立发布包校验**：`verify-release.py` 必须读取当前发布包自带的 `.env.example`，不得依赖生产机存在源码 checkout。
 - **生产诊断配置**：`doctor.py` 优先读取 `MACRO_SHARED_ENV_FILE`，默认 `/etc/macro/macro.env`，不要求发布目录另放 `.env`。
+- **前端 WASM 配对**：Web 构建先执行 `just build-wasm` 和 `node ../../self-host/scripts/verify-cache-wasm.mjs src/lib/graphql-cache/wasm`，再运行 Vite；禁止用 `self-host/wasm` 历史快照覆盖构建产物。缓存故障先比较 JS 与 `cacheBuildInfo()` 的版本，不清理未同步草稿；热替换须备份并原子切换 JS/WASM 配对目录。
 
 ## 3. 运维标准指令范式 (命令模板)
 

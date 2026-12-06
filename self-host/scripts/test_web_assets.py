@@ -1,5 +1,7 @@
 from pathlib import Path
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -48,6 +50,33 @@ class WebAssetsTests(unittest.TestCase):
         self.assertNotIn("patch_frontend.py", script)
         ctl = Path(__file__).parents[1].joinpath("macroctl").read_text()
         self.assertNotIn("patch_frontend.py", ctl)
+
+    def test_rejects_historical_cache_wasm_before_publication(self):
+        source = Path(__file__).resolve().parents[2]
+        result = subprocess.run(
+            ["node", str(source / "self-host/scripts/verify-cache-wasm.mjs"), str(source / "self-host/wasm")],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertRegex(result.stderr, r"Cache WASM \w+ mismatch")
+
+    def test_rejects_stale_schema_even_when_versions_match(self):
+        source = Path(__file__).resolve().parents[2]
+        protocol = (source / "apps/web/src/lib/graphql-cache/worker/coordinator-protocol.ts").read_text()
+        versions = re.search(r"export const CACHE_STORAGE_VERSION = \{([^}]+)\}", protocol).group(1)
+        manifest = (source / "crates/client/cache-wasm/Cargo.toml").read_text()
+        info = {"packageVersion": re.search(r'^version\s*=\s*"([^"]+)"', manifest, re.M).group(1), "schemaHash": "stale-schema"}
+        for key in ("schemaCompatibilityEpoch", "formatVersion", "storageSchemaVersion"):
+            info[key] = int(re.search(rf"\b{key}:\s*(\d+)", versions).group(1))
+        self.write("package.json", '{"type":"module"}')
+        self.write("cache_wasm.js", "export default async () => {}; export const cacheBuildInfo = () => (" + json.dumps(info) + ");")
+        self.write("cache_wasm_bg.wasm", "unused by this metadata fixture")
+        result = subprocess.run(
+            ["node", str(source / "self-host/scripts/verify-cache-wasm.mjs"), str(self.root)],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cache WASM schemaHash mismatch", result.stderr)
 
     def run_restart(self):
         deployment = self.root / "deployment"

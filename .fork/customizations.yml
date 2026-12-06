@@ -310,6 +310,21 @@ customizations:
   risk: high
   paths:
   - self-host/**
+  - .github/workflows/self-host-images.yml
+  - .github/workflows/upstream-sync-test-group.yml
+  - .github/workspace-dep-closures.json
+  - apps/web/justfile
+  - apps/web/scripts/cached-wasm-build.sh
+  - apps/web/scripts/wasm-cache-key.ts
+  - apps/web/src/lib/graphql-cache/worker/coordinator-protocol.ts
+  - crates/**
+  - static_assets/**
+  - .cargo/**
+  - Cargo.toml
+  - Cargo.lock
+  - rust-toolchain.toml
+  - flake.nix
+  - flake.lock
   - docker/**
   - nix/**
   - nix-support/**
