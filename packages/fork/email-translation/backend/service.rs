@@ -5,9 +5,9 @@
 use crate::cognition::service::structured_completion::{
     ToolFreeCompletion, ToolFreeCompletionError, ToolFreeRequest,
 };
-use agent::structured_output::{CompletionThinking, DynamicSchema};
-use ai_billing::AiAdmissionService;
-use ai_usage::AiFeature;
+use agent_loop::structured_output::{CompletionThinking, DynamicSchema};
+use ai_billing_core::AiAdmissionService;
+use ai_usage_core::AiFeature;
 use macro_user_id::user_id::MacroUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -70,7 +70,7 @@ pub struct TranslationModelResolution {
 /// 1. Prioritizes `EMAIL_TRANSLATION_MODEL` if configured and validates its `provider/model` format.
 ///    If specified but invalid, returns an explicit error without silently falling back.
 /// 2. If not configured, uses project default AI model resolution (including `DEFAULT_AI_MODEL`).
-/// 3. Otherwise falls back to project standard default model (`agent::PredefinedModel::Fast`).
+/// 3. Otherwise falls back to project standard default model (`agent_loop::PredefinedModel::Fast`).
 pub fn resolve_translation_model() -> Result<TranslationModelResolution, TranslationServiceError> {
     resolve_translation_model_from(|k| std::env::var(k).ok())
 }
@@ -141,7 +141,7 @@ where
     }
 
     // 3. Project standard fallback model (PredefinedModel::Fast)
-    let default_model = agent::PredefinedModel::Fast.to_string();
+    let default_model = agent_loop::PredefinedModel::Fast.to_string();
     Ok(TranslationModelResolution {
         model_id: default_model,
         origin: ModelConfigOrigin::ProjectFallback,
@@ -373,7 +373,7 @@ impl<S: EmailTranslationStore> EmailTranslationService<S> {
             .admit(user_id, AiFeature::DynamicCompletionsApi)
             .await
             .map_err(|error| TranslationServiceError::Admission {
-                status: ai_billing::inbound::admission::admission_status(error),
+                status: ai_billing_inbound::admission::admission_status(error),
                 code: error.code().to_string(),
                 message: error.to_string(),
             })?;

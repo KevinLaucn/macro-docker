@@ -13,8 +13,8 @@ use super::service::{
 use crate::cognition::service::structured_completion::{
     ToolFreeCompletion, ToolFreeCompletionError, ToolFreeRequest,
 };
-use ai_billing::{AiAdmissionError, AiAdmissionService, DenyReason};
-use ai_usage::AiFeature;
+use ai_billing_core::{AiAdmissionError, AiAdmissionService, DenyReason};
+use ai_usage_core::AiFeature;
 use async_trait::async_trait;
 use chrono::Utc;
 use macro_db_migrator::MACRO_DB_MIGRATIONS;
@@ -118,7 +118,7 @@ impl AiAdmissionService for MockAdmission {
         &'a self,
         _user: &'a MacroUserIdStr<'_>,
         _feature: AiFeature,
-    ) -> ai_billing::domain::admission::AdmissionFuture<'a> {
+    ) -> ai_billing_core::admission::AdmissionFuture<'a> {
         let allow = *self.allow.lock().unwrap();
         Box::pin(async move {
             if allow {
@@ -795,6 +795,6 @@ fn model_selection_prioritizes_email_translation_model_and_validates_or_falls_ba
 
     // 4. When all model env vars are absent, fallback to project standard default
     let resolved = resolve_translation_model_from(|_| None).expect("should resolve project default");
-    assert_eq!(resolved.model_id, agent::PredefinedModel::Fast.to_string());
+    assert_eq!(resolved.model_id, agent_loop::PredefinedModel::Fast.to_string());
     assert_eq!(resolved.origin, ModelConfigOrigin::ProjectFallback);
 }
