@@ -47,7 +47,7 @@
 | :--- | :--- | :---: | :--- |
 | **Kafka** | `KAFKA_HEAP_OPTS=-Xms256m -Xmx512m` | ~450–500 MiB | ✅ 单用户低负载下兼顾内存与突发余量 |
 | **OpenSearch** | `OPENSEARCH_JAVA_OPTS=-Xms384m -Xmx384m` | ~780–850 MiB | 🎯 Xms=Xmx，降低堆动态扩缩容，适合单用户轻量索引 |
-| **LocalStack** | `mem_limit: 750m` + `DYNAMODB_HEAP_SIZE: 64m` | ~540–650 MiB | ✅ 当前实测合理，守住上限防止闲置缓存膨胀 |
+| **LocalStack** | 生产覆盖 `mem_limit: 1g` + `DYNAMODB_HEAP_SIZE: 64m` | 更新时约 700 MiB | 持久化恢复曾超过模板的 750 MiB 上限而 OOM，生产发布包保留 1 GiB 覆盖 |
 | **FusionAuth** | `FUSIONAUTH_APP_MEMORY=512M` + `SEARCH_TYPE=database` | ~620 MiB | ✅ 官方基线，无需独立 ES 搜索 |
 | **Rust 微服务** | 13 个微服务原生二进制运行 | ~208 MiB | ✅ 极致轻量高效，无需额外调优 |
 | **整套 Macro** | **全栈 21 容器协同** | **~2.9–3.1 GiB 稳态** | 🏆 **个人自托管黄金平衡点** |
@@ -57,7 +57,7 @@
 在排查生产环境 Crash / 500 / 消息延迟 / 上传失败等故障时，必须注意：
 1. **OpenSearch 突发任务**：在发生首次 Gmail 全量同步、后台 Segment Merge、索引重建（Reindex）或大批量附件索引时，堆外内存可能出现瞬时尖峰。若排查到搜索 500 或 `circuit_breaking_exception`，检查 `docker logs --tail 100 macro-selfhost-opensearch-1`。
 2. **Kafka 消费者积压**：服务重启或历史数据大量 backfill 时，若发生消息积压，需观察 Broker GC 停顿与消费者组心跳（`docker logs --tail 100 macro-selfhost-kafka-1`）。
-3. **LocalStack 上限监控**：大批量附件并发上传 S3 时，观察 LocalStack 是否逼近 750M 保护上限（`docker stats macro-selfhost-localstack-1`）。
+3. **LocalStack 上限监控**：大批量附件并发上传 S3 或恢复持久化数据时，观察 LocalStack 是否逼近生产覆盖的 1 GiB 上限（`docker stats macro-selfhost-localstack-1`）。生成新发布包时保留该覆盖，不能直接恢复模板的 750 MiB；发现重启先检查内核 OOM 记录。
 4. **禁止过度再压**：坚决不再进行 `Kafka 256M / OpenSearch 256M / FusionAuth 256M / LocalStack 600M` 等极限挤压操作，避免用稳定性换取微小的边际收益。
 
 ### LocalStack SQS 持久化
