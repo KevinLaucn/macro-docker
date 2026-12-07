@@ -1402,7 +1402,6 @@
           authenticationSrc = selfHostEmailPrunedDeploySrc "source-check-authentication" "authentication_service";
           documentStorageSrc = selfHostEmailPrunedDeploySrc "source-check-document-storage" "document_storage_service";
           xtaskLocalSrc = crateDirSrc "tooling/xtask/crates/xtask_local";
-          syncServiceSrc = crateDirSrc "services/sync_service";
           codingAgentWorkerSrc = crateDirSrc "crates/ai/teammates/macrod";
           agentHarnessSrc = selfHostEmailPrunedDeploySrc "source-check-agent-harness" "agent_harness_service";
         in
@@ -1434,7 +1433,6 @@
             "${documentStorageSrc}/static_assets/markdown-golden.1.bin" \
             "${xtaskLocalSrc}/src/local/identity/macro-api-token.local.public.pem" \
             "${xtaskLocalSrc}/src/local/identity/macro-api-token.local.private.pem" \
-            "${syncServiceSrc}/bebop/schema.bop" \
             "${codingAgentWorkerSrc}/default.macrod.toml"; do
             if [ ! -f "$f" ]; then
               echo "MISSING IN SOURCE CHECK: $f" >&2
