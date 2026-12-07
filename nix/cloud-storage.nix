@@ -274,7 +274,7 @@
         mkdir -p "$out/crates/comms/call/outbound/src/s3_recording_storage"
         cp ${../crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem} \
           "$out/crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem"
-        chmod +w "$out/crates/call/src/outbound/s3_recording_storage/test_private_key.pem"
+        chmod +w "$out/crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem"
       '');
 
       # A hexagonal family's root (`crates/<group>/<name>`, no manifest of its
