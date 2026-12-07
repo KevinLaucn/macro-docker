@@ -10,7 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, Utc};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
+use macro_authorization_inbound::{MacroAuthorizationExtractor, UserOrInternal};
 use serde::Serialize;
 use sqlx::types::Uuid;
 

@@ -96,9 +96,9 @@ async fn broadcast_open_event(
         return;
     }
 
-    let entities: Vec<model_entity::Entity<'static>> = user_ids
+    let entities: Vec<entity_kind::Entity<'static>> = user_ids
         .into_iter()
-        .map(|id| model_entity::EntityType::User.with_entity_string(id))
+        .map(|id| entity_kind::EntityType::User.with_entity_string(id))
         .collect();
 
     let payload = serde_json::json!({
