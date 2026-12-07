@@ -399,12 +399,22 @@
           mkdir -p "$out/packages/fork/email-translation/backend"
           cp -rT ${emailTranslationBackendSrc} "$out/packages/fork/email-translation/backend"
           chmod -R +w "$out/packages/fork/self-host-health/backend" "$out/packages/fork/read-receipts/backend" "$out/packages/fork/email-translation/backend"
-          ${pkgs.lib.concatMapStrings (dir: ''
-            rm -rf "$out/${dir}"
-            mkdir -p "$out/$(dirname '${dir}')"
-            cp -rT ${crateDirSrc dir} "$out/${dir}"
-            chmod -R +w "$out/${dir}"
-          '') dirs}
+          ${pkgs.lib.concatMapStrings (
+            dir:
+            if isFamilyRoot dir then
+              ''
+                mkdir -p "$out/${dir}"
+                cp -rT ${familyRootSrc dir} "$out/${dir}"
+                chmod -R +w "$out/${dir}"
+              ''
+            else
+              ''
+                rm -rf "$out/${dir}"
+                mkdir -p "$out/$(dirname '${dir}')"
+                cp -rT ${crateDirSrc dir} "$out/${dir}"
+                chmod -R +w "$out/${dir}"
+              ''
+          ) dirs}
           ${compileTimeResourceOverlays dirs}
         '';
 
@@ -1405,6 +1415,7 @@
               toolchain.rustc
             ];
         } ''
+          set -x
           cargo metadata --manifest-path ${selfHostEmailSrc}/Cargo.toml --no-deps --offline --locked --format-version 1 > /dev/null
           test -f ${agentHarnessSrc}/packages/starter-agent/package.json
           test -f ${migratorSrc}/crates/macro_db/macro_db_migrator/src/lib.rs
