@@ -521,10 +521,10 @@ impl SelfHostHealthService {
 
             if let Some(history_id) = history_id_opt {
                 // 3. 投递到 gmail_inbox_sync 队列，触发 pubsub worker 进行历史推进和增量同步
-                let message = models_email::gmail::inbox_sync::InboxSyncPubsubMessage {
+                let message = email_types::gmail::inbox_sync::InboxSyncPubsubMessage {
                     link_id,
-                    operation: models_email::gmail::inbox_sync::InboxSyncOperation::GmailMessage(
-                        models_email::gmail::inbox_sync::GmailMessagePayload { history_id },
+                    operation: email_types::gmail::inbox_sync::InboxSyncOperation::GmailMessage(
+                        email_types::gmail::inbox_sync::GmailMessagePayload { history_id },
                     ),
                 };
                 match self

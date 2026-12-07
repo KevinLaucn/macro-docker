@@ -1,5 +1,5 @@
 use chrono::Utc;
-use macro_service_urls::DocumentStorageServiceUrl;
+use service_urls::DocumentStorageServiceUrl;
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::Row;

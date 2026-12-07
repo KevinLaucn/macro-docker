@@ -108,7 +108,7 @@ async fn broadcast_open_event(
         "lastOpenedAt": chrono::Utc::now().to_rfc3339(),
     });
 
-    if let Ok(gw_url) = macro_service_urls::ConnectionGatewayUrl::new() {
+    if let Ok(gw_url) = service_urls::ConnectionGatewayUrl::new() {
         let client = connection_gateway_client::client::ConnectionGatewayClient::new(
             internal_api_key.to_string(),
             gw_url.to_string(),

@@ -36,7 +36,7 @@ async fn try_attach_open_tracking_pixel(
         return Ok(());
     };
 
-    let internal_url = macro_service_urls::EmailServiceUrl::new()
+    let internal_url = service_urls::EmailServiceUrl::new()
         .context("unable to resolve email service base url")?
         .to_string();
 
