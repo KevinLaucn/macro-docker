@@ -1420,22 +1420,28 @@
             ];
         } ''
           cargo metadata --manifest-path ${selfHostEmailSrc}/Cargo.toml --no-deps --offline --locked --format-version 1 > /dev/null
-          test -f ${agentHarnessSrc}/packages/starter-agent/package.json
-          test -f ${migratorSrc}/crates/macro_db/macro_db_migrator/src/lib.rs
-          test -f ${migratorSrc}/crates/macro_db/macro_db_client/migrations/0001_baseline.sql
+          for f in \
+            "${agentHarnessSrc}/packages/starter-agent/package.json" \
+            "${migratorSrc}/crates/macro_db/macro_db_migrator/src/lib.rs" \
+            "${migratorSrc}/crates/macro_db/macro_db_client/migrations/0001_baseline.sql" \
+            "${authenticationSrc}/services/authentication_service/src/api/email/_verify_email_template.html" \
+            "${authenticationSrc}/packages/fork/self-host-health/backend/self_host_health/probes.rs" \
+            "${authenticationSrc}/packages/fork/self-host-health/backend/mod.rs" \
+            "${selfHostEmailPrunedDeploySrc "source-check-email" "email_service"}/packages/fork/read-receipts/backend/service/mod.rs" \
+            "${selfHostEmailPrunedDeploySrc "source-check-email-utils" "email_utils"}/packages/fork/read-receipts/backend/utils/mod.rs" \
+            "${selfHostEmailPrunedDeploySrc "source-check-email-db-client" "email_db_client"}/packages/fork/read-receipts/backend/db/mod.rs" \
+            "${documentStorageSrc}/services/document_storage_service/src/api/documents/template/canvas_template.canvas" \
+            "${documentStorageSrc}/static_assets/markdown-golden.1.bin" \
+            "${xtaskLocalSrc}/src/local/identity/macro-api-token.local.public.pem" \
+            "${xtaskLocalSrc}/src/local/identity/macro-api-token.local.private.pem" \
+            "${syncServiceSrc}/bebop/schema.bop" \
+            "${codingAgentWorkerSrc}/default.macrod.toml"; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING IN SOURCE CHECK: $f" >&2
+              exit 1
+            fi
+          done
           test -n "$(find ${migratorSrc}/crates/macro_db/macro_db_client/migrations -maxdepth 1 -type f -name '*.sql' -print -quit)"
-          test -f ${authenticationSrc}/services/authentication_service/src/api/email/_verify_email_template.html
-          test -f ${authenticationSrc}/packages/fork/self-host-health/backend/self_host_health/probes.rs
-          test -f ${authenticationSrc}/packages/fork/self-host-health/backend/mod.rs
-          test -f ${selfHostEmailPrunedDeploySrc "source-check-email" "email_service"}/packages/fork/read-receipts/backend/service/mod.rs
-          test -f ${selfHostEmailPrunedDeploySrc "source-check-email-utils" "email_utils"}/packages/fork/read-receipts/backend/utils/mod.rs
-          test -f ${selfHostEmailPrunedDeploySrc "source-check-email-db-client" "email_db_client"}/packages/fork/read-receipts/backend/db/mod.rs
-          test -f ${documentStorageSrc}/services/document_storage_service/src/api/documents/template/canvas_template.canvas
-          test -f ${documentStorageSrc}/static_assets/markdown-golden.1.bin
-          test -f ${xtaskLocalSrc}/src/local/identity/macro-api-token.local.public.pem
-          test -f ${xtaskLocalSrc}/src/local/identity/macro-api-token.local.private.pem
-          test -f ${syncServiceSrc}/bebop/schema.bop
-          test -f ${codingAgentWorkerSrc}/default.macrod.toml
           touch $out
         '';
 
