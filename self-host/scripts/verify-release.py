@@ -107,6 +107,9 @@ def verify_compose(compose_text: str, caddy_text: str, env_example: str) -> list
                 errors.append(f"agent_harness_service missing network alias '{alias}'")
     if re.search(r'^DEV_DANGEROUS_LOCAL_CONTAINERS=true', env_example, re.M):
         errors.append(".env.example must keep DEV_DANGEROUS_LOCAL_CONTAINERS=false in production")
+    for key in ("TEAMMATES_OPERATOR_KEY", "TEAMMATE_RUNTIME_BUCKET"):
+        if not re.search(rf'^{key}=.+$', env_example, re.M):
+            errors.append(f".env.example missing required agent harness configuration: {key}")
     # Find all reverse_proxy targets in Caddyfile: host:port
     proxy_targets = re.findall(r'reverse_proxy\s+([a-zA-Z0-9_-]+):(\d+)', caddy_text)
     

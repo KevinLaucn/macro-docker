@@ -18,6 +18,7 @@
   - `/calendar/*` 路由由独立的 `calendar_service` 容器承载（不再由 `email_service` 承载）。
 - **反向代理与 SSL**：基于 1Panel / OpenResty 或 Nginx / Caddy 托管，负责公网 SSL 终结、请求限流与反向代理路由。
 - **配置分离**：业务配置和敏感环境变量落盘于 `/etc/macro/macro.env`，模板见 `self-host/.env.example`。
+- **新增运行时配置**：Agent Harness 必须提供独立随机的 `TEAMMATES_OPERATOR_KEY`（不复用服务认证密钥）和对齐原生资源目录的 `TEAMMATE_RUNTIME_BUCKET=local-teammate-runtime`。升级先备份共享配置，只补缺失项；`macroctl generate-secrets` 使用默认 backfill，不能用 `--force` 轮换已有凭据。
 
 ## 2. 生产镜像发布与 Profile 体系
 
