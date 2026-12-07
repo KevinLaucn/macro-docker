@@ -271,9 +271,9 @@
         cp -rT ${starterAgentSrc} "$out/packages/starter-agent"
         chmod -R +w "$out/packages/starter-agent"
       '') + (pkgs.lib.optionalString (builtins.elem "tooling/xtask/crates/xtask_local" dirs) ''
-        mkdir -p "$out/crates/call/src/outbound/s3_recording_storage"
-        cp ${../crates/call/src/outbound/s3_recording_storage/test_private_key.pem} \
-          "$out/crates/call/src/outbound/s3_recording_storage/test_private_key.pem"
+        mkdir -p "$out/crates/comms/call/outbound/src/s3_recording_storage"
+        cp ${../crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem} \
+          "$out/crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem"
         chmod +w "$out/crates/call/src/outbound/s3_recording_storage/test_private_key.pem"
       '');
 
