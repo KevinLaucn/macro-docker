@@ -275,6 +275,14 @@
         cp ${../crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem} \
           "$out/crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem"
         chmod +w "$out/crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem"
+        mkdir -p "$out/tooling/xtask/crates/xtask_workflows/src/workflows/scripts"
+        cp ${../tooling/xtask/crates/xtask_workflows/src/workflows/scripts/agent_runtime_pack.sh} \
+          "$out/tooling/xtask/crates/xtask_workflows/src/workflows/scripts/agent_runtime_pack.sh"
+        chmod +w "$out/tooling/xtask/crates/xtask_workflows/src/workflows/scripts/agent_runtime_pack.sh"
+        mkdir -p "$out/nix/macro-box/files"
+        cp ${../nix/macro-box/files/agent-runtime-prewarm} \
+          "$out/nix/macro-box/files/agent-runtime-prewarm"
+        chmod +w "$out/nix/macro-box/files/agent-runtime-prewarm"
       '');
 
       # A hexagonal family's root (`crates/<group>/<name>`, no manifest of its
