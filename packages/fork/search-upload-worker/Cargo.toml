@@ -15,7 +15,7 @@ document_storage_service_client = { workspace = true }
 macro_aws_config = { workspace = true }
 macro_entrypoint = { workspace = true }
 macro_env_var = { workspace = true }
-macro_service_urls = { workspace = true }
+service_urls = { workspace = true }
 s3_key = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -6,7 +6,7 @@ use aws_sdk_sqs::types::Message;
 use document_storage_service_client::DocumentStorageServiceClient;
 use macro_entrypoint::MacroEntrypoint;
 use macro_env_var::{env_vars, maybe_env_vars};
-use macro_service_urls::DocumentStorageServiceUrl;
+use service_urls::DocumentStorageServiceUrl;
 use s3_key::DocumentKey;
 use serde::Deserialize;
 use tracing;
