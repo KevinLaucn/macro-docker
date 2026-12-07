@@ -256,15 +256,15 @@
       # sqlx::migrate!, so a pruned leaf containing the migrator must also carry
       # that directory even though macro_db_client is not a Cargo dependency.
       macroDbMigrationsSrc = pkgs.lib.cleanSourceWith {
-        src = ../crates/macro_db_client/migrations;
+        src = ../crates/macro_db/macro_db_client/migrations;
         name = "macro-db-migrations";
         filter = path: type: type == "directory" || builtins.match ".*\\.sql$" path != null;
       };
 
-      compileTimeResourceOverlays = dirs: (pkgs.lib.optionalString (builtins.elem "crates/macro_db_migrator" dirs) ''
-        mkdir -p "$out/crates/macro_db_client/migrations"
-        cp -rT ${macroDbMigrationsSrc} "$out/crates/macro_db_client/migrations"
-        chmod -R +w "$out/crates/macro_db_client/migrations"
+      compileTimeResourceOverlays = dirs: (pkgs.lib.optionalString (builtins.elem "crates/macro_db/macro_db_migrator" dirs) ''
+        mkdir -p "$out/crates/macro_db/macro_db_client/migrations"
+        cp -rT ${macroDbMigrationsSrc} "$out/crates/macro_db/macro_db_client/migrations"
+        chmod -R +w "$out/crates/macro_db/macro_db_client/migrations"
       '') + (pkgs.lib.optionalString (builtins.elem "crates/agent_git" dirs) ''
         mkdir -p "$out/packages"
         rm -rf "$out/packages/starter-agent"
