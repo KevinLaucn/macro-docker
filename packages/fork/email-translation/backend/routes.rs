@@ -9,7 +9,7 @@ use axum::{
     routing::post,
 };
 use futures::stream::{self, StreamExt};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
+use macro_authorization_inbound::{MacroAuthorizationExtractor, UserOrInternal};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;

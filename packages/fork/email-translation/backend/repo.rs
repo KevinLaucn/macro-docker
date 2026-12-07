@@ -1,14 +1,14 @@
 //! PostgreSQL persistence and permission-verified source loading for email translations.
 
 use crate::cognition::api::context::DcsEntityAccessService;
-use ai_tools::ToolEmailService;
+use agent_tools::ToolEmailService;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use email::domain::ports::EmailService as _;
-use entity_access::domain::models::{
+use email_core::ports::EmailService as _;
+use entity_access_core::models::{
     AccessLevel, EntityPermission, EntityType, ViewAccessLevel,
 };
-use entity_access::domain::ports::EntityAccessService as _;
+use entity_access_core::ports::EntityAccessService as _;
 use macro_user_id::user_id::MacroUserIdStr;
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, PgPool, types::Json};
