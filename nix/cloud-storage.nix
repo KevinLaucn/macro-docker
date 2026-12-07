@@ -398,7 +398,9 @@
           cp -rT ${readReceiptsBackendSrc} "$out/packages/fork/read-receipts/backend"
           mkdir -p "$out/packages/fork/email-translation/backend"
           cp -rT ${emailTranslationBackendSrc} "$out/packages/fork/email-translation/backend"
-          chmod -R +w "$out/packages/fork/self-host-health/backend" "$out/packages/fork/read-receipts/backend" "$out/packages/fork/email-translation/backend"
+          mkdir -p "$out/packages/starter-agent"
+          cp -rT ${starterAgentSrc} "$out/packages/starter-agent"
+          chmod -R +w "$out/packages/fork/self-host-health/backend" "$out/packages/fork/read-receipts/backend" "$out/packages/fork/email-translation/backend" "$out/packages/starter-agent"
           ${pkgs.lib.concatMapStrings (
             dir:
             if isFamilyRoot dir then
@@ -461,7 +463,9 @@
           cp -rT ${readReceiptsBackendSrc} "$out/packages/fork/read-receipts/backend"
           mkdir -p "$out/packages/fork/email-translation/backend"
           cp -rT ${emailTranslationBackendSrc} "$out/packages/fork/email-translation/backend"
-          chmod -R +w "$out/packages/fork/self-host-health/backend" "$out/packages/fork/read-receipts/backend" "$out/packages/fork/email-translation/backend"
+          mkdir -p "$out/packages/starter-agent"
+          cp -rT ${starterAgentSrc} "$out/packages/starter-agent"
+          chmod -R +w "$out/packages/fork/self-host-health/backend" "$out/packages/fork/read-receipts/backend" "$out/packages/fork/email-translation/backend" "$out/packages/starter-agent"
           ${pkgs.lib.optionalString (builtins.elem "crates/ai/teammates/agent_git/core" dirs) ''
             mkdir -p $out/packages
             rm -rf $out/packages/starter-agent
@@ -1415,7 +1419,6 @@
               toolchain.rustc
             ];
         } ''
-          set -x
           cargo metadata --manifest-path ${selfHostEmailSrc}/Cargo.toml --no-deps --offline --locked --format-version 1 > /dev/null
           test -f ${agentHarnessSrc}/packages/starter-agent/package.json
           test -f ${migratorSrc}/crates/macro_db/macro_db_migrator/src/lib.rs
