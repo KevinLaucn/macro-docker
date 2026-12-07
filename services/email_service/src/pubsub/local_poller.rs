@@ -1,5 +1,5 @@
 use crate::outbound::email_api::GmailApi;
-use email_api_client::domain::models::TokenFreshness;
+use email_api_client_core::models::TokenFreshness;
 use email_types::gmail::inbox_sync::{
     GmailMessagePayload, InboxSyncOperation, InboxSyncPubsubMessage,
 };
