@@ -316,6 +316,8 @@ customizations:
   - apps/web/src/features/email-compose/primitives/email-composer.ts
   - apps/web/src/features/email-compose/primitives/email-composer.test.ts
   - self-host/**
+  - services/agent_harness_service/src/config.rs
+  - services/agent_harness_service/src/config/**
   - docs/agent-guide/email.md
   - .github/workflows/self-host-images.yml
   - .github/workflows/upstream-sync-test-group.yml

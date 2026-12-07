@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,42 @@ class StandaloneReleaseTests(unittest.TestCase):
     def test_release_verifies_without_repository_checkout(self):
         result = self.verify()
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_release_requires_agent_runtime_configuration(self):
+        path = self.release / ".env.example"
+        original = path.read_text()
+        for key in ("TEAMMATES_OPERATOR_KEY", "TEAMMATE_RUNTIME_BUCKET"):
+            with self.subTest(key=key):
+                path.write_text("\n".join(line for line in original.splitlines() if not line.startswith(key + "=")))
+                result = self.verify()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(key, result.stderr)
+
+    def test_operator_key_backfill_preserves_existing_credentials(self):
+        script = self.release / "macroctl"
+        shutil.copy2(Path(__file__).parents[1] / "macroctl", script)
+        env_file = self.release / "deployment.env"
+        env_file.write_text("INTERNAL_API_KEY=existing-internal-key\n")
+        command = [
+            "bash", str(script), "generate-secrets",
+            "--domain", "macro.example.test",
+            "--acme-email", "admin@example.com",
+            "--smtp-host", "smtp.example.test",
+            "--macro-version", "test",
+        ]
+        env = {**os.environ, "ENV_FILE": str(env_file)}
+        result = subprocess.run(command, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        values = dict(line.split("=", 1) for line in env_file.read_text().splitlines() if line and not line.startswith("#") and "=" in line)
+        self.assertEqual(values["INTERNAL_API_KEY"], "existing-internal-key")
+        self.assertNotIn(values["TEAMMATES_OPERATOR_KEY"], ("", "REPLACE_ME", values["INTERNAL_API_KEY"]))
+        self.assertEqual(values["TEAMMATE_RUNTIME_BUCKET"], "local-teammate-runtime")
+
+        result = subprocess.run(command, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        preserved = dict(line.split("=", 1) for line in env_file.read_text().splitlines() if line and not line.startswith("#") and "=" in line)
+        self.assertEqual(preserved["TEAMMATES_OPERATOR_KEY"], values["TEAMMATES_OPERATOR_KEY"])
+        self.assertEqual(preserved["INTERNAL_API_KEY"], "existing-internal-key")
 
     def test_release_checks_its_own_environment_template(self):
         path = self.release / ".env.example"
