@@ -239,6 +239,12 @@
         name = "self-host-health-backend";
       };
 
+      notificationSmtpSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/notification-smtp;
+        filter = srcFilter;
+        name = "notification-smtp";
+      };
+
       readReceiptsServiceBackendSrc = pkgs.lib.cleanSourceWith {
         src = ../packages/fork/read-receipts/backend/service;
         filter = srcFilter;
@@ -283,6 +289,10 @@
         mkdir -p "$out/crates/macro_db/macro_db_client/migrations"
         cp -rT ${macroDbMigrationsSrc} "$out/crates/macro_db/macro_db_client/migrations"
         chmod -R +w "$out/crates/macro_db/macro_db_client/migrations"
+      '') + (pkgs.lib.optionalString (builtins.elem "services/notification_service" dirs) ''
+        mkdir -p "$out/packages/fork/notification-smtp"
+        cp -rT ${notificationSmtpSrc} "$out/packages/fork/notification-smtp"
+        chmod -R +w "$out/packages/fork/notification-smtp"
       '') + (pkgs.lib.optionalString (builtins.elem "crates/ai/teammates/agent_git/core" dirs) ''
         mkdir -p "$out/packages"
         rm -rf "$out/packages/starter-agent"
@@ -403,6 +413,8 @@
         mkdir -p "$out/packages/fork/self-host-health/backend"
         cp -rT ${selfHostHealthBackendSrc} "$out/packages/fork/self-host-health/backend"
         mkdir -p "$out/packages/fork/read-receipts/backend/service"
+        mkdir -p "$out/packages/fork/notification-smtp"
+        cp -rT ${notificationSmtpSrc} "$out/packages/fork/notification-smtp"
         cp -rT ${readReceiptsServiceBackendSrc} "$out/packages/fork/read-receipts/backend/service"
         mkdir -p "$out/packages/fork/read-receipts/backend/db"
         cp -rT ${readReceiptsDbBackendSrc} "$out/packages/fork/read-receipts/backend/db"

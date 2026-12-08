@@ -4,6 +4,21 @@ version: 1
 # Keep hooks small: marker + the expected one-line import/call/router/component
 # entry that connects upstream code to private feature modules.
 hooks:
+  - id: notification_smtp_module
+    customization: NOTIFICATION-SMTP-001
+    file: services/notification_service/src/main.rs
+    marker: "// PRIVATE-HOOK: notification_smtp:module"
+    expected: '#[path = "../../../packages/fork/notification-smtp/transport.rs"]'
+  - id: notification_smtp_transport
+    customization: NOTIFICATION-SMTP-001
+    file: services/notification_service/src/main.rs
+    marker: "// PRIVATE-HOOK: notification_smtp:transport"
+    expected: "let ses_client = notification_smtp::NotificationEmailService::from_env(ses_client)?;"
+  - id: notification_smtp_sender
+    customization: NOTIFICATION-SMTP-001
+    file: services/notification_service/src/main.rs
+    marker: "// PRIVATE-HOOK: notification_smtp:sender"
+    expected: "let sender_address = ses_client.sender_address(&crate::env::SENDER_ADDRESS);"
   - id: email_reply_dialog_draft_reply_condition
     customization: EMAIL-REPLY-DIALOG-001
     file: apps/web/src/features/block-email/component/useEmailThreadTools.tsx

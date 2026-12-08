@@ -60,6 +60,7 @@ FORK_BACKEND_PREFIX = "packages/fork/"
 
 # Direct fork backend path -> serviceName mappings
 FORK_BACKEND_DIRECT_MAP: list[tuple[str, str]] = [
+    ("packages/fork/notification-smtp", "notification-service"),
     ("packages/fork/inline-cid-images/backend", "email-service"),
     ("packages/fork/read-receipts/backend/service", "email-service"),
     ("packages/fork/self-host-health/backend", "authentication-service"),

@@ -19682,6 +19682,7 @@ dependencies = [
  "itertools 0.14.0",
  "last_online_tracker_core",
  "last_online_tracker_outbound",
+ "lettre",
  "macro_auth",
  "macro_authorization_core",
  "macro_authorization_inbound",

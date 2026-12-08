@@ -1,6 +1,27 @@
 ---
 version: 1
 customizations:
+- id: NOTIFICATION-SMTP-001
+  title: Deliver self-host notification mail through the configured SMTP relay
+  rationale: The notification composition uses SES directly and ignores SMTP_HOST.
+    Keep the upstream delivery policy and SES path while connecting self-host SMTP.
+    Retire when upstream supports the same SMTP configuration and message contract.
+  risk: high
+  paths:
+  - packages/fork/notification-smtp/**
+  - services/notification_service/src/main.rs
+  - services/notification_service/Cargo.toml
+  - crates/notifications/notification/outbound/src/email.rs
+  - crates/notifications/notification/core/src/service/egress.rs
+  - nix/cloud-storage.nix
+  - self-host/.env.example
+  - self-host/scripts/affected-services.py
+  owned_paths:
+  - services/notification_service/src/main.rs
+  - services/notification_service/Cargo.toml
+  tests:
+  - conventions
+  - email-rust
 - id: BROWSER-RUNTIME-COMPAT-001
   title: Preserve browser runtime and configured AI provider availability
   rationale: User-requested blocker patches for bounded AI titles, malformed keyboard

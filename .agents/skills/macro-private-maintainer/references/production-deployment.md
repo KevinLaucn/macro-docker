@@ -63,6 +63,16 @@
 
 ### LocalStack SQS 持久化
 
+通知服务通过 `packages/fork/notification-smtp/transport.rs` 使用 `SMTP_HOST` 指定的
+relay，支持 STARTTLS、隐式 TLS 和 IP 白名单免认证；未设置 SMTP 时保留上游 SES。
+上游通知服务直接使用 SESv2，不能依靠 `SMTP_HOST` 让未适配的旧镜像切换 SMTP，
+也不能把通知邮件交给不支持 SESv2 的 LocalStack。验收须确认 relay 接受邮件、
+通知队列消息成功删除且不再出现 SESv2 501。
+
+上游 #10914 已删除 AI projections 生产者和消费者，并明确要求发布后清空、删除
+`ai-projection-queue`。升级后核对不再有旧服务运行，再通过 SQS DeleteQueue 删除
+该废弃队列及其历史领取记录；不要清空其他业务队列或手工编辑 jsonpickle 引用。
+
 `reconcile-localstack.sh` 同时绑定 `static-file-storage` 的 ObjectCreated 事件到
 `static-file-s3-event-notification-queue`；上传验收必须检查元数据 `is_uploaded=true`，
 仅验证 S3 PUT/GET 成功无法证明上传通知正常。

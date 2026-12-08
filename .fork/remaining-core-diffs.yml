@@ -1348,6 +1348,19 @@ diffs:
   - EMAIL-SELFHOST-001
   hooks: []
   override: false
+- file: services/notification_service/Cargo.toml
+  owners:
+  - NOTIFICATION-SMTP-001
+  hooks: []
+  override: false
+- file: services/notification_service/src/main.rs
+  owners:
+  - NOTIFICATION-SMTP-001
+  hooks:
+  - notification_smtp_module
+  - notification_smtp_sender
+  - notification_smtp_transport
+  override: false
 - file: sgconfig.yml
   owners:
   - I18N-ZH-CN-001

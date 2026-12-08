@@ -22,7 +22,12 @@ default = ["push_notification_event_handler"]
 local_queue = []
 push_notification_event_handler = []
 
+[[test]]
+name = "notification_smtp"
+path = "../../packages/fork/notification-smtp/transport.rs"
+
 [dependencies]
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
 channels_outbound = { workspace = true, default-features = true }
 anyhow = { workspace = true }
 aws-sdk-secretsmanager = { workspace = true }
