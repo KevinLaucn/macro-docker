@@ -45,7 +45,7 @@ macro_rules! define_attachment_filters {
         pub const ATTACHMENT_MIME_TYPE_FILTERS_WITH_MEDIA: &str = concat!(
             "\n    a.reference_url IS NULL AND (a.mime_type LIKE '", $first_media_prefix, "%'",
             $(" OR a.mime_type LIKE '", $media_prefix, "%'",)*
-            ")\n",
+            " OR (a.mime_type = 'application/octet-stream' AND (a.content_id IS NOT NULL OR UPPER(SUBSTRING(a.filename FROM '\\.([^.]+)$')) IN ('PNG', 'JPG', 'JPEG', 'GIF', 'WEBP', 'BMP', 'ICO', 'TIFF', 'TIF', 'HEIC', 'HEIF', 'AVIF'))))\n",
         );
     };
 }
@@ -92,6 +92,32 @@ pub fn attachment_is_media(mime_type: &str) -> bool {
     MEDIA_MIME_PREFIXES
         .iter()
         .any(|prefix| mime_type.starts_with(prefix))
+}
+
+const OCTET_STREAM_IMAGE_EXTENSIONS: &[&str] = &[
+    "PNG", "JPG", "JPEG", "GIF", "WEBP", "BMP", "ICO", "TIFF", "TIF", "HEIC", "HEIF", "AVIF",
+];
+
+/// Returns whether an `application/octet-stream` attachment is an inline CID
+/// image or carries an image filename extension (e.g. QQMail/Foxmail inline PNGs).
+pub fn attachment_is_cid_or_octet_image(
+    mime_type: &str,
+    filename: Option<&str>,
+    content_id: Option<&str>,
+) -> bool {
+    if !mime_type.eq_ignore_ascii_case("application/octet-stream") {
+        return false;
+    }
+    if content_id.is_some_and(|cid| !cid.trim().is_empty()) {
+        return true;
+    }
+    filename
+        .and_then(|name| name.rsplit_once('.'))
+        .is_some_and(|(_, ext)| {
+            OCTET_STREAM_IMAGE_EXTENSIONS
+                .iter()
+                .any(|allowed| ext.eq_ignore_ascii_case(allowed))
+        })
 }
 
 macro_rules! define_attachment_whitelist {

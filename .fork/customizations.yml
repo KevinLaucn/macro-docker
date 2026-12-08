@@ -910,6 +910,10 @@ customizations:
   - services/email_service/src/outbound/scheduled_delivery.rs
   - services/email_service/src/features/mod.rs
   - services/email_service/src/api/email/messages.rs
+  - services/email_service/src/outbound/inbox_lifecycle/inbox_sync/import_effects.rs
+  - services/email_service/src/util/upload_attachment.rs
+  - crates/email/email_db_client/src/attachments/provider/upload_filters.rs
+  - crates/email/email_db_client/src/attachments/provider/upload_filters/test.rs
   - apps/web/src/features/email-message/views/email-message-body.tsx
   - apps/web/src/features/email-message/primitives/email-message-body.ts
   - apps/web/src/features/email-message/rendering-adapter.ts
@@ -922,6 +926,10 @@ customizations:
   - services/email_service/src/util/gmail/send.rs
   - services/email_service/src/outbound/scheduled_delivery.rs
   - services/email_service/src/api/email/messages.rs
+  - services/email_service/src/outbound/inbox_lifecycle/inbox_sync/import_effects.rs
+  - services/email_service/src/util/upload_attachment.rs
+  - crates/email/email_db_client/src/attachments/provider/upload_filters.rs
+  - crates/email/email_db_client/src/attachments/provider/upload_filters/test.rs
   - apps/web/src/features/email-message/views/email-message-body.tsx
   - apps/web/src/features/email-message/primitives/email-message-body.ts
   - apps/web/src/features/email-message/rendering-adapter.ts

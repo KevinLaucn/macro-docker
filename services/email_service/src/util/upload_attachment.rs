@@ -150,6 +150,41 @@ pub async fn store_attachment(
     }
 }
 
+fn resolve_media_mime_type(
+    mime_type: &str,
+    filename: Option<&str>,
+    data: &[u8],
+) -> Option<String> {
+    if mime_type.starts_with("image/") || mime_type.starts_with("video/") {
+        return Some(mime_type.to_string());
+    }
+    if !mime_type.eq_ignore_ascii_case("application/octet-stream") {
+        return None;
+    }
+    if let Ok((detected, _)) =
+        crate::util::gmail::send::inline_cid_images::sfs::detect_image_format(data)
+    {
+        return Some(detected.to_string());
+    }
+    let ext = filename
+        .and_then(|name| name.rsplit_once('.'))
+        .map(|(_, ext)| ext.trim().to_ascii_lowercase())?;
+    let inferred = match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "tif" | "tiff" => "image/tiff",
+        "heic" => "image/heic",
+        "heif" => "image/heif",
+        "avif" => "image/avif",
+        _ => return None,
+    };
+    Some(inferred.to_string())
+}
+
 /// Uploads an image or video attachment to SFS.
 #[tracing::instrument(
     skip(ctx, args, attachment_data),
@@ -162,10 +197,24 @@ async fn upload_media_attachment(
     attachment_data: Vec<u8>,
     mime_type: String,
 ) -> Result<String, UploadAttachmentError> {
+    let resolved_mime = resolve_media_mime_type(
+        &mime_type,
+        args.attachment_metadata.filename.as_deref(),
+        &attachment_data,
+    );
+    let Some(effective_mime) = resolved_mime else {
+        tracing::debug!(
+            attachment_id = %args.attachment_metadata.attachment_db_id,
+            raw_mime = %mime_type,
+            "skipping SFS media upload for non-image octet-stream attachment"
+        );
+        return Ok(String::new());
+    };
+
     // Upload to SFS
     let sfs_response = ctx
         .sfs_client
-        .put_file_with_bytes("a", bytes::Bytes::from(attachment_data), mime_type)
+        .put_file_with_bytes("a", bytes::Bytes::from(attachment_data), effective_mime)
         .await
         .map_err(|e| UploadAttachmentError::SfsUploadFailed(e.to_string()))?;
 

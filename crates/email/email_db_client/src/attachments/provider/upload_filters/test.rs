@@ -18,7 +18,7 @@ const DOCUMENT_FILTER: &str = r#"
 "#;
 
 const MEDIA_FILTER: &str = r#"
-    a.reference_url IS NULL AND (a.mime_type LIKE 'image/%' OR a.mime_type LIKE 'video/%')
+    a.reference_url IS NULL AND (a.mime_type LIKE 'image/%' OR a.mime_type LIKE 'video/%' OR (a.mime_type = 'application/octet-stream' AND (a.content_id IS NOT NULL OR UPPER(SUBSTRING(a.filename FROM '\.([^.]+)$')) IN ('PNG', 'JPG', 'JPEG', 'GIF', 'WEBP', 'BMP', 'ICO', 'TIFF', 'TIF', 'HEIC', 'HEIF', 'AVIF'))))
 "#;
 
 #[test]
@@ -120,6 +120,35 @@ fn media_filter_is_case_sensitive_and_rejects_other_types() {
     assert!(!attachment_is_media("VIDEO/mp4"));
     assert!(!attachment_is_media("application/pdf"));
     assert!(!attachment_is_media("text/plain"));
+}
+
+#[test]
+fn octet_stream_inline_cid_and_image_extensions_are_detected() {
+    assert!(attachment_is_cid_or_octet_image(
+        "application/octet-stream",
+        Some("D7050539.png"),
+        Some("<D7050539@example.com>"),
+    ));
+    assert!(attachment_is_cid_or_octet_image(
+        "application/octet-stream",
+        Some("screenshot.JPG"),
+        None,
+    ));
+    assert!(attachment_is_cid_or_octet_image(
+        "application/octet-stream",
+        Some("inline-blob"),
+        Some("<cid-only@example.com>"),
+    ));
+    assert!(!attachment_is_cid_or_octet_image(
+        "application/octet-stream",
+        Some("archive.zip"),
+        None,
+    ));
+    assert!(!attachment_is_cid_or_octet_image(
+        "application/pdf",
+        Some("doc.pdf"),
+        None,
+    ));
 }
 
 #[test]
