@@ -101,6 +101,8 @@ export function createEmailMessageBody(
     const body = prepared();
     const attachments = content().attachments;
     const host = document.createElement('div');
+    // PRIVATE-HOOK: inline_cid_images:shadow-host-message-id
+    if (props.message.db_id) host.dataset.messageId = props.message.db_id;
     // Keep the renderer at pane width so wide designed email scrolls within it.
     host.style.minWidth = '0';
     host.style.width = '100%';

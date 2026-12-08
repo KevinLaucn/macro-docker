@@ -20,3 +20,10 @@ export {
   type EmailImageSourceButtonProps,
   EmailImageSourceMenuItem,
 } from './EmailImageSourceButton';
+export {
+  attachCidRepairFallback,
+  preserveOriginalCidAttributes,
+  repairCidImage,
+  type RepairCidImageParams,
+  type RepairCidImageResponse,
+} from './repair-cid';

@@ -894,6 +894,48 @@ hooks:
     context:
       - "EmailImageSourceButton,"
       - "EmailImageSourceMenuItem,"
+  - id: inline_cid_images_module
+    customization: INLINE-CID-IMAGES-001
+    file: services/email_service/src/features/mod.rs
+    marker: "// PRIVATE-HOOK: inline_cid_images:module"
+    expected: "#[path = \"../../../../packages/fork/inline-cid-images/backend/repair.rs\"]"
+    context:
+      - "pub mod inline_cid_images;"
+  - id: inline_cid_images_messages_router
+    customization: INLINE-CID-IMAGES-001
+    file: services/email_service/src/api/email/messages.rs
+    marker: "// PRIVATE-HOOK: inline_cid_images:messages_router"
+    expected: ".merge(crate::features::inline_cid_images::messages_router())"
+    context:
+      - ".merge(crate::features::read_receipts::messages_router())"
+  - id: inline_cid_images_shadow_host_message_id
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/primitives/email-message-body.ts
+    marker: "// PRIVATE-HOOK: inline_cid_images:shadow-host-message-id"
+    expected: "if (props.message.db_id) host.dataset.messageId = props.message.db_id;"
+    context:
+      - "const host = document.createElement('div');"
+  - id: inline_cid_images_repair_fallback_import
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/rendering-adapter.ts
+    marker: "// PRIVATE-HOOK: inline_cid_images:repair-import"
+    expected: "import { attachCidRepairFallback, preserveOriginalCidAttributes } from '@macro/inline-cid-images';"
+    context:
+      - "import { fetchImagesViaPlatform, resolveCidImages } from './image-adapter';"
+  - id: inline_cid_images_repair_preserve
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/rendering-adapter.ts
+    marker: "// PRIVATE-HOOK: inline_cid_images:repair-preserve"
+    expected: "preserveOriginalCidAttributes(root);"
+    context:
+      - "resolveCidImages(root, attachments);"
+  - id: inline_cid_images_repair_fallback
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/rendering-adapter.ts
+    marker: "// PRIVATE-HOOK: inline_cid_images:repair-call"
+    expected: "attachCidRepairFallback(root, root.host instanceof HTMLElement ? root.host.dataset.messageId : undefined, attachments, blobUrls, isDisposed);"
+    context:
+      - "resolveCidImages(root, attachments);"
   - id: email_reply_subject_feature_flag
     customization: EMAIL-REPLY-SUBJECT-001
     file: apps/web/src/lib/core/constant/featureFlags.ts

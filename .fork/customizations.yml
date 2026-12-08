@@ -869,7 +869,11 @@ customizations:
   - packages/fork/inline-cid-images/**
   - services/email_service/src/util/gmail/send.rs
   - services/email_service/src/outbound/scheduled_delivery.rs
+  - services/email_service/src/features/mod.rs
+  - services/email_service/src/api/email/messages.rs
   - apps/web/src/features/email-message/views/email-message-body.tsx
+  - apps/web/src/features/email-message/primitives/email-message-body.ts
+  - apps/web/src/features/email-message/rendering-adapter.ts
   - apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MarkdownImage.tsx
   - apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MediaButtons.tsx
   - apps/web/tsconfig.json
@@ -878,7 +882,10 @@ customizations:
   owned_paths:
   - services/email_service/src/util/gmail/send.rs
   - services/email_service/src/outbound/scheduled_delivery.rs
+  - services/email_service/src/api/email/messages.rs
   - apps/web/src/features/email-message/views/email-message-body.tsx
+  - apps/web/src/features/email-message/primitives/email-message-body.ts
+  - apps/web/src/features/email-message/rendering-adapter.ts
   - apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MarkdownImage.tsx
   - apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MediaButtons.tsx
   - apps/web/tsconfig.json

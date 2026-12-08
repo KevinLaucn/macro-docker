@@ -7,6 +7,8 @@ import { interceptMailtoLinks } from '@core/util/interceptMailtoLinks';
 import type { EmailRenderingContextValue } from './context/email-rendering-context';
 import { readReceiptPixelPrefixes } from './core/read-receipt';
 import { fetchImagesViaPlatform, resolveCidImages } from './image-adapter';
+// PRIVATE-HOOK: inline_cid_images:repair-import
+import { attachCidRepairFallback, preserveOriginalCidAttributes } from '@macro/inline-cid-images';
 import { createEmailTheme } from './theme';
 
 function proxyEmailImageUrl(url: string): string {
@@ -50,7 +52,11 @@ export function createEmailRenderingContext(): EmailRenderingContextValue {
         for (const url of blobUrls) URL.revokeObjectURL(url);
       });
       if (isDisposed()) return;
+      // PRIVATE-HOOK: inline_cid_images:repair-preserve
+      preserveOriginalCidAttributes(root);
       resolveCidImages(root, attachments);
+      // PRIVATE-HOOK: inline_cid_images:repair-call
+      attachCidRepairFallback(root, root.host instanceof HTMLElement ? root.host.dataset.messageId : undefined, attachments, blobUrls, isDisposed);
       if (isDisposed()) return;
       await fetchImagesViaPlatform(root, blobUrls, isDisposed);
     },

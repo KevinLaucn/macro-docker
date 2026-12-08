@@ -1,13 +1,18 @@
 import { t } from '@macro/i18n';
 import { Button, cn, Dialog, Dropdown } from '@ui';
-import { createMemo, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, Show } from 'solid-js';
 import {
   analyzeEmailImageSource,
   type EmailImageSourceAnalysis,
   type EmailImageSourceKind,
   type EmailImageSourceTone,
+  normalizeContentId,
 } from './analyzer';
-import { useEmailImageSourceContext } from './context';
+import {
+  type EmailImageSourceMessage,
+  useEmailImageSourceContext,
+} from './context';
+import { repairCidImage } from './repair-cid';
 
 function InfoIcon(props: { class?: string }) {
   return (
@@ -107,8 +112,62 @@ function renderSourceIcon(kind: EmailImageSourceKind, tone: EmailImageSourceTone
 
 export function EmailImageSourceDialog(props: {
   analysis: EmailImageSourceAnalysis | null;
+  message?: EmailImageSourceMessage | null;
+  onRepaired?: (analysis: EmailImageSourceAnalysis) => void;
   onClose: () => void;
 }) {
+  const [repairing, setRepairing] = createSignal(false);
+  const [repairError, setRepairError] = createSignal<string | null>(null);
+  const [repairSuccess, setRepairSuccess] = createSignal(false);
+
+  createEffect(() => {
+    props.analysis;
+    setRepairing(false);
+    setRepairError(null);
+    setRepairSuccess(false);
+  });
+
+  const canRepairCid = (current: EmailImageSourceAnalysis) =>
+    current.kind === 'cid' &&
+    Boolean(current.originalRef) &&
+    Boolean(props.message?.db_id);
+
+  const handleRepair = async (current: EmailImageSourceAnalysis) => {
+    const messageId = props.message?.db_id;
+    const rawCid = current.originalRef;
+    if (!messageId || !rawCid || repairing()) return;
+
+    const cleanCid = normalizeContentId(rawCid);
+    const matchedAttachment = props.message?.attachments?.find(
+      (att) =>
+        att.content_id &&
+        normalizeContentId(att.content_id).toLowerCase() ===
+          cleanCid.toLowerCase()
+    ) as { db_id?: string; id?: string } | undefined;
+
+    setRepairing(true);
+    setRepairError(null);
+    setRepairSuccess(false);
+    try {
+      const result = await repairCidImage(messageId, {
+        attachmentId: matchedAttachment?.db_id ?? matchedAttachment?.id,
+        contentId: cleanCid,
+      });
+      setRepairSuccess(true);
+      props.onRepaired?.({
+        ...current,
+        currentLoadSource: result.sfsUrl,
+        sfsBackupUrl: result.sfsUrl,
+      });
+    } catch (error) {
+      setRepairError(
+        error instanceof Error ? error.message : '修复失败，请稍后重试'
+      );
+    } finally {
+      setRepairing(false);
+    }
+  };
+
   return (
     <Show when={props.analysis}>
       {(current) => (
@@ -187,6 +246,32 @@ export function EmailImageSourceDialog(props: {
                 </dd>
               </div>
             </dl>
+
+            <Show when={canRepairCid(current())}>
+              <div class="flex flex-col gap-2 border-t border-border pt-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs text-ink-muted">
+                    若图片显示异常，可从原邮箱重新拉取并生成新 SFS 地址
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={repairing()}
+                    onClick={() => void handleRepair(current())}
+                  >
+                    {repairing() ? '修复中...' : '修复图片'}
+                  </Button>
+                </div>
+                <Show when={repairSuccess()}>
+                  <p class="text-xs text-emerald-600">
+                    图片已从原邮箱重新拉取并更新 SFS 地址
+                  </p>
+                </Show>
+                <Show when={repairError()}>
+                  {(err) => <p class="text-xs text-red-600">{err()}</p>}
+                </Show>
+              </div>
+            </Show>
           </div>
         </Dialog>
       )}

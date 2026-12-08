@@ -262,18 +262,24 @@ diffs:
   owners:
   - EMAIL-SELFHOST-001
   - EMAIL-TRANSLATION-001
+  - INLINE-CID-IMAGES-001
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_strip_sent_render_pixel
   - email_read_receipts_strip_sent_render_pixel_import
   - email_translation_body_props
   - email_translation_body_render_source
+  - inline_cid_images_shadow_host_message_id
   override: false
 - file: apps/web/src/features/email-message/rendering-adapter.ts
   owners:
   - EMAIL-SELFHOST-001
+  - INLINE-CID-IMAGES-001
   - SELFHOST-MEDIA-001
   hooks:
+  - inline_cid_images_repair_fallback
+  - inline_cid_images_repair_fallback_import
+  - inline_cid_images_repair_preserve
   - self_host_media_bypass_image_proxy
   override: false
 - file: apps/web/src/features/email-message/views/email-message-body.tsx
@@ -1200,9 +1206,11 @@ diffs:
 - file: services/email_service/src/api/email/messages.rs
   owners:
   - EMAIL-SELFHOST-001
+  - INLINE-CID-IMAGES-001
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_messages_router
+  - inline_cid_images_messages_router
   override: false
 - file: services/email_service/src/api/email/settings.rs
   owners:

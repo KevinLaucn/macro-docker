@@ -18,6 +18,7 @@ export interface EmailImageSourceAttachment {
 }
 
 export interface EmailImageSourceMessage {
+  db_id?: string | null;
   body_html_sanitized?: string | null;
   body_replyless?: string | null;
   attachments?: EmailImageSourceAttachment[] | null;
@@ -26,6 +27,7 @@ export interface EmailImageSourceMessage {
 export interface EmailImageSourceContextValue {
   message: Accessor<EmailImageSourceMessage | null | undefined>;
   openInspector: (analysis: EmailImageSourceAnalysis) => void;
+  updateActiveAnalysis: (analysis: EmailImageSourceAnalysis) => void;
 }
 
 const EmailImageSourceContext = createContext<
@@ -47,11 +49,14 @@ export const EmailImageSourceProvider: ParentComponent<
       value={{
         message: props.message,
         openInspector: (analysis) => setActiveAnalysis(analysis),
+        updateActiveAnalysis: (analysis) => setActiveAnalysis(analysis),
       }}
     >
       {props.children}
       <EmailImageSourceDialog
         analysis={activeAnalysis()}
+        message={props.message()}
+        onRepaired={(analysis) => setActiveAnalysis(analysis)}
         onClose={() => setActiveAnalysis(null)}
       />
     </EmailImageSourceContext.Provider>
