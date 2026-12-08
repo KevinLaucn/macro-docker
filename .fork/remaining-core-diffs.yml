@@ -932,6 +932,12 @@ diffs:
   - AUTH-SELFHOST-001
   hooks: []
   override: false
+- file: services/authentication_service/src/api/link/outlook.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_imap_connections_env
+  override: false
 - file: services/authentication_service/src/api/login/sso.rs
   owners:
   - AUTH-SELFHOST-001
@@ -1046,6 +1052,12 @@ diffs:
   owners:
   - EMAIL-SELFHOST-001
   hooks: []
+  override: false
+- file: services/email_service/src/outbound/imap_connection.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_imap_enrollment_env
   override: false
 - file: services/email_service/src/outbound/scheduled_delivery.rs
   owners:

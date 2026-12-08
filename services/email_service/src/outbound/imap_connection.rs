@@ -873,7 +873,11 @@ pub struct ImapEnrollment(pub Option<feature_flags_outbound::posthog::PostHogFea
 impl ImapConnectionEnrollment for ImapEnrollment {
     async fn enabled(&self, actor: &MacroUserIdStr<'_>) -> bool {
         use feature_flags_core::FeatureFlags;
-        let Some(flags) = &self.0 else { return false };
+        // PRIVATE-HOOK: self_host_health:imap-enrollment-env
+        let Some(flags) = &self.0 else {
+            return std::env::var("ENABLE_IMAP_CONNECTIONS")
+                .is_ok_and(|v| v.eq_ignore_ascii_case("true"));
+        };
         flags
             .load(actor)
             .await

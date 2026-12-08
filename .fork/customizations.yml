@@ -253,6 +253,8 @@ customizations:
   - packages/fork/self-host-health/**
   - services/authentication_service/src/api.rs
   - services/authentication_service/src/lib.rs
+  - services/authentication_service/src/api/link/outlook.rs
+  - services/email_service/src/outbound/imap_connection.rs
   - services/authentication_service/src/server.rs
   - services/document_storage_service/src/api/internal.rs
   - services/document_storage_service/src/service/s3.rs
@@ -278,6 +280,8 @@ customizations:
   - apps/web/src/lib/service-clients/service-auth/client.ts
   - services/authentication_service/src/api.rs
   - services/authentication_service/src/lib.rs
+  - services/authentication_service/src/api/link/outlook.rs
+  - services/email_service/src/outbound/imap_connection.rs
   - services/authentication_service/src/server.rs
   - services/document_storage_service/src/api/internal.rs
   - services/document_storage_service/src/service/s3.rs

@@ -739,7 +739,6 @@ export const createAppViteConfig = (): UserConfigFn => {
             '/features/scheduling/views/settings-view.tsx',
             '/features/scheduling/components/owner-badge.tsx',
             '/features/settings/email-settings.tsx',
-            '/features/settings/components/signature-form.tsx',
             '/features/settings/Email.tsx',
             '/features/settings/SignatureEditor.tsx',
             '/features/auth/CalendarPermissionPrompt.tsx',

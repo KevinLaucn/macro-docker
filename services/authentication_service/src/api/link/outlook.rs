@@ -289,7 +289,9 @@ async fn connection_providers(
                     .is_ok_and(|snapshot| {
                         snapshot.is_enabled(email_types::service::link::IMAP_CONNECTIONS_FLAG)
                     }),
-                None => false,
+                // PRIVATE-HOOK: self_host_health:imap-connections-env
+                None => std::env::var("ENABLE_IMAP_CONNECTIONS")
+                    .is_ok_and(|v| v.eq_ignore_ascii_case("true")),
             }
         }
     );
