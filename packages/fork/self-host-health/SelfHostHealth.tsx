@@ -609,7 +609,7 @@ export function SelfHostHealth() {
       {/* Check Items List */}
       <SettingsSection
         title={t('业务契约与微服务探针')}
-        description={t('覆盖身份源、数据库外键一致性、Gmail、像素追踪与 DSS')}
+        description={t('覆盖身份源、数据库外键一致性、Gmail、消息队列与 DSS')}
       >
         <SettingsCard>
           <Show

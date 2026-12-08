@@ -63,10 +63,7 @@ pub async fn run_all_probes(context: &ApiContext, macro_user_id: &str) -> SelfHo
     // then never finalized.
     checks.push(probe_backfill_completion(context, macro_user_id).await);
 
-    // 5. Read Receipts Tracking Pixel Endpoint
-    checks.push(probe_read_receipts_pixel(context).await);
-
-    // 6. Document Storage Service (DSS)
+    // 5. Document Storage Service (DSS)
     checks.push(probe_dss_service(context).await);
 
     // Calculate overall status
@@ -750,103 +747,6 @@ async fn fetch_gmail_profile(access_token: &str) -> Result<GmailProfile, String>
         .map_err(|err| format!("{err}"))
 }
 
-async fn probe_read_receipts_pixel(_context: &ApiContext) -> HealthCheckItem {
-    let start = Instant::now();
-    let email_url = match self_host_public_email_url() {
-        Ok(url) => url,
-        Err(message) => {
-            return HealthCheckItem {
-                id: "read_receipts_pixel".to_string(),
-                name: "邮件打开追踪像素端点 (Read Receipts)".to_string(),
-                category: CheckCategory::ReadReceipts,
-                status: HealthStatus::Critical,
-                message,
-                details: None,
-                remediation_hint: Some(
-                    "请配置 EMAIL_SERVICE_PUBLIC_URL 指向自托管公网 email-service 入口。"
-                        .to_string(),
-                ),
-                duration_ms: start.elapsed().as_millis() as u64,
-            };
-        }
-    };
-    let probe_url = format!(
-        "{}/t/o/00000000-0000-0000-0000-000000000000",
-        email_url.trim_end_matches('/')
-    );
-
-    let client = reqwest::Client::builder()
-        .timeout(PROBE_TIMEOUT)
-        .build()
-        .unwrap_or_default();
-
-    let res = client.get(&probe_url).send().await;
-    let duration_ms = start.elapsed().as_millis() as u64;
-
-    match res {
-        Ok(resp) => {
-            let status = resp.status();
-            let content_type = resp
-                .headers()
-                .get(reqwest::header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or("")
-                .to_string();
-
-            if status == reqwest::StatusCode::OK && content_type.contains("image/gif") {
-                HealthCheckItem {
-                    id: "read_receipts_pixel".to_string(),
-                    name: "邮件打开追踪像素端点 (Read Receipts)".to_string(),
-                    category: CheckCategory::ReadReceipts,
-                    status: HealthStatus::Ok,
-                    message: "追踪像素公共端点响应正常 (200 image/gif)".to_string(),
-                    details: None,
-                    remediation_hint: None,
-                    duration_ms,
-                }
-            } else if status == reqwest::StatusCode::NOT_FOUND {
-                HealthCheckItem {
-                    id: "read_receipts_pixel".to_string(),
-                    name: "邮件打开追踪像素端点 (Read Receipts)".to_string(),
-                    category: CheckCategory::ReadReceipts,
-                    status: HealthStatus::Critical,
-                    message: format!("端点返回 404 Not Found (探测路径: {probe_url})"),
-                    details: Some("email-service 路由未挂载或反向代理路径重写缺失。".to_string()),
-                    remediation_hint: Some(
-                        "检查 Caddy / Nginx 反向代理是否将 /t/o/* 正确转发至 email-service。"
-                            .to_string(),
-                    ),
-                    duration_ms,
-                }
-            } else {
-                HealthCheckItem {
-                    id: "read_receipts_pixel".to_string(),
-                    name: "邮件打开追踪像素端点 (Read Receipts)".to_string(),
-                    category: CheckCategory::ReadReceipts,
-                    status: HealthStatus::Critical,
-                    message: format!(
-                        "端点返回异常状态: {} (Content-Type: {})",
-                        status, content_type
-                    ),
-                    details: Some(format!("URL: {probe_url}")),
-                    remediation_hint: Some("像素追踪端点应允许免鉴权匿名 GET 请求。".to_string()),
-                    duration_ms,
-                }
-            }
-        }
-        Err(err) => HealthCheckItem {
-            id: "read_receipts_pixel".to_string(),
-            name: "邮件打开追踪像素端点 (Read Receipts)".to_string(),
-            category: CheckCategory::ReadReceipts,
-            status: HealthStatus::Critical,
-            message: format!("像素端点网络不可达: {err}"),
-            details: Some(format!("URL: {probe_url}")),
-            remediation_hint: Some("检查 email-service 运行状态及内部网络解析。".to_string()),
-            duration_ms,
-        },
-    }
-}
-
 async fn probe_queues(context: &ApiContext) -> HealthCheckItem {
     let start = Instant::now();
     let queues = [
@@ -1271,14 +1171,6 @@ fn resolve_document_storage_service_auth_key(value: Option<String>) -> Result<St
     value
         .filter(|key| !key.trim().is_empty())
         .ok_or_else(|| "DOCUMENT_STORAGE_SERVICE_AUTH_KEY 未配置".to_string())
-}
-
-fn self_host_public_email_url() -> Result<String, String> {
-    if let Some(url) = macro_env_var::maybe_read_env("EMAIL_SERVICE_PUBLIC_URL") {
-        return validate_self_host_service_url(url);
-    }
-
-    Err("缺少 EMAIL_SERVICE_PUBLIC_URL，无法验证生产公网像素追踪入口".to_string())
 }
 
 fn self_host_service_url(url: Result<String, impl std::fmt::Display>) -> Result<String, String> {
