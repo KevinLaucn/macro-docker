@@ -6,12 +6,16 @@ PR not opened; assign its numbered postmortem path when opened.
 
 Scheduled delivery added the official tracking pixel before the fork cleanup,
 which removed both legacy and official pixels. Only the fork pixel survived.
+Official composition also used the internal service URL override instead of the
+self-hosted public pixel URL, making an intact official pixel unreachable.
 
 ## Fix
 
 Run fork cleanup and injection before official tracking. Historical pixels are
 still removed; the official service appends the current delivery's pixel last.
 Retire the fork tracking after validating the official flow in production.
+Use `EMAIL_SERVICE_PUBLIC_URL` for official pixels when configured; preserve the
+official service URL resolution otherwise.
 
 ## Prior art
 

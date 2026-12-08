@@ -1037,6 +1037,12 @@ diffs:
   hooks:
   - email_selfhost_local_poller_gate
   override: false
+- file: services/email_service/src/composition.rs
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_public_pixel_base
+  override: false
 - file: services/email_service/src/config.rs
   owners:
   - EMAIL-SELFHOST-001

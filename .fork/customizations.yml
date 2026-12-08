@@ -118,6 +118,7 @@ customizations:
   paths:
   - packages/fork/read-receipts/**
   - services/email_service/src/outbound/**
+  - services/email_service/src/composition.rs
   - services/email_service/src/util/gmail/**
   - services/email_service/src/api.rs
   - services/email_service/src/api/email/messages.rs
@@ -171,6 +172,7 @@ customizations:
   - services/email_service/src/api/email/settings.rs
   - services/email_service/src/lib.rs
   - services/email_service/src/outbound/scheduled_delivery.rs
+  - services/email_service/src/composition.rs
   - services/email_service/src/util/gmail/send.rs
   - apps/web/src/features/email-compose/primitives/prepare-email-body.test.ts
   tests:

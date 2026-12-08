@@ -217,6 +217,11 @@ hooks:
     expected: "attach_open_tracking_pixel(&self.db, &mut outgoing).await;"
     context:
       - "Clean quoted tracking pixels before creating this delivery's official"
+  - id: email_read_receipts_public_pixel_base
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/composition.rs
+    marker: "// PRIVATE-HOOK: read_receipts:public-pixel-base"
+    expected: "let base = match macro_env_var::maybe_read_env(\"EMAIL_SERVICE_PUBLIC_URL\")"
   - id: email_read_receipts_public_router
     customization: READ-RECEIPTS-001
     file: services/email_service/src/api.rs
