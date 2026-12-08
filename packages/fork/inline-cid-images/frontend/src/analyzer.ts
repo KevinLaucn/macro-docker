@@ -113,20 +113,26 @@ function isSfsUrl(rawUrl: string): boolean {
   const unwrapped = unwrapImageProxyUrl(rawUrl);
   if (!unwrapped) return false;
   try {
-    const parsed = new URL(unwrapped);
+    const parsed = new URL(unwrapped, 'https://placeholder.local');
     const host = parsed.hostname.toLowerCase();
     const path = parsed.pathname.toLowerCase();
     return (
       host.startsWith('sfs.') ||
       host.includes('.sfs.') ||
-      host.includes('static-files') ||
+      host.includes('static-file') ||
       path.includes('/sfs/') ||
+      path.includes('/static-file/file/') ||
       path.includes('/static-files/') ||
+      /^\/file\/[0-9a-f-]{32,36}$/i.test(path) ||
       parsed.searchParams.has('sfs_id')
     );
   } catch {
     const lower = unwrapped.toLowerCase();
-    return lower.includes('/sfs/') || lower.includes('/static-files/');
+    return (
+      lower.includes('/sfs/') ||
+      lower.includes('/static-file/file/') ||
+      lower.includes('/static-files/')
+    );
   }
 }
 

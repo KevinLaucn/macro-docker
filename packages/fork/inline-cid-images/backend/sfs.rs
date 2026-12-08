@@ -39,15 +39,27 @@ pub fn detect_image_format(bytes: &[u8]) -> Result<(&'static str, &'static str),
     Err("inline image payload is not a supported image format (png/jpeg/gif/webp)".to_string())
 }
 
-/// Reads raw image bytes from the internal Static File Service with a strict size bound.
-pub async fn fetch_sfs_image_bytes(file_id: Uuid, max_bytes: usize) -> Result<Vec<u8>, String> {
+/// Creates a reusable Static File Service client for fetching inline images.
+pub fn build_sfs_client() -> Result<StaticFileServiceClient, String> {
     let internal_api_key = std::env::var("INTERNAL_API_KEY")
         .map_err(|_| "INTERNAL_API_KEY is not configured for inline SFS image fetch".to_string())?;
     let sfs_url = StaticFileServiceUrl::new()
         .map_err(|err| format!("failed to resolve StaticFileServiceUrl: {err}"))?
         .to_string();
 
-    let client = StaticFileServiceClient::with_timeout(internal_api_key, sfs_url, SFS_FETCH_TIMEOUT);
+    Ok(StaticFileServiceClient::with_timeout(
+        internal_api_key,
+        sfs_url,
+        SFS_FETCH_TIMEOUT,
+    ))
+}
+
+/// Reads raw image bytes from the internal Static File Service with a strict size bound.
+pub async fn fetch_sfs_image_bytes(
+    client: &StaticFileServiceClient,
+    file_id: Uuid,
+    max_bytes: usize,
+) -> Result<Vec<u8>, String> {
     let bytes = client
         .read_file_bounded(&file_id.to_string(), max_bytes)
         .await

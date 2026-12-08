@@ -116,6 +116,29 @@ describe('analyzeEmailImageSource', () => {
     });
   });
 
+  it('detects self-hosted /static-file/file/<uuid> links without sfs_id in attachments', () => {
+    const sfsUrl =
+      'https://mail.selfhost.example/static-file/file/01930000-0000-7000-8000-000000000099';
+    const result = analyzeEmailImageSource({
+      imageUrl: sfsUrl,
+      shownUrl: sfsUrl,
+      context: {
+        body_html_sanitized: `<img src="${sfsUrl}" />`,
+        attachments: [],
+      },
+    });
+
+    expect(result).toEqual({
+      kind: 'sfs',
+      tone: 'warning',
+      originalRef: sfsUrl,
+      embeddedInOriginalMail: false,
+      currentLoadSource: sfsUrl,
+      sfsBackupUrl: sfsUrl,
+      dependsOnMacroServer: true,
+    });
+  });
+
   it('returns unknown when image cannot be matched against email MIME data', () => {
     const result = analyzeEmailImageSource({
       imageUrl: 'https://unmatched.example.com/other.png',

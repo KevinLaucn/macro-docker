@@ -61,13 +61,6 @@ pub fn extract_whitelisted_sfs_file_id(src: &str, allowed_hosts: &[String]) -> O
         return None;
     }
 
-    if TRACKING_PATH_MARKERS
-        .iter()
-        .any(|marker| lower.contains(marker))
-    {
-        return None;
-    }
-
     let path = if trimmed.starts_with('/') && !trimmed.starts_with("//") {
         trimmed
             .split(['?', '#'])
