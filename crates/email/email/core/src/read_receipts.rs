@@ -194,9 +194,10 @@ impl<R: ReadReceiptRepository> ReadReceiptService<R> {
     /// Count a pixel fetch. Malformed, unknown, and unsent tokens are ignored
     /// so the public route reveals nothing about the token.
     #[tracing::instrument(skip_all, fields(counted = tracing::field::Empty), err)]
-    pub async fn record_open(&self, raw_token: &str) -> Result<(), Report> {
+    // PRIVATE-HOOK: read_receipts:counted-open
+    pub async fn record_open(&self, raw_token: &str) -> Result<bool, Report> {
         let Some(token) = ReadReceiptToken::parse(raw_token) else {
-            return Ok(());
+            return Ok(false);
         };
         let now = Utc::now();
         let counted = self
@@ -208,7 +209,7 @@ impl<R: ReadReceiptRepository> ReadReceiptService<R> {
             )
             .await?;
         tracing::Span::current().record("counted", counted);
-        Ok(())
+        Ok(counted)
     }
 
     /// Receipts for an authorized thread, limited to inboxes the viewer owns or

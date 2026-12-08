@@ -1690,13 +1690,18 @@ open shadow root: Playwright text locators can reach them, but a card's ordinary
 
 With read receipts on for an inbox, which
 is the default (see [Settings](settings.md#email-read-receipts)), messages sent from that
-inbox show **Opened** or **Not opened** beside the date in the expanded
+inbox show **Opened** or **Not opened** beside the date in expanded and collapsed
 message header. The desktop tooltip and the expanded header details (tap the
 header caret on touch) give the count and first and last open times. Only
-people with access to the sending inbox see it, and the thread refreshes it
-about once a minute. Turning the setting off stops tracking new messages;
-statuses already recorded for that inbox stay visible while another of the
-viewer's inboxes has read receipts on, and every status hides once none does.
+people with access to the sending inbox see it. Confirmed delivery refreshes
+receipts without reloading; counted opens arrive over the connection websocket,
+with five-second polling as a fallback while the thread is open. Queue acceptance
+does not display a sent receipt. Turning the setting off stops tracking new messages.
+As upstream does, the thread hides receipt statuses when none of the viewer's
+inboxes has read receipts enabled.
+Historical legacy receipts can be copied using the
+[receipt backfill](../../packages/fork/read-receipts/README.md); old pixel requests
+are intentionally retired and do not produce future opens.
 A recipient who reads their own copy in Macro counts as
 an open; the reader loads the pixel only on copies in an inbox the viewer owns
 or is a delegate of that were not sent from one of the viewer's addresses or

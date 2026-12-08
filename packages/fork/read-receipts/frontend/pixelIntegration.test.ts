@@ -4,14 +4,13 @@ import { createEmailMessageBody } from '@app/features/email-message/primitives/e
 import { message } from '@app/features/email-message/tests/messages';
 import { toEmailThread } from '@app/features/email-thread/queries/thread-source';
 import type { ApiThread } from '@service-email/generated/schemas';
-import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
-import { createComponent, createRoot } from 'solid-js';
-import { render } from 'solid-js/web';
+import { createRoot } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ReadReceiptStatus } from './ReadReceiptStatus';
+import { officialReceiptForMessage } from './utils';
 
 const pixel = 'https://email-service.macro.com/t/o/old-receipt-token';
-const officialPixel = 'https://email-service.macro.com/opens/official-receipt-token';
+const officialPixel =
+  'https://email-service.macro.com/opens/official-receipt-token';
 const ordinary = 'https://example.com/logo.png';
 const html = `<p>History</p><img src="${pixel}" width="1" height="1"><img src="${officialPixel}" width="1" height="1"><img src="${ordinary}">`;
 
@@ -264,69 +263,38 @@ describe('toEmailThread mapper → ReadReceiptStatus integration', () => {
     expect(byId['msg-sent-unopened']?.is_sent).toBe(true);
     expect(byId['msg-received-read']?.is_sent).toBe(false);
 
-    const queryClient = new QueryClient();
-    queryClient.setQueryData(['email', 'read-receipt', 'msg-sent-unopened'], {
+    const unopened = {
       message_id: 'msg-sent-unopened',
       first_opened_at: null,
       last_opened_at: null,
       open_count: 0,
-    });
-    queryClient.setQueryData(['email', 'read-receipt', 'msg-sent-opened'], {
+    };
+    const opened = {
       message_id: 'msg-sent-opened',
       first_opened_at: '2026-11-06T10:05:00Z',
       last_opened_at: '2026-11-06T10:05:00Z',
       open_count: 2,
-    });
-    queryClient.setQueryData(
-      ['email', 'read-receipt', 'msg-sent-newer-reply'],
-      {
-        message_id: 'msg-sent-newer-reply',
-        first_opened_at: null,
-        last_opened_at: null,
-        open_count: 0,
-      }
-    );
-
-    const renderStatus = (msgId: string) => {
-      const container = document.createElement('div');
-      const dispose = render(
-        () =>
-          createComponent(QueryClientProvider, {
-            client: queryClient,
-            get children() {
-              return createComponent(ReadReceiptStatus, {
-                message: byId[msgId]!,
-                showIconOnly: false,
-              });
-            },
-          }),
-        container
-      );
-      const htmlContent = container.innerHTML;
-      const textContent = container.textContent ?? '';
-      dispose();
-      return { htmlContent, textContent };
     };
+    const receipts = {
+      'msg-sent-unopened': unopened,
+      'msg-sent-opened': opened,
+      'msg-sent-newer-reply': {
+        ...unopened,
+        message_id: 'msg-sent-newer-reply',
+      },
+    };
+    expect(
+      officialReceiptForMessage(byId['msg-sent-unopened']!, receipts)?.openCount
+    ).toBe(0);
+    expect(
+      officialReceiptForMessage(byId['msg-sent-opened']!, receipts)?.openCount
+    ).toBe(2);
+    expect(
+      officialReceiptForMessage(byId['msg-sent-newer-reply']!, receipts)
+        ?.openCount
+    ).toBe(0);
 
-    // 1. Confirmed sent unopened -> renders Not opened yet (single check, muted color)
-    const sentUnopened = renderStatus('msg-sent-unopened');
-    expect(sentUnopened.textContent).toContain('Not opened yet');
-    expect(sentUnopened.htmlContent).toContain('text-ink-extra-muted');
-    expect(sentUnopened.htmlContent).not.toContain('text-orange');
-
-    // 2. Confirmed sent opened -> renders Opened (double check, orange color)
-    const sentOpened = renderStatus('msg-sent-opened');
-    expect(sentOpened.textContent).toContain('Opened');
-    expect(sentOpened.textContent).toContain('2 times');
-    expect(sentOpened.htmlContent).toContain('text-orange');
-
-    // 3. Newer reply after opened message -> renders Not opened yet, does NOT inherit Opened
-    const newerReply = renderStatus('msg-sent-newer-reply');
-    expect(newerReply.textContent).toContain('Not opened yet');
-    expect(newerReply.textContent).not.toContain('Opened');
-    expect(newerReply.htmlContent).not.toContain('text-orange');
-
-    // 4-9. Draft, received (is_read=true), queued, cancelled, failed, scheduled -> render nothing
+    // Even an early open event cannot turn an undelivered draft into a sent receipt.
     for (const nonEligibleId of [
       'msg-draft',
       'msg-received-read',
@@ -335,9 +303,11 @@ describe('toEmailThread mapper → ReadReceiptStatus integration', () => {
       'msg-failed',
       'msg-scheduled-pending',
     ]) {
-      const rendered = renderStatus(nonEligibleId);
-      expect(rendered.textContent).toBe('');
-      expect(rendered.htmlContent).toBe('');
+      expect(
+        officialReceiptForMessage(byId[nonEligibleId]!, {
+          [nonEligibleId]: { ...opened, message_id: nonEligibleId },
+        })
+      ).toBeUndefined();
     }
   });
 });

@@ -9,41 +9,21 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use chrono::{DateTime, Utc};
 use macro_authorization_inbound::{MacroAuthorizationExtractor, UserOrInternal};
 use serde::Serialize;
 use sqlx::types::Uuid;
 
-use crate::api::context::{ApiContext, AuthorizationService};
 use super::ApiContextExt;
+use crate::api::context::{ApiContext, AuthorizationService};
 
 #[cfg(test)]
 mod test;
 
-#[derive(Debug, Clone, sqlx::FromRow, Serialize)]
-pub struct ReadReceiptStatus {
-    pub message_id: Uuid,
-    pub first_opened_at: Option<DateTime<Utc>>,
-    pub last_opened_at: Option<DateTime<Utc>>,
-    pub open_count: i32,
-}
+pub use email_db_client::read_receipts::{ReadReceiptStatus, ThreadReadReceiptStatus};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReadReceiptStatusesResponse {
     pub statuses: Vec<ReadReceiptStatus>,
-}
-
-#[derive(Debug, Clone, sqlx::FromRow, Serialize)]
-pub struct ThreadReadReceiptStatus {
-    pub thread_id: Uuid,
-    pub latest_sent_message_id: Uuid,
-    pub latest_message_id: Uuid,
-    #[serde(default)]
-    pub is_last_message_sent: bool,
-    pub is_opened: bool,
-    pub open_count: i32,
-    pub first_opened_at: Option<DateTime<Utc>>,
-    pub last_opened_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -110,25 +90,9 @@ pub async fn batch_handler(
 
     let link_id_vec: Vec<Uuid> = link_ids.into_iter().collect();
 
-    let statuses = sqlx::query_as::<_, ReadReceiptStatus>(
-        r#"
-        SELECT
-            id AS message_id,
-            first_opened_at,
-            last_opened_at,
-            open_count
-        FROM email_messages
-        WHERE id = ANY($1)
-          AND link_id = ANY($2)
-          AND is_sent = true
-          AND open_tracking_token IS NOT NULL
-        "#,
-    )
-    .bind(&ids)
-    .bind(&link_id_vec)
-    .fetch_all(ctx.db())
-    .await
-    .context("unable to fetch read receipt statuses")?;
+    let statuses = email_db_client::read_receipts::receipt_statuses(ctx.db(), &ids, &link_id_vec)
+        .await
+        .context("unable to fetch read receipt statuses")?;
 
     Ok(Json(ReadReceiptStatusesResponse { statuses }))
 }
@@ -170,30 +134,9 @@ pub async fn thread_batch_handler(
 
     let link_id_vec: Vec<Uuid> = link_ids.into_iter().collect();
 
-    let statuses = sqlx::query_as::<_, ThreadReadReceiptStatus>(
-        r#"
-        SELECT DISTINCT ON (m.thread_id)
-            m.thread_id,
-            m.id AS latest_sent_message_id,
-            m.id AS latest_message_id,
-            true AS is_last_message_sent,
-            (COALESCE(m.open_count, 0) > 0 AND m.open_tracking_token IS NOT NULL) AS is_opened,
-            COALESCE(m.open_count, 0) AS open_count,
-            m.first_opened_at,
-            m.last_opened_at
-        FROM email_messages m
-        WHERE m.thread_id = ANY($1)
-          AND m.link_id = ANY($2)
-          AND m.is_sent = true
-          AND m.is_draft = false
-        ORDER BY m.thread_id, COALESCE(m.internal_date_ts, m.sent_at, m.created_at) DESC, m.id DESC
-        "#,
-    )
-    .bind(&ids)
-    .bind(&link_id_vec)
-    .fetch_all(ctx.db())
-    .await
-    .context("unable to fetch thread read receipt statuses")?;
+    let statuses = email_db_client::read_receipts::thread_statuses(ctx.db(), &ids, &link_id_vec)
+        .await
+        .context("unable to fetch thread read receipt statuses")?;
 
     Ok(Json(ThreadReadReceiptStatusesResponse { statuses }))
 }

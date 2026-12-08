@@ -191,6 +191,7 @@ export function EmailMessageView(props: EmailMessageViewProps) {
         fallback={
           <CollapsedMessage
             message={props.message}
+            readReceipt={props.readReceipt}
             currentUserEmail={props.viewerEmail}
             avatar={props.renderAvatar?.(props.message)}
             isTouch={props.isTouch}

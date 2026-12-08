@@ -1,4 +1,7 @@
+import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
+import { emailKeys } from '@queries/email/keys';
+import type { ThreadReadReceipts } from '@service-email/generated/schemas';
 import {
   type QueryClient,
   useMutation,
@@ -36,12 +39,18 @@ async function resolveReadReceiptStatusChunk(
     const statusMap = new Map<string, ReadReceiptStatusData>();
     for (const s of statuses) statusMap.set(s.message_id, s);
     for (const id of chunkIds) {
-      const status = statusMap.get(id) ?? {
+      let status = statusMap.get(id) ?? {
         message_id: id,
         first_opened_at: null,
         last_opened_at: null,
         open_count: 0,
       };
+      const opened = queryClient?.getQueryData<ReadReceiptStatusData>([
+        'email',
+        'read-receipt',
+        id,
+      ]);
+      if (opened && opened.open_count > status.open_count) status = opened;
       queryClient?.setQueryData(['email', 'read-receipt', id], status);
       for (const cb of currentBatch.get(id) ?? []) cb.resolve(status);
     }
@@ -138,18 +147,57 @@ export function handleReadReceiptOpenedEvent(
   if (!messageId) return;
 
   const openCount = Number(p.openCount ?? p.open_count ?? 1);
+  if (!Number.isSafeInteger(openCount) || openCount < 1) return;
   const lastOpenedAt = String(
     p.lastOpenedAt ?? p.last_opened_at ?? new Date().toISOString()
   );
+  const firstOpenedAt = String(
+    p.firstOpenedAt ?? p.first_opened_at ?? lastOpenedAt
+  );
+  const threadId = String(p.threadId ?? p.thread_id ?? '');
+  if (threadId) {
+    // Cancel a pre-open snapshot before publishing the authoritative event.
+    fireAndForget(
+      queryClient.cancelQueries({
+        queryKey: emailKeys.threadReadReceipts(threadId).queryKey,
+      }),
+      'email-receipt-open'
+    );
+    queryClient.setQueryData<ThreadReadReceipts>(
+      emailKeys.threadReadReceipts(threadId).queryKey,
+      (old) => {
+        const previous = old?.receipts.find(
+          (receipt) => receipt.message_id === messageId
+        );
+        if (previous && previous.open_count > openCount) return old;
+        return {
+          receipts: [
+            ...(old?.receipts.filter(
+              (receipt) => receipt.message_id !== messageId
+            ) ?? []),
+            {
+              message_id: messageId,
+              open_count: openCount,
+              first_opened_at: previous?.first_opened_at ?? firstOpenedAt,
+              last_opened_at: lastOpenedAt,
+            },
+          ],
+        };
+      }
+    );
+  }
 
   queryClient.setQueryData<ReadReceiptStatusData>(
     ['email', 'read-receipt', messageId],
-    (old) => ({
-      message_id: messageId,
-      first_opened_at: old?.first_opened_at ?? lastOpenedAt,
-      last_opened_at: lastOpenedAt,
-      open_count: Math.max(old?.open_count ?? 0, openCount),
-    })
+    (old) =>
+      old && old.open_count > openCount
+        ? old
+        : {
+            message_id: messageId,
+            first_opened_at: old?.first_opened_at ?? firstOpenedAt,
+            last_opened_at: lastOpenedAt,
+            open_count: Math.max(old?.open_count ?? 0, openCount),
+          }
   );
 
   // Update thread read-receipt status cache in real-time when the last message was opened
@@ -159,7 +207,8 @@ export function handleReadReceiptOpenedEvent(
       if (!old) return old;
       const targetMessageId =
         old.latest_sent_message_id || old.latest_message_id;
-      if (targetMessageId !== messageId) return old;
+      if (targetMessageId !== messageId || old.open_count > openCount)
+        return old;
       return {
         ...old,
         is_opened: true,
@@ -168,6 +217,24 @@ export function handleReadReceiptOpenedEvent(
       };
     }
   );
+}
+
+/** Delivery patches also refresh Sent lists when the sending pane is closed. */
+export async function invalidateReadReceiptThreads(
+  client: QueryClient,
+  threadIds?: readonly string[]
+): Promise<void> {
+  const ids = threadIds && new Set(threadIds);
+  await Promise.all([
+    client.invalidateQueries({
+      queryKey: emailKeys.threadReadReceipts._def,
+      predicate: (query) => !ids || ids.has(String(query.queryKey.at(-1))),
+    }),
+    client.invalidateQueries({
+      queryKey: ['email', 'read-receipt-thread'],
+      predicate: (query) => !ids || ids.has(String(query.queryKey.at(-1))),
+    }),
+  ]);
 }
 
 interface PendingThreadBatchRequest {
@@ -191,7 +258,7 @@ async function resolveThreadReadReceiptStatusChunk(
     const statusMap = new Map<string, ThreadReadReceiptStatusData>();
     for (const s of statuses) statusMap.set(s.thread_id, s);
     for (const id of chunkIds) {
-      const status = statusMap.get(id) ?? {
+      let status = statusMap.get(id) ?? {
         thread_id: id,
         latest_sent_message_id: '',
         latest_message_id: '',
@@ -201,6 +268,14 @@ async function resolveThreadReadReceiptStatusChunk(
         first_opened_at: null,
         last_opened_at: null,
       };
+      const opened = queryClient?.getQueryData<ReadReceiptStatusData>([
+        'email',
+        'read-receipt',
+        status.latest_sent_message_id,
+      ]);
+      if (opened && opened.open_count > status.open_count) {
+        status = { ...status, ...opened, thread_id: id, is_opened: true };
+      }
       queryClient?.setQueryData(['email', 'read-receipt-thread', id], status);
       for (const cb of currentBatch.get(id) ?? []) cb.resolve(status);
     }
@@ -385,45 +460,6 @@ export function useGlobalExtensionSettingsQuery(
   }));
 }
 
-export function useSetGlobalOpenTrackingMutation(
-  linkId: Accessor<string | undefined>
-) {
-  const queryClient = useQueryClient();
-  return useMutation(() => ({
-    mutationFn: async (enabled: boolean) =>
-      throwOnErr(() =>
-        readReceiptsClient.setGlobalOpenTracking(enabled, linkId())
-      ),
-    onMutate: async (enabled) => {
-      const queryKey = ['email', 'extension-settings', linkId()];
-      await queryClient.cancelQueries({ queryKey });
-      const previous =
-        queryClient.getQueryData<GlobalExtensionSettingsResponse>(queryKey);
-      queryClient.setQueryData<GlobalExtensionSettingsResponse>(queryKey, {
-        email_open_tracking_enabled: enabled,
-        email_tracking_pixel_blocking_enabled:
-          previous?.email_tracking_pixel_blocking_enabled ?? false,
-      });
-      return { previous };
-    },
-    onSuccess: (settings) => {
-      queryClient.setQueryData<GlobalExtensionSettingsResponse>(
-        ['email', 'extension-settings', linkId()],
-        settings
-      );
-      void queryClient.invalidateQueries({
-        queryKey: ['email', 'extension-settings', linkId()],
-      });
-    },
-    onError: (_error, _enabled, context) => {
-      queryClient.setQueryData(
-        ['email', 'extension-settings', linkId()],
-        context?.previous
-      );
-    },
-  }));
-}
-
 export function useSetGlobalPixelBlockingMutation(
   linkId: Accessor<string | undefined>
 ) {
@@ -476,6 +512,12 @@ export function handleReadReceiptQueuedMessage(
     queryKey: ['email', 'read-receipt', message.db_id],
   });
   if (message.thread_db_id) {
+    fireAndForget(
+      queryClient.invalidateQueries({
+        queryKey: emailKeys.threadReadReceipts(message.thread_db_id).queryKey,
+      }),
+      'email-receipt-queued'
+    );
     void queryClient.invalidateQueries({
       queryKey: ['email', 'read-receipt-thread', message.thread_db_id],
     });

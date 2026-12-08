@@ -4,6 +4,8 @@ import { normalizedCacheResultMetadata } from '@graphql-cache/exchange/normalize
 import type { CacheHost } from '@graphql-cache/host/types';
 // PRIVATE-HOOK: email_realtime:events-import
 import { refreshEmailRealtimeReaders } from '@macro/email-realtime';
+// PRIVATE-HOOK: read_receipts:delivery-events-import
+import { invalidateReadReceiptThreads } from '@macro/fork-read-receipts/queries';
 import { type Span, Telemetry } from '@macro-inc/observability';
 import type { Client, OperationResult } from '@urql/core';
 import type { Result } from 'neverthrow';
@@ -17,6 +19,7 @@ import {
   channelNotificationRefresh,
   disposeChannelNotificationRefresh,
 } from '../../queries/channel/notification-refresh';
+import { queryClient } from '../../queries/client';
 // PRIVATE-HOOK: email_realtime:lists-import
 import { refreshActiveGraphqlSoupQueries } from '../../queries/soup/graphql/active-queries';
 import { revalidateCallListsForSoupUpdates } from '../../queries/soup/graphql/call-list-revalidation';
@@ -587,7 +590,7 @@ export function createGraphqlSoupSubscriptionsLifecycle(
       soupUpdatesActive = true;
       // PRIVATE-HOOK: email_realtime:subscriptions
       const subscriptions = LIVE_UPDATE_SUBSCRIPTIONS;
-      if (!!host && !host.disabled) soupSubscription = {};
+      if (host && !host.disabled) soupSubscription = {};
       const setGeneration = generation;
       // A subscription that failed or ended misses what follows, and no
       // reconnect of the socket brings it back: only a new set does, on the
@@ -655,6 +658,13 @@ export function createGraphqlSoupSubscriptionsLifecycle(
                   ? [patch.item.id]
                   : []
               );
+              // PRIVATE-HOOK: read_receipts:delivery-events
+              if (emailIds.length > 0) {
+                fireAndForget(
+                  invalidateReadReceiptThreads(queryClient, emailIds),
+                  'email-receipts-delivery'
+                );
+              }
               if (emailIds.length > 0 && (!host || host.disabled)) {
                 fireAndForget(
                   Promise.all([
@@ -731,6 +741,13 @@ export function createGraphqlSoupSubscriptionsLifecycle(
       activity?.reconnect();
       aiUsage?.reconnect();
       channels?.reconnect();
+      // PRIVATE-HOOK: read_receipts:reconnect
+      if (connectedOnce) {
+        fireAndForget(
+          invalidateReadReceiptThreads(queryClient),
+          'email-receipts-reconnect'
+        );
+      }
       // PRIVATE-HOOK: email_realtime:reconnect
       if (
         connectedOnce &&

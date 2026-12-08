@@ -205,7 +205,7 @@ async fn tracking_failure_still_delivers_untracked() {
 #[tokio::test]
 async fn malformed_tokens_never_reach_storage() {
     let fake = Fake::default();
-    fake.service().record_open("not-a-token").await.unwrap();
+    assert!(!fake.service().record_open("not-a-token").await.unwrap());
     assert!(fake.0.lock().unwrap().opens.is_empty());
 }
 
@@ -213,7 +213,7 @@ async fn malformed_tokens_never_reach_storage() {
 async fn opens_are_debounced_from_now() {
     let fake = Fake::default();
     let token = ReadReceiptToken::generate();
-    fake.service().record_open(token.as_str()).await.unwrap();
+    assert!(fake.service().record_open(token.as_str()).await.unwrap());
     let opens = &fake.0.lock().unwrap().opens;
     let (stored, at, debounce_after) = &opens[0];
     assert_eq!(stored, token.as_str());

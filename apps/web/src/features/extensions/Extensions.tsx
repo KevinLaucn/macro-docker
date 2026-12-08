@@ -6,10 +6,7 @@ import {
 } from '@app/features/settings/primitives';
 import { DropdownMenu as KobalteDropdownMenu } from '@kobalte/core/dropdown-menu';
 import { EmailTranslationSection } from '@macro/email-translation';
-import {
-  PixelBlockingSection,
-  ReadReceiptsSection,
-} from '@macro/fork-read-receipts';
+import { PixelBlockingSection } from '@macro/fork-read-receipts';
 import { locale, type SupportedLocale, setLocale, t } from '@macro/i18n';
 import CaretDownIcon from '@phosphor/caret-down.svg';
 import CheckIcon from '@phosphor/check.svg';
@@ -37,7 +34,7 @@ function LanguageSelect() {
       </KobalteDropdownMenu.Trigger>
       <Dropdown.Content
         as="div"
-        class="w-36 overflow-hidden border border-ink/[0.05] bg-surface shadow-menu rounded-lg p-1"
+        class="menu-surface w-36 overflow-hidden rounded-lg p-1"
       >
         <Layer depth={3}>
           <Dropdown.RadioGroup
@@ -94,8 +91,6 @@ export function Extensions() {
               onChange={(tagId: string) => setAwaitingReplyTagId(tagId)}
             />
           </SettingsRow>
-          {/* PRIVATE-HOOK: read_receipts:settings */}
-          <ReadReceiptsSection />
           <PixelBlockingSection />
           {/* PRIVATE-HOOK: email_translation:settings */}
           <EmailTranslationSection />

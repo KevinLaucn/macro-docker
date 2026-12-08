@@ -1,5 +1,7 @@
+import type { ReadReceipt } from '@app/features/email-message/core/read-receipt';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { locale, t } from '@macro/i18n';
+import type { MessageReadReceipt } from '@service-email/generated/schemas';
 import { differenceInMinutes } from 'date-fns';
 import type { ReadReceiptStatusData } from './client';
 
@@ -190,7 +192,11 @@ export function isMacroTrackingPixelUrl(
     }
 
     // 2. Same-origin self-host or relative path
-    if (!baseOrigin || url.origin === baseOrigin || url.origin === 'https://macro.local') {
+    if (
+      !baseOrigin ||
+      url.origin === baseOrigin ||
+      url.origin === 'https://macro.local'
+    ) {
       return true;
     }
 
@@ -257,7 +263,7 @@ export interface SentMessageCandidate {
  * queued/submitting/cancelled/failed operations, and scheduled unsent messages.
  */
 export function isConfirmedSentMessage(message: SentMessageCandidate): boolean {
-  if (!message.db_id || message.is_sent !== true || Boolean(message.is_draft)) {
+  if (!message.db_id || message.is_sent !== true || message.is_draft) {
     return false;
   }
 
@@ -280,4 +286,18 @@ export function isConfirmedSentMessage(message: SentMessageCandidate): boolean {
   }
 
   return true;
+}
+
+export function officialReceiptForMessage(
+  message: SentMessageCandidate,
+  receipts: Readonly<Record<string, MessageReadReceipt>>
+): ReadReceipt | undefined {
+  if (!isConfirmedSentMessage(message) || !message.db_id) return;
+  const receipt = receipts[message.db_id];
+  if (!receipt) return;
+  return {
+    openCount: receipt.open_count,
+    firstOpenedAt: receipt.first_opened_at ?? undefined,
+    lastOpenedAt: receipt.last_opened_at ?? undefined,
+  };
 }

@@ -89,7 +89,7 @@
 	handle /email/* {
 		reverse_proxy email-service:8080
 	}
-	handle /t/* {
+	handle /opens/* {
 		reverse_proxy email-service:8080
 	}
 	handle_path /notification/* {

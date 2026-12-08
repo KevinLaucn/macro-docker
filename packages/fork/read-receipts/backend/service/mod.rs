@@ -5,7 +5,7 @@ pub mod settings;
 pub mod status;
 pub mod tracking;
 
-pub use routes::{messages_router, public_router, settings_router};
+pub use routes::{messages_router, settings_router};
 
 pub(crate) trait ApiContextExt {
     fn db(&self) -> &sqlx::PgPool;
@@ -16,4 +16,3 @@ impl ApiContextExt for crate::api::context::ApiContext {
         &self.attachment_reads.files.db
     }
 }
-

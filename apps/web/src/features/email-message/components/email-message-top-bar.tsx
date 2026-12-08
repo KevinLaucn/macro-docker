@@ -1,9 +1,8 @@
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
 import { deepEqual } from '@core/util/compareUtils';
 import CaretRight from '@icon/system/regular/caret-right.svg';
-import Checks from '@icon/system/regular/checks.svg';
 import { EmailMessageTranslateButton } from '@macro/email-translation';
-import { ReadReceiptStatus } from '@macro/fork-read-receipts';
+import { OfficialReadReceiptStatus } from '@macro/fork-read-receipts';
 import { t } from '@macro/i18n';
 import { Button, cn, Tooltip } from '@ui';
 import {
@@ -20,11 +19,7 @@ import {
   getSenderDisplayName,
 } from '../core/email-user';
 import { formatFullDate, formatShortDate } from '../core/format-email-date';
-import {
-  type ReadReceipt,
-  readReceiptDetail,
-  readReceiptLabel,
-} from '../core/read-receipt';
+import { type ReadReceipt, readReceiptDetail } from '../core/read-receipt';
 
 import { EmailUserTooltip } from './email-user-tooltip';
 import { type EmailMessageAction, MessageActions } from './message-actions';
@@ -133,23 +128,6 @@ function ExpandedDetails(props: {
   );
 }
 
-function UpstreamReadReceiptStatus(props: { receipt: ReadReceipt }): JSX.Element {
-  const opened = () => props.receipt.openCount > 0;
-  return (
-    <Tooltip as="span" label={readReceiptDetail(props.receipt)}>
-      <span
-        class={cn(
-          'flex items-center gap-1 shrink-0 text-xs whitespace-nowrap',
-          opened() ? 'text-accent' : 'text-ink-extra-muted/60'
-        )}
-      >
-        <Checks class="size-3.5" aria-hidden="true" />
-        {readReceiptLabel(props.receipt)}
-      </span>
-    </Tooltip>
-  );
-}
-
 function CollapsedRecipientList(props: {
   recipients: Recipient[];
   currentUserEmail?: string;
@@ -241,8 +219,6 @@ function HeaderTopRow(props: {
       <div class="flex flex-row items-center shrink-0 gap-1">
         {/* PRIVATE-HOOK: email_translation:message */}
         <EmailMessageTranslateButton message={props.message} />
-        {/* PRIVATE-HOOK: read_receipts:sent-status */}
-        <ReadReceiptStatus message={props.message} showIconOnly />
         <MessageActions
           message={props.message}
           showActions={true}
@@ -251,7 +227,8 @@ function HeaderTopRow(props: {
         />
       </div>
       <Show when={props.readReceipt}>
-        {(receipt) => <UpstreamReadReceiptStatus receipt={receipt()} />}
+        {/* PRIVATE-HOOK: read_receipts:sent-status */}
+        {(receipt) => <OfficialReadReceiptStatus receipt={receipt()} />}
       </Show>
       <Show when={props.message.internal_date_ts}>
         <Tooltip
