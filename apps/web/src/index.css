@@ -22,7 +22,7 @@
   }
 
   .reply-dialog-desktop [data-markdown-editable] {
-    @apply min-h-112;
+    min-height: 248px;
   }
 }
 

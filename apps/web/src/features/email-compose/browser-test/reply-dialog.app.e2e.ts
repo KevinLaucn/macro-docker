@@ -31,7 +31,7 @@ test('reply all opens centered and closing saves a draft that can be reopened', 
   ).toHaveCount(0);
   const editor = dialog.locator('[contenteditable="true"]');
   await expect(editor).toBeVisible();
-  expect((await editor.boundingBox())?.height).toBeGreaterThanOrEqual(440);
+  expect((await editor.boundingBox())?.height).toBeCloseTo(248, 0);
   await expect(
     dialog.getByText('teammate@example.com', { exact: true })
   ).toBeVisible();
