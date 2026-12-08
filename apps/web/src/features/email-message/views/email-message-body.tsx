@@ -4,6 +4,8 @@ import {
   EmailTranslationMarkdown,
   useEmailMessageTranslation,
 } from '@macro/email-translation';
+// PRIVATE-HOOK: inline_cid_images:email-body-context
+import { EmailImageSourceProvider } from '@macro/inline-cid-images';
 import DotsThree from '@icon/system/regular/dots-three.svg';
 import { Button, cn } from '@ui';
 import { createMemo, Match, Show, Switch } from 'solid-js';
@@ -53,36 +55,39 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
           'line-clamp-3': !props.isBodyExpanded(),
         }}
       >
-        <Switch>
-          {/* PRIVATE-HOOK: email_translation:body-markdown */}
-          <Match when={translation.translatedText()}>
-            {(translatedText) => (
-              <EmailTranslationMarkdown text={translatedText()} />
-            )}
-          </Match>
-          {/* If available, we use body_macro to render "Macro-fied" email content in static markdown with, e.g. correctly styled document mentions. */}
-          <Match when={!showFullHTML() && props.message.body_macro}>
-            {(bodyMacro) => {
-              return (
-                <StaticMarkdown
-                  markdown={bodyMacro()}
-                  theme={channelTheme}
-                  target="internal"
-                  promptBlocks={false}
-                />
-              );
-            }}
-          </Match>
-          <Match when={!props.message.body_html_sanitized}>
-            <StaticMarkdown
-              markdown={bodyText()}
-              theme={channelTheme}
-              target="internal"
-              promptBlocks={false}
-            />
-          </Match>
-          <Match when={true}>{host()}</Match>
-        </Switch>
+        {/* PRIVATE-HOOK: inline_cid_images:email-body-context */}
+        <EmailImageSourceProvider message={() => props.message}>
+          <Switch>
+            {/* PRIVATE-HOOK: email_translation:body-markdown */}
+            <Match when={translation.translatedText()}>
+              {(translatedText) => (
+                <EmailTranslationMarkdown text={translatedText()} />
+              )}
+            </Match>
+            {/* If available, we use body_macro to render "Macro-fied" email content in static markdown with, e.g. correctly styled document mentions. */}
+            <Match when={!showFullHTML() && props.message.body_macro}>
+              {(bodyMacro) => {
+                return (
+                  <StaticMarkdown
+                    markdown={bodyMacro()}
+                    theme={channelTheme}
+                    target="internal"
+                    promptBlocks={false}
+                  />
+                );
+              }}
+            </Match>
+            <Match when={!props.message.body_html_sanitized}>
+              <StaticMarkdown
+                markdown={bodyText()}
+                theme={channelTheme}
+                target="internal"
+                promptBlocks={false}
+              />
+            </Match>
+            <Match when={true}>{host()}</Match>
+          </Switch>
+        </EmailImageSourceProvider>
         <Show when={!showFullHTML() && hasHiddenReplyStructure()}>
           <div class="flex items-center mt-1.5 mb-2">
             <Button

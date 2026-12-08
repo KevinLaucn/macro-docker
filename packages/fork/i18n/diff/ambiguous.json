@@ -1,7 +1,1 @@
-{
-  "Disabled": [
-    "features/settings/Email.tsx",
-    "features/settings/connections/PipedreamAiProvider.tsx",
-    "features/extensions/TagSelectorDropdown.tsx"
-  ]
-}
+{}

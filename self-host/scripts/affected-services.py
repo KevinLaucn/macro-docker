@@ -14,8 +14,14 @@ GitHub Actions output:
   service_targets=["self-host-email-email-service", ...]
   run_web=true|false
   run_workers=true|false
+  run_websocket=true|false
+  run_sync=true|false
+  run_lexical=true|false
   run_init=true|false
+  run_caddy=true|false
+  run_bundle=true|false
   changed_count=N
+  trigger_reasons={...}
 """
 from __future__ import annotations
 
@@ -51,6 +57,21 @@ SERVICE_ROOTS: dict[str, str] = {
 }
 
 FORK_BACKEND_PREFIX = "packages/fork/"
+
+# Direct fork backend path -> serviceName mappings
+FORK_BACKEND_DIRECT_MAP: list[tuple[str, str]] = [
+    ("packages/fork/inline-cid-images/backend", "email-service"),
+    ("packages/fork/read-receipts/backend/service", "email-service"),
+    ("packages/fork/self-host-health/backend", "authentication-service"),
+    ("packages/fork/email-translation/backend", "agent-harness-service"),
+    ("packages/fork/search-upload-worker", "search-upload-worker"),
+]
+
+# Fork backend path -> workspace crate directory whose reverse-closure should be rebuilt
+FORK_BACKEND_CLOSURE_MAP: list[tuple[str, str]] = [
+    ("packages/fork/read-receipts/backend/db", "crates/email/email_db_client"),
+    ("packages/fork/read-receipts/backend/utils", "crates/email/email_utils"),
+]
 
 # These inputs change the derivation graph/toolchain or files copied into every
 # pruned Email source. They intentionally invalidate every Email service.
@@ -93,27 +114,76 @@ WEB_EXACT = {
     ".github/workflows/self-host-images.yml",
     "self-host/scripts/affected-services.py",
     "self-host/images/Dockerfile.web",
+    "self-host/scripts/verify-cache-wasm.mjs",
 }
 WEB_PREFIXES = (
     "apps/web/",
     "packages/",
+    "crates/local_cache/",
+    "self-host/wasm/",
+    "static_assets/",
+    "tooling/just/",
     ".github/actions/setup-nix/",
 )
 
-WORKER_EXACT = {
+WEBSOCKET_EXACT = {
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
     ".github/workflows/self-host-images.yml",
     "self-host/scripts/affected-services.py",
     "docker/websocket-service.Dockerfile",
+    "self-host/images/Dockerfile.workers",
 }
-WORKER_PREFIXES = (
+WEBSOCKET_PREFIXES = (
     "services/websocket_service/",
+    "services/websocket/",
+)
+
+SYNC_EXACT = {
+    "package.json",
+    "bun.lock",
+    "bun.lockb",
+    ".github/workflows/self-host-images.yml",
+    "self-host/scripts/affected-services.py",
+    "docker/sync-service.Dockerfile",
+    "self-host/images/Dockerfile.workers",
+}
+SYNC_PREFIXES = (
+    "services/sync/",
+    "services/sync_service/",
+)
+
+LEXICAL_EXACT = {
+    "package.json",
+    "bun.lock",
+    "bun.lockb",
+    ".github/workflows/self-host-images.yml",
+    "self-host/scripts/affected-services.py",
+    "docker/lexical-service.Dockerfile",
+    "self-host/images/Dockerfile.workers",
+}
+LEXICAL_PREFIXES = (
+    "services/lexical/",
+    "services/lexical_service/",
+    "packages/lexical-core/",
+)
+
+CADDY_EXACT = {
+    "self-host/Caddyfile",
+    "self-host/images/Dockerfile.caddy",
+    "self-host/docker-compose.yml",
+    ".github/workflows/self-host-images.yml",
+}
+CADDY_PREFIXES = (
+    "self-host/scripts/",
+    "self-host/images/caddy/",
 )
 
 INIT_EXACT = {
     ".github/kafka-cluster-topics.json",
+    ".github/workflows/self-host-images.yml",
+    "self-host/images/Dockerfile.init",
     "infra/stacks/fusionauth-instance/templates/reconcile_secondary_idp_link.js",
 }
 INIT_PREFIXES = (
@@ -123,7 +193,6 @@ INIT_PREFIXES = (
 )
 
 ROOT_SHARED_SUFFIXES = {
-    ".md",
     ".html",
     ".txt",
     ".json",
@@ -258,79 +327,107 @@ def changed_path_hits_closure(
     return any(path_in_dir(path, directory) for directory in package_closure)
 
 
+def is_fork_backend_path(path: str) -> bool:
+    return bool(re.match(r"^packages/fork/[^/]+/backend(?:/|$)", path))
+
+
+def first_matching_path(
+    changed: list[str],
+    exact: set[str],
+    prefixes: tuple[str, ...],
+) -> str | None:
+    for path in changed:
+        if matches(path, exact, prefixes):
+            return path
+    return None
+
+
 def compute_service_targets(
     changed: list[str],
     force_all: bool,
     closures: dict[str, list[str]],
-) -> list[str]:
-    if force_all or any(
-        matches(path, FULL_SERVICE_EXACT, FULL_SERVICE_PREFIXES)
-        or is_shared_root_dep(path)
-        for path in changed
-    ):
-        return [f"self-host-email-{name}" for name in SERVICE_ROOTS]
+) -> tuple[list[str], dict[str, str]]:
+    if force_all:
+        targets = [f"self-host-email-{name}" for name in SERVICE_ROOTS]
+        return targets, {t: "forced full build" for t in targets}
 
-    # A private backend module is local to its owning service only after the
-    # global invalidation cases above have been ruled out. Otherwise a commit
-    # that changes both a Fork backend and Cargo/Nix inputs could silently
-    # rebuild only auth/email while leaving other production services stale.
-    fork_targets: set[str] = set()
-    if any(
-        path.startswith(f"{FORK_BACKEND_PREFIX}self-host-health/backend/")
-        for path in changed
-    ):
-        fork_targets.add("self-host-email-authentication-service")
-    if any(
-        path.startswith(f"{FORK_BACKEND_PREFIX}read-receipts/backend/")
-        for path in changed
-    ):
-        fork_targets.add("self-host-email-email-service")
-    if any(
-        path.startswith(f"{FORK_BACKEND_PREFIX}search-upload-worker/")
-        for path in changed
-    ):
-        fork_targets.add("self-host-email-search-upload-worker")
-    if fork_targets:
-        return [
-            f"self-host-email-{service_name}"
-            for service_name in SERVICE_ROOTS
-            if f"self-host-email-{service_name}" in fork_targets
-        ]
+    for path in changed:
+        if matches(path, FULL_SERVICE_EXACT, FULL_SERVICE_PREFIXES) or is_shared_root_dep(path):
+            targets = [f"self-host-email-{name}" for name in SERVICE_ROOTS]
+            return targets, {t: f"global input: {path}" for t in targets}
+
+    reasons_by_service: dict[str, list[str]] = {}
+
+    def add_reason(service_name: str, reason: str) -> None:
+        bucket = reasons_by_service.setdefault(service_name, [])
+        if reason not in bucket:
+            bucket.append(reason)
+
+    # 1. Fork backend direct and closure-based mappings (never short-circuit)
+    for path in changed:
+        for prefix, service_name in FORK_BACKEND_DIRECT_MAP:
+            if path_in_dir(path, prefix):
+                add_reason(service_name, f"fork direct: {path}")
+
+        for prefix, crate_dir in FORK_BACKEND_CLOSURE_MAP:
+            if path_in_dir(path, prefix):
+                for service_name, package_name in SERVICE_ROOTS.items():
+                    package_closure = closures.get(package_name) or []
+                    if crate_dir in package_closure:
+                        add_reason(service_name, f"fork closure ({crate_dir}): {path}")
+
+    # 2. Workspace dependency closure matching for all services
+    for service_name, package_name in SERVICE_ROOTS.items():
+        for path in changed:
+            if changed_path_hits_closure(path, package_name, closures):
+                add_reason(service_name, f"workspace closure: {path}")
+                break
 
     affected: list[str] = []
-    for service_name, package_name in SERVICE_ROOTS.items():
-        if any(
-            changed_path_hits_closure(path, package_name, closures)
-            for path in changed
-        ):
-            affected.append(f"self-host-email-{service_name}")
-    return affected
+    target_reasons: dict[str, str] = {}
+    for service_name in SERVICE_ROOTS:
+        if service_name in reasons_by_service:
+            target = f"self-host-email-{service_name}"
+            affected.append(target)
+            target_reasons[target] = "; ".join(reasons_by_service[service_name][:3])
+
+    return affected, target_reasons
 
 
-def worker_is_affected(
+def websocket_trigger_reason(
     changed: list[str],
     force_all: bool,
     closures: dict[str, list[str]],
-) -> bool:
+) -> str | None:
     if force_all:
-        return True
-    if any(matches(path, WORKER_EXACT, WORKER_PREFIXES) for path in changed):
-        return True
+        return "forced full build"
+    hit = first_matching_path(changed, WEBSOCKET_EXACT, WEBSOCKET_PREFIXES)
+    if hit:
+        return f"matched: {hit}"
 
     websocket_closure = closures.get("websocket_service")
     if websocket_closure is not None:
-        return any(
-            path_in_dir(path, directory)
-            for path in changed
-            for directory in websocket_closure
-        )
+        for path in changed:
+            if any(path_in_dir(path, directory) for directory in websocket_closure):
+                return f"workspace closure: {path}"
+        return None
 
     # Fail safe if the generated closure does not expose websocket_service.
-    # This is intentionally conservative rather than risking a stale worker.
-    return any(
-        path.startswith("crates/") or path.startswith("services/websocket_service/")
-        for path in changed
-    )
+    for path in changed:
+        if path.startswith("crates/") or path.startswith("services/websocket_service/"):
+            return f"fallback closure: {path}"
+    return None
+
+
+def web_trigger_reason(changed: list[str], force_all: bool) -> str | None:
+    if force_all:
+        return "forced full build"
+    for path in changed:
+        if is_fork_backend_path(path):
+            continue
+        if matches(path, WEB_EXACT, WEB_PREFIXES):
+            return f"matched: {path}"
+    return None
 
 
 def compute_impact(
@@ -338,30 +435,98 @@ def compute_impact(
     force_all: bool,
     closures: dict[str, list[str]],
 ) -> dict[str, object]:
-    service_targets = compute_service_targets(changed, force_all, closures)
+    service_targets, service_target_reasons = compute_service_targets(changed, force_all, closures)
 
-    run_services = force_all or bool(service_targets) or any(
-        matches(path, SERVICE_IMAGE_EXACT, SERVICE_IMAGE_PREFIXES)
-        for path in changed
+    services_reason: str | None = None
+    if force_all:
+        services_reason = "forced full build"
+    elif service_targets:
+        services_reason = f"{len(service_targets)} affected service(s)"
+    else:
+        svc_img_hit = first_matching_path(changed, SERVICE_IMAGE_EXACT, SERVICE_IMAGE_PREFIXES)
+        if svc_img_hit:
+            services_reason = f"service image input: {svc_img_hit}"
+    run_services = services_reason is not None
+
+    web_reason = web_trigger_reason(changed, force_all)
+    run_web = web_reason is not None
+
+    ws_reason = websocket_trigger_reason(changed, force_all, closures)
+    run_websocket = ws_reason is not None
+
+    sync_reason = "forced full build" if force_all else (
+        f"matched: {hit}" if (hit := first_matching_path(changed, SYNC_EXACT, SYNC_PREFIXES)) else None
     )
-    run_web = force_all or any(
-        matches(path, WEB_EXACT, WEB_PREFIXES) for path in changed
+    run_sync = sync_reason is not None
+
+    lexical_reason = "forced full build" if force_all else (
+        f"matched: {hit}" if (hit := first_matching_path(changed, LEXICAL_EXACT, LEXICAL_PREFIXES)) else None
     )
-    run_workers = worker_is_affected(changed, force_all, closures)
-    run_init = (
+    run_lexical = lexical_reason is not None
+
+    run_workers = run_websocket or run_sync or run_lexical
+
+    caddy_reason = "forced full build" if force_all else (
+        f"matched: {hit}" if (hit := first_matching_path(changed, CADDY_EXACT, CADDY_PREFIXES)) else None
+    )
+    run_caddy = caddy_reason is not None
+
+    init_reason: str | None = None
+    if force_all:
+        init_reason = "forced full build"
+    elif "self-host-email-macro-db-migrator" in service_targets:
+        init_reason = f"macro-db-migrator ({service_target_reasons.get('self-host-email-macro-db-migrator', 'affected')})"
+    elif "self-host-email-localstack-provisioner" in service_targets:
+        init_reason = f"localstack-provisioner ({service_target_reasons.get('self-host-email-localstack-provisioner', 'affected')})"
+    else:
+        init_hit = first_matching_path(changed, INIT_EXACT, INIT_PREFIXES)
+        if init_hit:
+            init_reason = f"matched: {init_hit}"
+    run_init = init_reason is not None
+
+    run_bundle = (
         force_all
-        or "self-host-email-macro-db-migrator" in service_targets
-        or "self-host-email-localstack-provisioner" in service_targets
-        or any(matches(path, INIT_EXACT, INIT_PREFIXES) for path in changed)
+        or (
+            run_services
+            and run_init
+            and run_web
+            and run_caddy
+            and run_websocket
+            and run_sync
+            and run_lexical
+        )
     )
+    bundle_reason = (
+        "forced full build"
+        if force_all
+        else ("all images built in this run" if run_bundle else "skipped")
+    )
+
+    trigger_reasons = {
+        "services": services_reason or "skipped",
+        "init": init_reason or "skipped",
+        "web": web_reason or "skipped",
+        "caddy": caddy_reason or "skipped",
+        "websocket": ws_reason or "skipped",
+        "sync": sync_reason or "skipped",
+        "lexical": lexical_reason or "skipped",
+        "bundle": bundle_reason,
+        "service_targets": service_target_reasons,
+    }
 
     return {
         "run_services": run_services,
         "service_targets": service_targets,
         "run_web": run_web,
         "run_workers": run_workers,
+        "run_websocket": run_websocket,
+        "run_sync": run_sync,
+        "run_lexical": run_lexical,
         "run_init": run_init,
+        "run_caddy": run_caddy,
+        "run_bundle": run_bundle,
         "changed_count": len(changed),
+        "trigger_reasons": trigger_reasons,
     }
 
 

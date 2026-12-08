@@ -249,9 +249,11 @@ diffs:
   owners:
   - EMAIL-SELFHOST-001
   - EMAIL-TRANSLATION-001
+  - INLINE-CID-IMAGES-001
   hooks:
   - email_translation_body_markdown
   - email_translation_body_state
+  - inline_cid_images_email_body_context
   override: false
 - file: apps/web/src/features/email-thread/core/thread-keyboard.ts
   owners:
@@ -524,6 +526,18 @@ diffs:
   - I18N-ZH-CN-001
   hooks: []
   override: false
+- file: apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MarkdownImage.tsx
+  owners:
+  - INLINE-CID-IMAGES-001
+  hooks:
+  - inline_cid_images_markdown_image_props
+  override: false
+- file: apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MediaButtons.tsx
+  owners:
+  - INLINE-CID-IMAGES-001
+  hooks:
+  - inline_cid_images_media_buttons_slot
+  override: false
 - file: apps/web/src/lib/core/component/TopBar/linkShare.ts
   owners:
   - I18N-ZH-CN-001
@@ -736,6 +750,7 @@ diffs:
   owners:
   - ADOBE-ATTACHMENT-PREVIEW-001
   - EMAIL-PARTICIPANT-IDENTITY-001
+  - INLINE-CID-IMAGES-001
   hooks: []
   override: false
 - file: apps/web/vite.base.ts
@@ -866,6 +881,7 @@ diffs:
   override: false
 - file: nix/cloud-storage.nix
   owners:
+  - INLINE-CID-IMAGES-001
   - SELFHOST-RUNTIME-001
   - SELFHOST-SEARCH-UPLOAD-001
   hooks: []
@@ -1067,9 +1083,11 @@ diffs:
   override: false
 - file: services/email_service/src/outbound/scheduled_delivery.rs
   owners:
+  - INLINE-CID-IMAGES-001
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_send_call
+  - inline_cid_images_schedule_call
   override: false
 - file: services/email_service/src/pubsub/mod.rs
   owners:
@@ -1078,10 +1096,12 @@ diffs:
   override: false
 - file: services/email_service/src/util/gmail/send.rs
   owners:
+  - INLINE-CID-IMAGES-001
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_send
   - email_read_receipts_send_module
+  - inline_cid_images_registration
   override: false
 - file: services/email_service/src/util/sync_contacts.rs
   owners:

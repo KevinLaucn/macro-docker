@@ -4,6 +4,11 @@ import ArrowsOut from '@icon/system/regular/arrows-out-simple.svg';
 import ThreeDotsIcon from '@icon/system/regular/dots-three.svg';
 import Trash from '@icon/system/regular/trash.svg';
 import { Dialog } from '@kobalte/core/dialog';
+// PRIVATE-HOOK: inline_cid_images:media-buttons-slot
+import {
+  EmailImageSourceButton,
+  EmailImageSourceMenuItem,
+} from '@macro/inline-cid-images';
 import { Button, Dropdown, Layer } from '@ui';
 import { createSignal, onCleanup, onMount, Show } from 'solid-js';
 
@@ -13,6 +18,8 @@ interface MediaButtonsProps {
   delete?: () => void;
   enlarge?: () => void;
   newTab?: () => void;
+  imageUrl?: string;
+  shownUrl?: string;
   containerRef?: HTMLElement;
 }
 
@@ -68,6 +75,11 @@ export function MediaButtons(props: MediaButtonsProps) {
           <NewTab class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
         </Button>
       </Show>
+      {/* PRIVATE-HOOK: inline_cid_images:media-buttons-slot */}
+      <EmailImageSourceButton
+        imageUrl={props.imageUrl}
+        shownUrl={props.shownUrl}
+      />
       <Show when={props.delete}>
         <Button
           variant="ghost"
@@ -128,6 +140,12 @@ export function MediaButtons(props: MediaButtonsProps) {
                     <span class="flex-1 truncate">Open in new tab</span>
                   </Dropdown.Item>
                 </Show>
+                {/* PRIVATE-HOOK: inline_cid_images:media-buttons-slot */}
+                <EmailImageSourceMenuItem
+                  imageUrl={props.imageUrl}
+                  shownUrl={props.shownUrl}
+                  onMenuAction={() => setMenuOpen(false)}
+                />
               </Dropdown.Group>
               <Show when={props.delete}>
                 <Dropdown.Group>

@@ -239,16 +239,34 @@
         name = "self-host-health-backend";
       };
 
-      readReceiptsBackendSrc = pkgs.lib.cleanSourceWith {
-        src = ../packages/fork/read-receipts/backend;
+      readReceiptsServiceBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/read-receipts/backend/service;
         filter = srcFilter;
-        name = "read-receipts-backend";
+        name = "read-receipts-service-backend";
+      };
+
+      readReceiptsDbBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/read-receipts/backend/db;
+        filter = srcFilter;
+        name = "read-receipts-db-backend";
+      };
+
+      readReceiptsUtilsBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/read-receipts/backend/utils;
+        filter = srcFilter;
+        name = "read-receipts-utils-backend";
       };
 
       emailTranslationBackendSrc = pkgs.lib.cleanSourceWith {
         src = ../packages/fork/email-translation/backend;
         filter = srcFilter;
         name = "email-translation-backend";
+      };
+
+      inlineCidImagesBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/inline-cid-images/backend;
+        filter = srcFilter;
+        name = "inline-cid-images-backend";
       };
 
       # Cargo's package graph cannot express files read from a sibling crate at
@@ -265,11 +283,34 @@
         mkdir -p "$out/crates/macro_db/macro_db_client/migrations"
         cp -rT ${macroDbMigrationsSrc} "$out/crates/macro_db/macro_db_client/migrations"
         chmod -R +w "$out/crates/macro_db/macro_db_client/migrations"
-      '') + (pkgs.lib.optionalString (builtins.elem "crates/agent_git" dirs) ''
+      '') + (pkgs.lib.optionalString (builtins.elem "crates/ai/teammates/agent_git/core" dirs) ''
         mkdir -p "$out/packages"
         rm -rf "$out/packages/starter-agent"
         cp -rT ${starterAgentSrc} "$out/packages/starter-agent"
         chmod -R +w "$out/packages/starter-agent"
+      '') + (pkgs.lib.optionalString (builtins.elem "services/authentication_service" dirs) ''
+        mkdir -p "$out/packages/fork/self-host-health/backend"
+        cp -rT ${selfHostHealthBackendSrc} "$out/packages/fork/self-host-health/backend"
+        chmod -R +w "$out/packages/fork/self-host-health/backend"
+      '') + (pkgs.lib.optionalString (builtins.elem "services/agent_harness_service" dirs) ''
+        mkdir -p "$out/packages/fork/email-translation/backend"
+        cp -rT ${emailTranslationBackendSrc} "$out/packages/fork/email-translation/backend"
+        chmod -R +w "$out/packages/fork/email-translation/backend"
+      '') + (pkgs.lib.optionalString (builtins.elem "services/email_service" dirs) ''
+        mkdir -p "$out/packages/fork/inline-cid-images/backend"
+        cp -rT ${inlineCidImagesBackendSrc} "$out/packages/fork/inline-cid-images/backend"
+        chmod -R +w "$out/packages/fork/inline-cid-images/backend"
+        mkdir -p "$out/packages/fork/read-receipts/backend/service"
+        cp -rT ${readReceiptsServiceBackendSrc} "$out/packages/fork/read-receipts/backend/service"
+        chmod -R +w "$out/packages/fork/read-receipts/backend/service"
+      '') + (pkgs.lib.optionalString (builtins.elem "crates/email/email_db_client" dirs) ''
+        mkdir -p "$out/packages/fork/read-receipts/backend/db"
+        cp -rT ${readReceiptsDbBackendSrc} "$out/packages/fork/read-receipts/backend/db"
+        chmod -R +w "$out/packages/fork/read-receipts/backend/db"
+      '') + (pkgs.lib.optionalString (builtins.elem "crates/email/email_utils" dirs) ''
+        mkdir -p "$out/packages/fork/read-receipts/backend/utils"
+        cp -rT ${readReceiptsUtilsBackendSrc} "$out/packages/fork/read-receipts/backend/utils"
+        chmod -R +w "$out/packages/fork/read-receipts/backend/utils"
       '') + (pkgs.lib.optionalString (builtins.elem "tooling/xtask/crates/xtask_local" dirs) ''
         mkdir -p "$out/crates/comms/call/outbound/src/s3_recording_storage"
         cp ${../crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem} \
@@ -361,10 +402,16 @@
         cp -rfT ${rootDepsSrc} $out
         mkdir -p "$out/packages/fork/self-host-health/backend"
         cp -rT ${selfHostHealthBackendSrc} "$out/packages/fork/self-host-health/backend"
-        mkdir -p "$out/packages/fork/read-receipts/backend"
-        cp -rT ${readReceiptsBackendSrc} "$out/packages/fork/read-receipts/backend"
+        mkdir -p "$out/packages/fork/read-receipts/backend/service"
+        cp -rT ${readReceiptsServiceBackendSrc} "$out/packages/fork/read-receipts/backend/service"
+        mkdir -p "$out/packages/fork/read-receipts/backend/db"
+        cp -rT ${readReceiptsDbBackendSrc} "$out/packages/fork/read-receipts/backend/db"
+        mkdir -p "$out/packages/fork/read-receipts/backend/utils"
+        cp -rT ${readReceiptsUtilsBackendSrc} "$out/packages/fork/read-receipts/backend/utils"
         mkdir -p "$out/packages/fork/email-translation/backend"
         cp -rT ${emailTranslationBackendSrc} "$out/packages/fork/email-translation/backend"
+        mkdir -p "$out/packages/fork/inline-cid-images/backend"
+        cp -rT ${inlineCidImagesBackendSrc} "$out/packages/fork/inline-cid-images/backend"
         chmod -R +w $out
         ${pkgs.lib.concatMapStrings (dir: ''
           mkdir -p "$out/$(dirname '${dir}')"
@@ -373,7 +420,26 @@
         '') selfHostEmailWorkspaceDirs}
       '';
 
-      selfHostEmailDummySrc = craneLib.mkDummySrc { src = selfHostEmailSrc; };
+      # Manifests + Cargo.lock only (no .rs, .sqlx, or packages/fork/ files) so
+      # mkDummySrc and the deps-only layer stay isolated from source edits.
+      selfHostEmailManifestSrc = pkgs.runCommand "cloud-storage-self-host-email-manifest-src" { } ''
+        mkdir -p $out
+        cp ${selfHostEmailCargoToml} $out/Cargo.toml
+        cp ${../Cargo.lock} $out/Cargo.lock
+        ${pkgs.lib.optionalString (builtins.pathExists ../.cargo) ''
+          cp -rT ${../.cargo} $out/.cargo
+        ''}
+        ${pkgs.lib.concatMapStrings (dir: ''
+          mkdir -p "$out/${dir}"
+          cp ${../. + "/${dir}/Cargo.toml"} "$out/${dir}/Cargo.toml"
+          ${pkgs.lib.optionalString (builtins.pathExists (../. + "/${dir}/.cargo")) ''
+            cp -rT ${../. + "/${dir}/.cargo"} "$out/${dir}/.cargo"
+          ''}
+        '') (builtins.filter (dir: !(isFamilyRoot dir)) selfHostEmailWorkspaceDirs)}
+        chmod -R +w $out
+      '';
+
+      selfHostEmailDummySrc = craneLib.mkDummySrc { src = selfHostEmailManifestSrc; };
       # Keep real sources for [patch.crates-io] crates under vendor/ (e.g.
       # vendor/sqlx-postgres) when building deps-only artifacts so crates.io
       # proc-macros like sqlx-macros-core compile against the patched crate
@@ -396,19 +462,6 @@
           chmod -R +w $out
           cp -rfT ${rootDepsSrc} $out
           chmod -R +w $out
-          # These sibling modules are included through path attributes from
-          # shared workspace crates (not Cargo dependencies). Every pruned
-          # leaf must carry them, including indirect consumers such as
-          # document_cognition_service -> email_utils.
-          mkdir -p "$out/packages/fork/self-host-health/backend"
-          cp -rT ${selfHostHealthBackendSrc} "$out/packages/fork/self-host-health/backend"
-          mkdir -p "$out/packages/fork/read-receipts/backend"
-          cp -rT ${readReceiptsBackendSrc} "$out/packages/fork/read-receipts/backend"
-          mkdir -p "$out/packages/fork/email-translation/backend"
-          cp -rT ${emailTranslationBackendSrc} "$out/packages/fork/email-translation/backend"
-          mkdir -p "$out/packages/starter-agent"
-          cp -rT ${starterAgentSrc} "$out/packages/starter-agent"
-          chmod -R +w "$out/packages/fork/self-host-health/backend" "$out/packages/fork/read-receipts/backend" "$out/packages/fork/email-translation/backend" "$out/packages/starter-agent"
           ${pkgs.lib.concatMapStrings (
             dir:
             if isFamilyRoot dir then
@@ -461,25 +514,6 @@
           chmod -R +w $out
           cp -rfT ${rootDepsSrc} $out
           chmod -R +w $out
-          # These private modules are included through Rust path attributes
-          # rather than Cargo dependencies. Keep them in every deploy leaf,
-          # including ordinary deploy-service and local-stack binaries whose
-          # transitive crates may compile email_utils or authentication code.
-          mkdir -p "$out/packages/fork/self-host-health/backend"
-          cp -rT ${selfHostHealthBackendSrc} "$out/packages/fork/self-host-health/backend"
-          mkdir -p "$out/packages/fork/read-receipts/backend"
-          cp -rT ${readReceiptsBackendSrc} "$out/packages/fork/read-receipts/backend"
-          mkdir -p "$out/packages/fork/email-translation/backend"
-          cp -rT ${emailTranslationBackendSrc} "$out/packages/fork/email-translation/backend"
-          mkdir -p "$out/packages/starter-agent"
-          cp -rT ${starterAgentSrc} "$out/packages/starter-agent"
-          chmod -R +w "$out/packages/fork/self-host-health/backend" "$out/packages/fork/read-receipts/backend" "$out/packages/fork/email-translation/backend" "$out/packages/starter-agent"
-          ${pkgs.lib.optionalString (builtins.elem "crates/ai/teammates/agent_git/core" dirs) ''
-            mkdir -p $out/packages
-            rm -rf $out/packages/starter-agent
-            cp -rT ${starterAgentSrc} $out/packages/starter-agent
-            chmod -R +w $out/packages/starter-agent
-          ''}
           ${overlays}
           ${compileTimeResourceOverlays dirs}
         '';
@@ -582,14 +616,7 @@
         BINDGEN_EXTRA_CLANG_ARGS = "-I${pkgs.glibc.dev}/include -I${pkgs.gcc.cc}/lib/gcc/${pkgs.stdenv.hostPlatform.config}/${pkgs.gcc.version}/include";
       };
 
-      selfHostEmailCommonArgs = commonArgs // {
-        src = selfHostEmailSrc;
-        cargoVendorDir = craneLib.vendorCargoDeps {
-          src = selfHostEmailSrc;
-          cargoLock = ../Cargo.lock;
-          outputHashes = import ../nix-support/root-cargo-output-hashes.nix;
-        };
-      };
+      selfHostEmailCommonArgs = commonArgs;
 
       # Pre-built third-party deps cached by Namespace; hash is driven by Cargo.lock
       # (workspace member sources are stubbed by crane), so it survives most PRs.
@@ -1313,7 +1340,7 @@
       selfHostEmailBinariesMonolith = craneLib.mkCargoDerivation (
         selfHostEmailCommonArgs
         // {
-          inherit (selfHostEmailCommonArgs) src;
+          src = selfHostEmailSrc;
           cargoArtifacts = selfHostEmailCargoArtifacts;
           pname = "cloud-storage-self-host-email-binaries";
           doCheck = false;
@@ -1435,6 +1462,7 @@
             "${authenticationSrc}/packages/fork/self-host-health/backend/self_host_health/probes.rs" \
             "${authenticationSrc}/packages/fork/self-host-health/backend/mod.rs" \
             "${selfHostEmailPrunedDeploySrc "source-check-email" "email_service"}/packages/fork/read-receipts/backend/service/mod.rs" \
+            "${selfHostEmailPrunedDeploySrc "source-check-email" "email_service"}/packages/fork/inline-cid-images/backend/mod.rs" \
             "${selfHostEmailPrunedDeploySrc "source-check-email-utils" "email_utils"}/packages/fork/read-receipts/backend/utils/mod.rs" \
             "${selfHostEmailPrunedDeploySrc "source-check-email-db-client" "email_db_client"}/packages/fork/read-receipts/backend/db/mod.rs" \
             "${documentStorageSrc}/services/document_storage_service/src/api/documents/template/canvas_template.canvas" \

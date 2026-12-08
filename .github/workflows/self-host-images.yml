@@ -22,6 +22,31 @@ on:
         type: string
         required: true
         default: latest
+      build_mode:
+        description: Build mode (auto=diff-based, full=all images, core=services+web+init, custom=use images/services)
+        type: choice
+        options:
+          - auto
+          - full
+          - core
+          - custom
+        required: false
+        default: auto
+      images:
+        description: Comma-separated images for custom mode (services,init,web,caddy,websocket,sync,lexical,bundle)
+        type: string
+        required: false
+        default: ''
+      services:
+        description: Comma-separated Rust services for custom mode (e.g. email-service,authentication-service)
+        type: string
+        required: false
+        default: ''
+      force_recompile:
+        description: Skip Nix substituter cache and force recompile (decoupled from full image rebuild)
+        type: boolean
+        required: false
+        default: false
       services_runner:
         description: Runner for macro-services Rust build (github or self-hosted)
         type: choice
@@ -36,12 +61,12 @@ on:
         required: false
         default: false
       force_rebuild:
-        description: Force rebuild all images regardless of changed paths
+        description: '[Deprecated] Force rebuild all images regardless of changed paths (use build_mode instead)'
         type: boolean
         required: false
         default: false
       build_scope:
-        description: Image scope for manual validation (core builds services, web, and init only)
+        description: '[Deprecated] Image scope for manual validation (use build_mode instead)'
         type: choice
         options:
           - full
@@ -72,7 +97,15 @@ jobs:
       run_web: ${{ steps.filter.outputs.run_web }}
       run_caddy: ${{ steps.filter.outputs.run_caddy }}
       run_workers: ${{ steps.filter.outputs.run_workers }}
+      run_websocket: ${{ steps.filter.outputs.run_websocket }}
+      run_sync: ${{ steps.filter.outputs.run_sync }}
+      run_lexical: ${{ steps.filter.outputs.run_lexical }}
+      workers_matrix: ${{ steps.filter.outputs.workers_matrix }}
       run_bundle: ${{ steps.filter.outputs.run_bundle }}
+      service_targets: ${{ steps.filter.outputs.service_targets }}
+      trigger_reasons: ${{ steps.filter.outputs.trigger_reasons }}
+      base_sha: ${{ steps.filter.outputs.base_sha }}
+      base_sha_source: ${{ steps.filter.outputs.base_sha_source }}
       version: ${{ steps.version.outputs.value }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -102,68 +135,254 @@ jobs:
       - name: Configure build targets
         id: filter
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          TARGET_VERSION: ${{ steps.version.outputs.value }}
+          INPUT_BUILD_MODE: ${{ inputs.build_mode || 'auto' }}
+          INPUT_IMAGES: ${{ inputs.images || '' }}
+          INPUT_SERVICES: ${{ inputs.services || '' }}
+          INPUT_FORCE_REBUILD: ${{ inputs.force_rebuild || false }}
+          INPUT_BUILD_SCOPE: ${{ inputs.build_scope || 'full' }}
+          INPUT_FORCE_RECOMPILE: ${{ inputs.force_recompile || false }}
         run: |
           set -euo pipefail
-          base="${{ github.event.before }}"
           head="${{ github.sha }}"
-          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
-            base="$(git rev-parse "$head^" 2>/dev/null || git rev-list --max-parents=0 "$head" | tail -n 1)"
-          fi
-          changed="$(git diff --name-only "$base" "$head")"
-          force="${{ inputs.force_rebuild || false }}"
-          matches() { grep -Eq "$1" <<<"$changed"; }
+          ns="$(echo "$NAMESPACE" | tr '[:upper:]' '[:lower:]')"
+          v="${TARGET_VERSION}"
 
+          # 1. Resolve anti-omission base_sha:
+          #    (a) GHCR published image label org.opencontainers.image.revision
+          #    (b) Latest successful workflow run headSha
+          #    (c) github.event.before -> head^ -> root commit
+          base=""
+          base_source=""
+
+          ghcr_rev=""
+          ghcr_token=$(curl -fsSL -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" \
+            "https://ghcr.io/token?scope=repository:${ns}/macro-services-email:pull" 2>/dev/null \
+            | jq -r '.token // empty' 2>/dev/null || true)
+          if [[ -n "$ghcr_token" ]]; then
+            cfg_digest=$(curl -fsSL \
+              -H "Authorization: Bearer ${ghcr_token}" \
+              -H "Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json" \
+              "https://ghcr.io/v2/${ns}/macro-services-email/manifests/${v}" 2>/dev/null \
+              | jq -r '.config.digest // empty' 2>/dev/null || true)
+            if [[ -n "$cfg_digest" ]]; then
+              ghcr_rev=$(curl -fsSL \
+                -H "Authorization: Bearer ${ghcr_token}" \
+                "https://ghcr.io/v2/${ns}/macro-services-email/blobs/${cfg_digest}" 2>/dev/null \
+                | jq -r '.config.Labels["org.opencontainers.image.revision"] // empty' 2>/dev/null || true)
+            fi
+          fi
+
+          if [[ -n "$ghcr_rev" && "$ghcr_rev" != "$head" ]] && git cat-file -e "${ghcr_rev}^{commit}" 2>/dev/null; then
+            base="$ghcr_rev"
+            base_source="ghcr-label (${v})"
+          fi
+
+          if [[ -z "$base" ]]; then
+            last_ok_sha=$(gh run list \
+              --repo "${{ github.repository }}" \
+              --workflow "self-host-images.yml" \
+              --branch "main" \
+              --status success \
+              --limit 1 \
+              --json headSha \
+              -q '.[0].headSha // empty' 2>/dev/null || true)
+            if [[ -n "$last_ok_sha" && "$last_ok_sha" != "$head" ]] && git cat-file -e "${last_ok_sha}^{commit}" 2>/dev/null; then
+              base="$last_ok_sha"
+              base_source="last-successful-run"
+            fi
+          fi
+
+          if [[ -z "$base" ]]; then
+            ev_before="${{ github.event.before }}"
+            if [[ -n "$ev_before" && ! "$ev_before" =~ ^0+$ ]] && git cat-file -e "${ev_before}^{commit}" 2>/dev/null; then
+              base="$ev_before"
+              base_source="github.event.before"
+            elif git rev-parse --verify "${head}^" >/dev/null 2>&1; then
+              base="$(git rev-parse "${head}^")"
+              base_source="head^"
+            else
+              base="$(git rev-list --max-parents=0 "$head" | tail -n 1)"
+              base_source="root-commit"
+            fi
+          fi
+
+          echo "Resolved base_sha=${base} (source=${base_source})"
+
+          # 2. Resolve effective build_mode (preserving legacy force_rebuild + build_scope)
+          mode="${INPUT_BUILD_MODE}"
+          if [[ "${INPUT_FORCE_REBUILD}" == "true" && "$mode" == "auto" ]]; then
+            if [[ "${INPUT_BUILD_SCOPE}" == "core" ]]; then
+              mode="core"
+            else
+              mode="full"
+            fi
+          fi
+
+          # 3. Compute affected images & services
           run_services=false
           run_init=false
           run_web=false
           run_caddy=false
+          run_websocket=false
+          run_sync=false
+          run_lexical=false
           run_workers=false
           run_bundle=false
+          service_targets='[]'
+          trigger_reasons='{}'
+          changed_count=0
 
-          if [[ "$force" == "true" ]]; then
-            if [[ "${{ inputs.build_scope || 'full' }}" == "core" ]]; then
+          if [[ "$mode" == "auto" ]]; then
+            out_file="/tmp/affected-services.out"
+            : > "$out_file"
+            python3 self-host/scripts/affected-services.py --base "$base" --head "$head" --github-output "$out_file"
+            while IFS='=' read -r k val; do
+              case "$k" in
+                run_services) run_services="$val" ;;
+                run_init) run_init="$val" ;;
+                run_web) run_web="$val" ;;
+                run_caddy) run_caddy="$val" ;;
+                run_websocket) run_websocket="$val" ;;
+                run_sync) run_sync="$val" ;;
+                run_lexical) run_lexical="$val" ;;
+                run_workers) run_workers="$val" ;;
+                run_bundle) run_bundle="$val" ;;
+                service_targets) service_targets="$val" ;;
+                trigger_reasons) trigger_reasons="$val" ;;
+                changed_count) changed_count="$val" ;;
+              esac
+            done < "$out_file"
+          elif [[ "$mode" == "full" ]]; then
+            out_file="/tmp/affected-services.out"
+            : > "$out_file"
+            python3 self-host/scripts/affected-services.py --all --github-output "$out_file"
+            while IFS='=' read -r k val; do
+              case "$k" in
+                service_targets) service_targets="$val" ;;
+                trigger_reasons) trigger_reasons="$val" ;;
+              esac
+            done < "$out_file"
+            run_services=true; run_init=true; run_web=true; run_caddy=true
+            run_websocket=true; run_sync=true; run_lexical=true; run_workers=true; run_bundle=true
+          elif [[ "$mode" == "core" ]]; then
+            out_file="/tmp/affected-services.out"
+            : > "$out_file"
+            python3 self-host/scripts/affected-services.py --all --github-output "$out_file"
+            while IFS='=' read -r k val; do
+              case "$k" in
+                service_targets) service_targets="$val" ;;
+              esac
+            done < "$out_file"
+            run_services=true; run_init=true; run_web=true
+            trigger_reasons=$(jq -nc --argjson st "$service_targets" '{
+              services: "manual core mode",
+              init: "manual core mode",
+              web: "manual core mode",
+              caddy: "skipped (core mode)",
+              websocket: "skipped (core mode)",
+              sync: "skipped (core mode)",
+              lexical: "skipped (core mode)",
+              bundle: "skipped (core mode)",
+              service_targets: ($st | map({(.): "manual core mode"}) | add // {})
+            }')
+          elif [[ "$mode" == "custom" ]]; then
+            IFS=',' read -ra img_arr <<< "${INPUT_IMAGES}"
+            for raw_img in "${img_arr[@]}"; do
+              img="$(echo "$raw_img" | xargs)"
+              case "$img" in
+                services) run_services=true ;;
+                init) run_init=true ;;
+                web) run_web=true ;;
+                caddy) run_caddy=true ;;
+                websocket) run_websocket=true ;;
+                sync) run_sync=true ;;
+                lexical) run_lexical=true ;;
+                workers) run_websocket=true; run_sync=true; run_lexical=true ;;
+                bundle) run_bundle=true ;;
+                "") ;;
+                *) echo "::warning::Unknown custom image '$img' ignored" ;;
+              esac
+            done
+            if [[ -n "${INPUT_SERVICES}" ]]; then
               run_services=true
-              run_init=true
-              run_web=true
-            else
-              run_services=true; run_init=true
-              run_web=true; run_caddy=true; run_workers=true
-              run_bundle=true
+              service_targets=$(python3 -c '
+          import json, sys
+          items = [s.strip() for s in sys.argv[1].split(",") if s.strip()]
+          print(json.dumps([s if s.startswith("self-host-email-") else f"self-host-email-{s}" for s in items], separators=(",", ":")))
+          ' "${INPUT_SERVICES}")
             fi
-          else
-            if matches '^(services/|crates/|packages/fork/.*/backend/|Cargo\.toml$|Cargo\.lock$|flake\.nix$|nix/|nix-support/|\.cargo/|\.config/|\.github/(workspace-dep-closures\.json|workflows/self-host-images\.yml))'; then
-              run_services=true
+            if [[ "$run_websocket" == "true" || "$run_sync" == "true" || "$run_lexical" == "true" ]]; then
               run_workers=true
-              run_init=true
             fi
-            # Every workspace package may be imported by apps/web. Keep this
-            # broad so a shared-package change cannot publish a stale Web image.
-            matches '^(apps/web/|packages/|crates/|static_assets/|\.cargo/|self-host/(wasm/|scripts/verify-cache-wasm\.mjs$)|Cargo\.(toml|lock)$|rust-toolchain\.toml$|flake\.(nix|lock)$|nix/|nix-support/|tooling/just/|bun\.lock$|package\.json$|\.github/(workspace-dep-closures\.json$|workflows/self-host-images\.yml))' && run_web=true
-            matches '^(self-host/init/|self-host/images/Dockerfile\.init|\.github/workflows/self-host-images\.yml)' && run_init=true
-            matches '^(bun\.lock$|package\.json$|self-host/images/Dockerfile\.workers|docker/(sync-service|websocket-service|lexical-service)\.Dockerfile|services/(sync|websocket|lexical)|packages/lexical-core/|\.github/workflows/self-host-images\.yml)' && run_workers=true
-            matches '^(self-host/(Caddyfile|images/Dockerfile\.caddy|docker-compose\.yml|scripts/)|\.github/workflows/self-host-images\.yml)' && run_caddy=true
-
-            # A release bundle must contain images built by this run. Do not
-            # combine a targeted image with stale registry tags, and do not
-            # create a bundle for the manual core validation scope.
-            if [[ "$run_services" == "true" && \
-                  "$run_init" == "true" && "$run_web" == "true" && \
-                  "$run_caddy" == "true" && "$run_workers" == "true" ]]; then
-              run_bundle=true
-            fi
+            trigger_reasons=$(jq -nc \
+              --arg s "$([ "$run_services" = "true" ] && echo "manual custom mode" || echo "skipped")" \
+              --arg i "$([ "$run_init" = "true" ] && echo "manual custom mode" || echo "skipped")" \
+              --arg w "$([ "$run_web" = "true" ] && echo "manual custom mode" || echo "skipped")" \
+              --arg c "$([ "$run_caddy" = "true" ] && echo "manual custom mode" || echo "skipped")" \
+              --arg ws "$([ "$run_websocket" = "true" ] && echo "manual custom mode" || echo "skipped")" \
+              --arg sy "$([ "$run_sync" = "true" ] && echo "manual custom mode" || echo "skipped")" \
+              --arg lx "$([ "$run_lexical" = "true" ] && echo "manual custom mode" || echo "skipped")" \
+              --arg b "$([ "$run_bundle" = "true" ] && echo "manual custom mode" || echo "skipped")" \
+              --argjson st "$service_targets" '{
+              services: $s, init: $i, web: $w, caddy: $c,
+              websocket: $ws, sync: $sy, lexical: $lx, bundle: $b,
+              service_targets: ($st | map({(.): "manual custom mode"}) | add // {})
+            }')
           fi
 
-          echo "Changed paths:"
-          printf '%s\n' "$changed"
-          echo "Build targets: services=$run_services init=$run_init web=$run_web caddy=$run_caddy workers=$run_workers"
+          # Build dynamic workers matrix
+          workers_matrix=$(jq -nc \
+            --arg ws "$run_websocket" \
+            --arg sy "$run_sync" \
+            --arg lx "$run_lexical" '
+            [
+              (if $ws == "true" then {image: "macro-websocket-service", dockerfile: "docker/websocket-service.Dockerfile"} else empty end),
+              (if $sy == "true" then {image: "macro-sync-service", dockerfile: "docker/sync-service.Dockerfile"} else empty end),
+              (if $lx == "true" then {image: "macro-lexical-service", dockerfile: "docker/lexical-service.Dockerfile"} else empty end)
+            ]')
+
+          echo "Build targets: mode=$mode services=$run_services init=$run_init web=$run_web caddy=$run_caddy websocket=$run_websocket sync=$run_sync lexical=$run_lexical bundle=$run_bundle"
           {
             echo "run_services=$run_services"
             echo "run_init=$run_init"
             echo "run_web=$run_web"
             echo "run_caddy=$run_caddy"
             echo "run_workers=$run_workers"
+            echo "run_websocket=$run_websocket"
+            echo "run_sync=$run_sync"
+            echo "run_lexical=$run_lexical"
+            echo "workers_matrix=$workers_matrix"
             echo "run_bundle=$run_bundle"
+            echo "service_targets=$service_targets"
+            echo "trigger_reasons=$trigger_reasons"
+            echo "base_sha=$base"
+            echo "base_sha_source=$base_source"
           } >> "$GITHUB_OUTPUT"
+
+          # Render Change Detection & Trigger Reasons Summary
+          if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+            python3 - "$mode" "$base" "$base_source" "$changed_count" "${INPUT_FORCE_RECOMPILE}" "$trigger_reasons" \
+              "$run_services" "$run_init" "$run_web" "$run_caddy" "$run_websocket" "$run_sync" "$run_lexical" "$run_bundle" << 'EOF_SUM' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          mode, base, src, cnt, frecomp, reasons_raw = sys.argv[1:7]
+          flags = dict(zip(["services", "init", "web", "caddy", "websocket", "sync", "lexical", "bundle"], sys.argv[7:15]))
+          reasons = json.loads(reasons_raw) if reasons_raw else {}
+          print("### 🔍 变更检测与触发原因 (Change Detection & Trigger Reasons)\n")
+          print(f"- **Build Mode**: `{mode}` | **Force Recompile**: `{frecomp}`")
+          print(f"- **Base SHA**: `{base[:12]}` (`{src}`) | **Changed Files**: `{cnt}`\n")
+          print("| Image | Action | Trigger Reason |")
+          print("| :--- | :--- | :--- |")
+          for img in ["services", "init", "web", "caddy", "websocket", "sync", "lexical", "bundle"]:
+              act = "✅ Build" if flags[img] == "true" else "⏭️ Skip"
+              print(f"| `{img}` | {act} | {reasons.get(img, '-')} |")
+          print("")
+          EOF_SUM
+          fi
 
   services:
     name: macro-services
@@ -375,6 +594,9 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          AWS_REGION: ${{ vars.AWS_REGION || '' }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || '' }}
+          FORCE_RECOMPILE: ${{ inputs.force_recompile || false }}
         run: |
           set -euo pipefail
           mkdir -p self-host/build/bin
@@ -390,11 +612,18 @@ jobs:
             nix_jobs=()
           fi
 
-          # 3. Create live stream filter script
+          if [ "${FORCE_RECOMPILE}" = "true" ]; then
+            echo "[CACHE] force_recompile=true: disabling Nix substituters for this build"
+            nix_jobs+=(--option substitute false)
+          fi
+
+          # 3. Create live stream filter script that also writes structured metrics to /tmp/nix-metrics.jsonl
+          rm -f /tmp/nix-metrics.jsonl
           cat << 'EOF' > /tmp/filter_nix_logs.py
-          import sys, re, time
+          import json, sys, re, time
 
           SKIP_PATTERNS = ('cargo-src-', 'cargo-package-')
+          METRICS_PATH = '/tmp/nix-metrics.jsonl'
 
           def fmt_duration(sec):
               sec = int(round(sec))
@@ -407,8 +636,25 @@ jobs:
               else:
                   return f"{s}s"
 
+          def parse_store_path(p):
+              fn = p.split('/')[-1]
+              drv_hash = ''
+              name = fn
+              if '-' in fn and len(fn.split('-', 1)[0]) == 32:
+                  drv_hash, name = fn.split('-', 1)
+              name = name.replace('.drv', '')
+              return drv_hash, name
+
+          metrics_fh = open(METRICS_PATH, 'a', encoding='utf-8')
+
+          def emit_metric(rec):
+              metrics_fh.write(json.dumps(rec, separators=(',', ':')) + '\n')
+              metrics_fh.flush()
+
           current_drv = None
+          current_hash = ''
           current_drv_start = None
+          last_fetch_ts = None
 
           for raw_line in sys.stdin:
               line = raw_line.rstrip('\r\n')
@@ -418,17 +664,28 @@ jobs:
               m_copy = re.search(r"copying path '([^']+)' from '([^']+)'", line)
               if m_copy:
                   if current_drv:
-                      dur = now - current_drv_start
+                      dur = max(0.0, now - current_drv_start)
                       print(f"  └─ Finished {current_drv} in {fmt_duration(dur)}")
+                      emit_metric({
+                          "type": "build",
+                          "name": current_drv,
+                          "drv_hash": current_hash,
+                          "duration_sec": round(dur, 2),
+                      })
                       current_drv = None
                   path, src = m_copy.group(1), m_copy.group(2)
-                  name = path.split('/')[-1]
-                  if '-' in name and len(name.split('-', 1)[0]) == 32:
-                      name = name.split('-', 1)[1]
-                  if src.startswith('s3://'):
-                      tag = "[CACHE:S3]"
-                  else:
-                      tag = "[CACHE:PUBLIC]"
+                  drv_hash, name = parse_store_path(path)
+                  source = "s3" if src.startswith('s3://') else "public"
+                  tag = "[CACHE:S3]" if source == "s3" else "[CACHE:PUBLIC]"
+                  fetch_dur = round(max(0.0, now - last_fetch_ts), 2) if last_fetch_ts is not None else 0.0
+                  last_fetch_ts = now
+                  emit_metric({
+                      "type": "fetch",
+                      "name": name,
+                      "drv_hash": drv_hash,
+                      "source": source,
+                      "duration_sec": fetch_dur,
+                  })
                   print(f"{tag} {name}")
                   sys.stdout.flush()
                   continue
@@ -436,18 +693,23 @@ jobs:
               m_build = re.search(r"building '([^']+)'", line)
               if m_build:
                   if current_drv:
-                      dur = now - current_drv_start
+                      dur = max(0.0, now - current_drv_start)
                       print(f"  └─ Finished {current_drv} in {fmt_duration(dur)}")
+                      emit_metric({
+                          "type": "build",
+                          "name": current_drv,
+                          "drv_hash": current_hash,
+                          "duration_sec": round(dur, 2),
+                      })
                   drv = m_build.group(1)
-                  name = drv.split('/')[-1]
-                  if '-' in name and len(name.split('-', 1)[0]) == 32:
-                      name = name.split('-', 1)[1]
-                  name = name.replace('.drv', '')
+                  drv_hash, name = parse_store_path(drv)
+                  last_fetch_ts = None
                   # Filter noisy unpack drvs
                   if any(sp in name for sp in SKIP_PATTERNS):
                       current_drv = None
                       continue
                   current_drv = name
+                  current_hash = drv_hash
                   current_drv_start = now
                   print(f"[BUILD] {name}")
                   sys.stdout.flush()
@@ -464,8 +726,15 @@ jobs:
               sys.stdout.flush()
 
           if current_drv:
-              dur = time.time() - current_drv_start
+              dur = max(0.0, time.time() - current_drv_start)
               print(f"  └─ Finished {current_drv} in {fmt_duration(dur)}")
+              emit_metric({
+                  "type": "build",
+                  "name": current_drv,
+                  "drv_hash": current_hash,
+                  "duration_sec": round(dur, 2),
+              })
+          metrics_fh.close()
           EOF
 
           # Start background monitor for build observability (every 45s)
@@ -518,16 +787,59 @@ jobs:
           STOP_FILE="$BASE_DIR/stop"
           DONE_FILE="$BASE_DIR/done"
           STATS_FILE="$BASE_DIR/stats.txt"
+          UPLOADED_SET="$BASE_DIR/uploaded.set"
+          UPLOADED_LOCK="$BASE_DIR/uploaded.lock"
+          COUNTER_DIR="$BASE_DIR/counters"
+          LOG_FILE="$BASE_DIR/uploader.log"
 
-          mkdir -p "$SPOOL_DIR" "$INFLIGHT_DIR" "$FAILED_DIR"
+          mkdir -p "$SPOOL_DIR" "$INFLIGHT_DIR" "$FAILED_DIR" "$COUNTER_DIR"
+          touch "$UPLOADED_SET" "$LOG_FILE"
 
-          BATCH_SIZE=48
-          FLUSH_INTERVAL=5
+          BATCH_SIZE=16
+          FLUSH_INTERVAL=3
           MAX_REQUEUES=3
+          MAX_WORKERS=2
+          BATCH_TIMEOUT=180
+          SINGLE_TIMEOUT=90
 
-          TOTAL_UPLOADED=0
-          TOTAL_FAILED=0
-          BATCH_COUNT=0
+          # Sanitize any credential/signing-key fragments before logging
+          sanitize_log() {
+            sed -E \
+              -e 's/secret-key=[^&[:space:]"'\'']+/secret-key=[REDACTED]/g' \
+              -e 's/AWS_SECRET_ACCESS_KEY=[^[:space:]]+/AWS_SECRET_ACCESS_KEY=[REDACTED]/g' \
+              -e 's/AWS_SESSION_TOKEN=[^[:space:]]+/AWS_SESSION_TOKEN=[REDACTED]/g' \
+              -e 's/X-Amz-Security-Token=[^&[:space:]]+/X-Amz-Security-Token=[REDACTED]/g' \
+              -e 's/X-Amz-Credential=[^&[:space:]]+/X-Amz-Credential=[REDACTED]/g'
+          }
+
+          run_nix_copy() {
+            local dur_limit="$1"
+            shift
+            local err_file
+            err_file=$(mktemp /tmp/nix-copy-err.XXXXXX)
+            local rc=0
+            timeout "$dur_limit" nix copy "$@" 2>"$err_file" || rc=$?
+            if [ "$rc" -ne 0 ] && [ -s "$err_file" ]; then
+              sanitize_log < "$err_file" >> "$LOG_FILE"
+              echo "[STREAMING CACHE STDERR rc=$rc] $(sanitize_log < "$err_file" | tail -n 5 | tr '\n' ' ')" >&2
+            fi
+            rm -f "$err_file"
+            return "$rc"
+          }
+
+          is_already_uploaded() {
+            local p="$1"
+            grep -Fxq "$p" "$UPLOADED_SET" 2>/dev/null
+          }
+
+          mark_uploaded() {
+            (
+              flock -x 200
+              for p in "$@"; do
+                printf '%s\n' "$p" >> "$UPLOADED_SET"
+              done
+            ) 200>"$UPLOADED_LOCK"
+          }
 
           # On startup, rescue any uncommitted inflight items back to spool
           if [ -d "$INFLIGHT_DIR" ]; then
@@ -544,7 +856,100 @@ jobs:
             dest="${NIX_CACHE_URL:-}"
           fi
 
+          process_batch() {
+            local batch_dir="$1"
+            local batch_id="$2"
+            local uploaded=0
+            local failed=0
+
+            local batch_paths=()
+            for cf in "$batch_dir"/*.path; do
+              [ -f "$cf" ] || continue
+              local p
+              p=$(cat "$cf" 2>/dev/null || true)
+              if [ -n "$p" ] && [[ "$p" == /nix/store/* ]]; then
+                if is_already_uploaded "$p"; then
+                  rm -f "$cf"
+                else
+                  batch_paths+=("$p")
+                fi
+              else
+                rm -f "$cf"
+              fi
+            done
+
+            local unique_paths=()
+            if [ "${#batch_paths[@]}" -gt 0 ]; then
+              while IFS= read -r up; do
+                [ -n "$up" ] && unique_paths+=("$up")
+              done < <(printf '%s\n' "${batch_paths[@]}" | sort -u)
+            fi
+
+            local unique_count=${#unique_paths[@]}
+            if [ "$unique_count" -gt 0 ]; then
+              # Batch upload: at most 1 retry (2 attempts total), then immediately split
+              local success=false
+              for attempt in 1 2; do
+                if run_nix_copy "$BATCH_TIMEOUT" $NO_RECURSIVE_FLAG --to "$dest" "${unique_paths[@]}"; then
+                  success=true
+                  break
+                fi
+                [ "$attempt" -lt 2 ] && sleep 2
+              done
+
+              if [ "$success" = true ]; then
+                mark_uploaded "${unique_paths[@]}"
+                rm -rf "$batch_dir"
+                uploaded=$unique_count
+              else
+                echo "[STREAMING CACHE WARNING] Batch ($unique_count paths) failed after 1 retry; splitting to individual paths..." >&2
+                for cf in "$batch_dir"/*.path; do
+                  [ -f "$cf" ] || continue
+                  local p
+                  p=$(cat "$cf" 2>/dev/null || true)
+                  local single_ok=false
+                  if [ -n "$p" ] && [[ "$p" == /nix/store/* ]]; then
+                    if is_already_uploaded "$p"; then
+                      single_ok=true
+                      rm -f "$cf"
+                    elif run_nix_copy "$SINGLE_TIMEOUT" $NO_RECURSIVE_FLAG --to "$dest" "$p"; then
+                      mark_uploaded "$p"
+                      single_ok=true
+                      uploaded=$(( uploaded + 1 ))
+                      rm -f "$cf"
+                    fi
+                  fi
+                  if [ "$single_ok" = false ]; then
+                    local base retries
+                    base=$(basename "$cf" .path)
+                    retries=0
+                    if [[ "$base" =~ \.retry([0-9]+)$ ]]; then
+                      retries="${BASH_REMATCH[1]}"
+                      base="${base%.retry*}"
+                    fi
+                    retries=$(( retries + 1 ))
+
+                    # Never requeue after STOP_FILE is set
+                    if [ -f "$STOP_FILE" ] || [ "$retries" -ge "$MAX_REQUEUES" ]; then
+                      mv "$cf" "$FAILED_DIR/${base}.failed" 2>/dev/null || rm -f "$cf"
+                      failed=$(( failed + 1 ))
+                    else
+                      mv "$cf" "$SPOOL_DIR/${base}.retry${retries}.path" 2>/dev/null || rm -f "$cf"
+                    fi
+                  fi
+                done
+                rmdir "$batch_dir" 2>/dev/null || true
+              fi
+            else
+              rm -rf "$batch_dir"
+            fi
+
+            printf '%s %s\n' "$uploaded" "$failed" > "$COUNTER_DIR/${batch_id}.cnt"
+          }
+
+          BATCH_COUNT=0
           last_summary=$(date +%s)
+          uploader_start=$(date +%s)
 
           while true; do
             is_stopping=false
@@ -552,13 +957,15 @@ jobs:
               is_stopping=true
             fi
 
-            # Atomic batch claim:
-            # 1. Create a unique batch directory in $INFLIGHT_DIR
-            batch_id="$(date +%s%N 2>/dev/null || date +%s)_$$"
+            # Throttle concurrent workers to MAX_WORKERS
+            while [ "$(jobs -pr | wc -l)" -ge "$MAX_WORKERS" ]; do
+              sleep 1
+            done
+
+            batch_id="$(date +%s%N 2>/dev/null || date +%s)_${BATCH_COUNT}_$$"
             batch_dir="$INFLIGHT_DIR/batch_$batch_id"
             mkdir -p "$batch_dir"
 
-            # 2. Claim up to BATCH_SIZE files from SPOOL_DIR via atomic mv
             claimed_count=0
             for f in "$SPOOL_DIR"/*.path; do
               [ -f "$f" ] || break
@@ -570,102 +977,36 @@ jobs:
 
             if [ "$claimed_count" -gt 0 ]; then
               BATCH_COUNT=$(( BATCH_COUNT + 1 ))
-
-              # Read and sanitize store paths from claimed batch
-              batch_paths=()
-              for cf in "$batch_dir"/*.path; do
-                [ -f "$cf" ] || continue
-                p=$(cat "$cf" 2>/dev/null || true)
-                if [ -n "$p" ] && [[ "$p" == /nix/store/* ]]; then
-                  batch_paths+=("$p")
-                fi
-              done
-
-              # Deduplicate store paths
-              unique_paths=()
-              if [ "${#batch_paths[@]}" -gt 0 ]; then
-                while IFS= read -r up; do
-                  [ -n "$up" ] && unique_paths+=("$up")
-                done < <(printf '%s\n' "${batch_paths[@]}" | sort -u)
-              fi
-
-              unique_count=${#unique_paths[@]}
-
-              if [ "$unique_count" -gt 0 ]; then
-                # Attempt upload with retry and exponential backoff
-                success=false
-                delay=2
-                for attempt in 1 2 3; do
-                  if nix copy $NO_RECURSIVE_FLAG --to "$dest" "${unique_paths[@]}" 2>/dev/null; then
-                    success=true
-                    break
-                  else
-                    sleep "$delay"
-                    delay=$(( delay * 2 ))
-                  fi
-                done
-
-                if [ "$success" = true ]; then
-                  # ACK: Successfully uploaded! Delete claimed files and batch directory
-                  rm -rf "$batch_dir"
-                  TOTAL_UPLOADED=$(( TOTAL_UPLOADED + unique_count ))
-                else
-                  # Fallback: attempt uploading individually so one faulty path does not fail the whole batch
-                  echo "[STREAMING CACHE WARNING] Failed to upload batch of $unique_count paths; isolating individual paths..." >&2
-                  for cf in "$batch_dir"/*.path; do
-                    [ -f "$cf" ] || continue
-                    p=$(cat "$cf" 2>/dev/null || true)
-                    single_ok=false
-                    if [ -n "$p" ] && [[ "$p" == /nix/store/* ]]; then
-                      if nix copy $NO_RECURSIVE_FLAG --to "$dest" "$p" 2>/dev/null; then
-                        single_ok=true
-                        TOTAL_UPLOADED=$(( TOTAL_UPLOADED + 1 ))
-                        rm -f "$cf"
-                      fi
-                    fi
-                    if [ "$single_ok" = false ]; then
-                      base=$(basename "$cf" .path)
-                      retries=0
-                      if [[ "$base" =~ \.retry([0-9]+)$ ]]; then
-                        retries="${BASH_REMATCH[1]}"
-                        base="${base%.retry*}"
-                      fi
-                      retries=$(( retries + 1 ))
-
-                      if [ "$retries" -ge "$MAX_REQUEUES" ]; then
-                        mv "$cf" "$FAILED_DIR/${base}.failed" 2>/dev/null || rm -f "$cf"
-                        TOTAL_FAILED=$(( TOTAL_FAILED + 1 ))
-                      else
-                        mv "$cf" "$SPOOL_DIR/${base}.retry${retries}.path" 2>/dev/null || rm -f "$cf"
-                      fi
-                    fi
-                  done
-                  rmdir "$batch_dir" 2>/dev/null || true
-                  sleep 2
-                fi
-              else
-                # Empty/invalid paths in claimed batch, cleanup
-                rm -rf "$batch_dir"
-              fi
+              process_batch "$batch_dir" "$batch_id" &
             else
-              # No files claimed, cleanup empty batch_dir
               rmdir "$batch_dir" 2>/dev/null || true
             fi
 
-            # Periodic progress logging
             now=$(date +%s)
             if (( now - last_summary >= 120 )); then
               spool_pending=$(find "$SPOOL_DIR" -maxdepth 1 -name "*.path" 2>/dev/null | wc -l || echo 0)
-              echo "--- Streaming Nix cache: uploaded=${TOTAL_UPLOADED} failed=${TOTAL_FAILED} pending=${spool_pending} batches=${BATCH_COUNT} (PID $$) ---"
+              active_workers=$(jobs -pr | wc -l || echo 0)
+              echo "--- Streaming Nix cache: batches=${BATCH_COUNT} active_workers=${active_workers} pending=${spool_pending} (PID $$) ---"
               last_summary=$now
             fi
 
-            # Stop condition: STOP_FILE exists, spool is empty, and inflight is clean
             if $is_stopping; then
               spool_left=$(find "$SPOOL_DIR" -maxdepth 1 -name "*.path" 2>/dev/null | wc -l || echo 0)
-              inflight_left=$(find "$INFLIGHT_DIR" -type f -name "*.path" 2>/dev/null | wc -l || echo 0)
-              if [ "$spool_left" -eq 0 ] && [ "$inflight_left" -eq 0 ] && [ "$claimed_count" -eq 0 ]; then
-                # Perform one final upload sweep on any quarantined failed paths before terminating
+              if [ "$spool_left" -eq 0 ] && [ "$claimed_count" -eq 0 ]; then
+                # Wait for all active worker jobs to finish
+                wait || true
+
+                # Aggregate counters from all workers
+                TOTAL_UPLOADED=0
+                TOTAL_FAILED=0
+                for cfile in "$COUNTER_DIR"/*.cnt; do
+                  [ -f "$cfile" ] || continue
+                  read -r u f < "$cfile" || true
+                  TOTAL_UPLOADED=$(( TOTAL_UPLOADED + ${u:-0} ))
+                  TOTAL_FAILED=$(( TOTAL_FAILED + ${f:-0} ))
+                done
+
+                # Final sweep on quarantined failed paths (skip already uploaded)
                 failed_files=()
                 for ff in "$FAILED_DIR"/*.failed; do
                   [ -f "$ff" ] && failed_files+=("$ff")
@@ -677,17 +1018,22 @@ jobs:
                   failed_paths=()
                   for ff in "${failed_files[@]}"; do
                     p=$(cat "$ff" 2>/dev/null || true)
-                    [ -n "$p" ] && [[ "$p" == /nix/store/* ]] && failed_paths+=("$p")
+                    if [ -n "$p" ] && [[ "$p" == /nix/store/* ]] && ! is_already_uploaded "$p"; then
+                      failed_paths+=("$p")
+                    fi
                   done
 
                   unique_failed=()
-                  while IFS= read -r p; do
-                    [ -n "$p" ] && unique_failed+=("$p")
-                  done < <(printf '%s\n' "${failed_paths[@]}" | sort -u)
+                  if [ "${#failed_paths[@]}" -gt 0 ]; then
+                    while IFS= read -r p; do
+                      [ -n "$p" ] && unique_failed+=("$p")
+                    done < <(printf '%s\n' "${failed_paths[@]}" | sort -u)
+                  fi
 
                   if [ "${#unique_failed[@]}" -gt 0 ]; then
-                    if nix copy $NO_RECURSIVE_FLAG --to "$dest" "${unique_failed[@]}" 2>/dev/null; then
+                    if run_nix_copy "$BATCH_TIMEOUT" $NO_RECURSIVE_FLAG --to "$dest" "${unique_failed[@]}"; then
                       echo "--- Recovered all ${#unique_failed[@]} previously failed paths in final sweep! ---"
+                      mark_uploaded "${unique_failed[@]}"
                       TOTAL_UPLOADED=$(( TOTAL_UPLOADED + ${#unique_failed[@]} ))
                       rm -f "$FAILED_DIR"/*.failed
                     else
@@ -698,8 +1044,10 @@ jobs:
                 fi
 
                 TOTAL_FAILED=${#final_unrecovered[@]}
-                echo "--- Streaming Nix cache uploader completed: total_uploaded=${TOTAL_UPLOADED} total_failed=${TOTAL_FAILED} batches=${BATCH_COUNT} ---"
-                printf 'TOTAL_UPLOADED=%s\nTOTAL_FAILED=%s\nBATCH_COUNT=%s\n' "$TOTAL_UPLOADED" "$TOTAL_FAILED" "$BATCH_COUNT" > "$STATS_FILE"
+                UPLOAD_DURATION_SEC=$(( $(date +%s) - uploader_start ))
+                echo "--- Streaming Nix cache uploader completed: total_uploaded=${TOTAL_UPLOADED} total_failed=${TOTAL_FAILED} batches=${BATCH_COUNT} duration=${UPLOAD_DURATION_SEC}s ---"
+                printf 'TOTAL_UPLOADED=%s\nTOTAL_FAILED=%s\nBATCH_COUNT=%s\nUPLOAD_DURATION_SEC=%s\n' \
+                  "$TOTAL_UPLOADED" "$TOTAL_FAILED" "$BATCH_COUNT" "$UPLOAD_DURATION_SEC" > "$STATS_FILE"
                 touch "$DONE_FILE"
                 break
               fi
@@ -717,6 +1065,9 @@ jobs:
 
             export AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-}"
             export AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}"
+            export AWS_SESSION_TOKEN="${AWS_SESSION_TOKEN:-}"
+            export AWS_REGION="${AWS_REGION:-}"
+            export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-${AWS_REGION:-}}"
             export NIX_CACHE_URL="${NIX_CACHE_URL}"
             export NIX_COPY_KEY="$key"
             export NO_RECURSIVE_FLAG="${NO_RECURSIVE_FLAG}"
@@ -760,21 +1111,17 @@ jobs:
           rm -f self-host/build/bin/seed_cli
           ls -la self-host/build/bin
 
-      - name: Summarize build & sync cache
+      - name: Summarize build metrics
         if: success()
         env:
-          NIX_CACHE_URL: ${{ vars.NIX_CACHE_URL }}
-          NIX_CACHE_SIGNING_KEY: ${{ steps.cache_policy.outputs.upload == 'true' && secrets.NIX_CACHE_SIGNING_KEY || '' }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          TRIGGER_REASONS: ${{ needs.check-drift.outputs.trigger_reasons }}
         run: |
           set -euo pipefail
           BUILD_DURATION_SEC="${BUILD_DURATION_SEC:-0}"
 
-          # 4. Generate and print build summary on success
+          # 4. Generate and print build summary on success from /tmp/nix-metrics.jsonl
           cat << 'EOF' > /tmp/summarize_nix_build.py
-          import re, sys, os
+          import json, re, sys, os
 
           raw_duration = sys.argv[1] if len(sys.argv) > 1 else "0"
           try:
@@ -815,11 +1162,31 @@ jobs:
               'upload-finalizer',
               'search-upload-worker',
               'macro-db-migrator',
+              'localstack-provisioner',
               'cargo-vendor-dir',
               'crane-utils',
               'rustc',
               'cargo',
               'clippy',
+          ]
+
+          SERVICE_NAMES = [
+              'authentication-service',
+              'calendar-service',
+              'connection-gateway',
+              'contacts-service',
+              'document-storage-service',
+              'agent-harness-service',
+              'email-service',
+              'image-proxy-service',
+              'notification-service',
+              'static-file-service',
+              'unfurl-service',
+              'search-processing-service',
+              'upload-finalizer',
+              'search-upload-worker',
+              'macro-db-migrator',
+              'localstack-provisioner',
           ]
 
           def get_name(path):
@@ -833,11 +1200,52 @@ jobs:
           def is_key(name):
               return any(k in name for k in KEY_PATTERNS)
 
+          trigger_reasons_raw = os.environ.get("TRIGGER_REASONS", "{}")
+          try:
+              trigger_data = json.loads(trigger_reasons_raw) if trigger_reasons_raw else {}
+          except Exception:
+              trigger_data = {}
+          svc_trigger_reasons = trigger_data.get("service_targets", {}) if isinstance(trigger_data, dict) else {}
+
           s3_copies = set()
           pub_copies = set()
           builds = set()
           durations = {}
+          hashes = {}
+          fetch_total_sec = 0.0
+          build_total_sec = 0.0
 
+          # Primary source: structured metrics written by filter_nix_logs.py
+          if os.path.exists('/tmp/nix-metrics.jsonl'):
+              with open('/tmp/nix-metrics.jsonl', 'r', encoding='utf-8', errors='replace') as mf:
+                  for line in mf:
+                      line = line.strip()
+                      if not line:
+                          continue
+                      try:
+                          rec = json.loads(line)
+                      except Exception:
+                          continue
+                      rtype = rec.get("type")
+                      name = rec.get("name", "")
+                      drv_hash = rec.get("drv_hash", "")
+                      dur = rec.get("duration_sec", 0.0)
+                      if drv_hash and name:
+                          hashes[name] = drv_hash
+                      if rtype == "build":
+                          builds.add(name)
+                          durations[name] = durations.get(name, 0.0) + float(dur)
+                          build_total_sec += float(dur)
+                      elif rtype == "fetch":
+                          if rec.get("source") == "s3":
+                              s3_copies.add(name)
+                          else:
+                              pub_copies.add(name)
+                          if name not in durations:
+                              durations[name] = float(dur)
+                          fetch_total_sec += float(dur)
+
+          # Fallback/supplement from raw build log if needed
           if os.path.exists('/tmp/macro-nix-build.log'):
               with open('/tmp/macro-nix-build.log', 'r', errors='replace') as f:
                   for line in f:
@@ -856,10 +1264,6 @@ jobs:
                           name = get_name(drv)
                           builds.add(name)
                           continue
-                      m_finish = re.search(r"Finished ([\w\-]+) in ([\dh\sm]+)", line)
-                      if m_finish:
-                          d_name, d_str = m_finish.group(1), m_finish.group(2).strip()
-                          durations[d_name] = d_str
 
           # Parse dry run to find local items
           dry_builds = set()
@@ -883,73 +1287,57 @@ jobs:
           print(f"Total public cache hits:   {len(pub_copies)}")
           print(f"Total derivations built:   {len(builds)}")
           print(f"Total build step duration: {fmt_duration(total_sec)} ({total_sec}s)")
-          print("\nKey derivations breakdown:")
-          print(f"  {'Status':<16} | {'Duration':<10} | Derivation")
-          print(f"  {'-'*16}-+-{'-'*10}-+-{'-'*40}")
+          print(f"Estimated fetch duration:  {fmt_duration(fetch_total_sec)}")
 
-          key_names = set()
-          for n in list(s3_copies) + list(pub_copies) + list(builds) + list(dry_fetches) + list(dry_builds):
-              if is_key(n):
-                  key_names.add(n)
+          # Export metrics to GITHUB_ENV for final stage summary
+          gh_env = os.environ.get("GITHUB_ENV")
+          if gh_env:
+              with open(gh_env, "a", encoding="utf-8") as ef:
+                  ef.write(f"NIX_S3_HITS={len(s3_copies)}\n")
+                  ef.write(f"NIX_PUB_HITS={len(pub_copies)}\n")
+                  ef.write(f"NIX_LOCAL_BUILDS={len(builds)}\n")
+                  ef.write(f"NIX_FETCH_SEC={int(round(fetch_total_sec))}\n")
 
-          summary_rows = []
-          for k in sorted(key_names):
-              if any(k in b for b in builds):
-                  status = "[BUILD]"
-              elif any(k in s for s in s3_copies):
-                  status = "[CACHE:S3]"
-              elif any(k in p for p in pub_copies):
-                  status = "[CACHE:PUBLIC]"
-              else:
-                  status = "[LOCAL]"
+          def lookup_service_info(svc):
+              matched_name = None
+              status = "[LOCAL]"
+              for b in builds:
+                  if svc in b:
+                      matched_name = b
+                      status = "[BUILD]"
+                      break
+              if not matched_name:
+                  for s in s3_copies:
+                      if svc in s:
+                          matched_name = s
+                          status = "[CACHE:S3]"
+                          break
+              if not matched_name:
+                  for p in pub_copies:
+                      if svc in p:
+                          matched_name = p
+                          status = "[CACHE:PUBLIC]"
+                          break
+              drv_hash = (hashes.get(matched_name, "")[:12] if matched_name else "") or "-"
+              dur = fmt_duration(durations.get(matched_name)) if matched_name and matched_name in durations else "-"
+              reason = svc_trigger_reasons.get(f"self-host-email-{svc}", "-")
+              return reason, drv_hash, status, dur
 
-              dur_display = durations.get(k, "-")
-              if status == "[BUILD]" and dur_display == "-" and len(builds) <= 2:
-                  dur_display = fmt_duration(total_sec)
-
-              print(f"  {status:<16} | {dur_display:<10} | {k}")
-              summary_rows.append((status, dur_display, k))
-
-          if not key_names:
-              print("  (No key derivations recorded)")
-          print("=======================================\n")
-
-          # Write readable markdown report to GitHub Step Summary
           summary_env = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary_env:
               try:
-                  with open(summary_env, "a") as sf:
-                      sf.write("### 📦 Nix Build & Cache Summary\n\n")
-                      sf.write(f"- **Total S3 cache hits**: `{len(s3_copies)}`\n")
-                      sf.write(f"- **Total public cache hits**: `{len(pub_copies)}`\n")
-                      sf.write(f"- **Total derivations built**: `{len(builds)}`\n")
-                      sf.write(f"- **Total build step duration**: `{fmt_duration(total_sec)}`\n\n")
-                      sf.write("| Status | Duration | Derivation |\n")
-                      sf.write("| :--- | :--- | :--- |\n")
-                      for status, dur, name in summary_rows:
-                          sf.write(f"| `{status}` | {dur} | `{name}` |\n")
+                  with open(summary_env, "a", encoding="utf-8") as sf:
+                      sf.write("### 🧩 各微服务构建明细 (Per-Service Build Details)\n\n")
+                      sf.write("| Service | Trigger Reason | Drv Hash | Status | Compile / Fetch Duration |\n")
+                      sf.write("| :--- | :--- | :--- | :--- | :--- |\n")
+                      for svc in SERVICE_NAMES:
+                          reason, drv_hash, status, dur = lookup_service_info(svc)
+                          sf.write(f"| `{svc}` | {reason} | `{drv_hash}` | `{status}` | {dur} |\n")
                       sf.write("\n")
               except Exception as e:
                   print(f"Failed to append to GITHUB_STEP_SUMMARY: {e}")
           EOF
           python3 /tmp/summarize_nix_build.py "$BUILD_DURATION_SEC"
-
-          # 5. Post-build cache sync: ensure the root binaries package is securely cached in S3
-          # 5. Post-build cache sync: ensure the root binaries package is securely cached in S3
-          if [ -n "${NIX_CACHE_URL:-}" ] && [ -n "${NIX_CACHE_SIGNING_KEY:-}" ]; then
-            key="$RUNNER_TEMP/nix-cache-signing-key"
-            if [ -f "$key" ]; then
-              NO_RECURSIVE_FLAG=""
-              if nix copy --help 2>&1 | grep -q -- '--no-recursive'; then
-                NO_RECURSIVE_FLAG="--no-recursive"
-              fi
-              key_arg="secret-key=$key"
-              sep='?'; [[ "$NIX_CACHE_URL" == *\?* ]] && sep='&'
-              dest_url="${NIX_CACHE_URL}${sep}${key_arg}"
-              echo "[CACHE] Syncing .#self-host-email-binaries root package to S3..."
-              nix copy $NO_RECURSIVE_FLAG --to "$dest_url" ".#self-host-email-binaries" 2>/dev/null || true
-            fi
-          fi
 
       - name: Failure diagnostics
         if: failure()
@@ -1042,69 +1430,148 @@ jobs:
         if: success() && steps.setup_nix.outcome == 'success'
         env:
           CACHE_UPLOAD_ENABLED: ${{ steps.cache_policy.outputs.upload }}
+          NIX_CACHE_URL: ${{ vars.NIX_CACHE_URL }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          AWS_REGION: ${{ vars.AWS_REGION || '' }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || '' }}
         run: |
           set -uo pipefail
           QUEUE_DIR="/var/lib/nix-cache-upload"
           STOP_FILE="$QUEUE_DIR/stop"
           DONE_FILE="$QUEUE_DIR/done"
           STATS_FILE="$QUEUE_DIR/stats.txt"
+          key="$RUNNER_TEMP/nix-cache-signing-key"
 
-          if [ ! -d "$QUEUE_DIR" ]; then
-            echo "Streaming nix cache not active; skipping finalize."
-            exit 0
-          fi
+          sanitize_log() {
+            sed -E \
+              -e 's/secret-key=[^&[:space:]"'\'']+/secret-key=[REDACTED]/g' \
+              -e 's/AWS_SECRET_ACCESS_KEY=[^[:space:]]+/AWS_SECRET_ACCESS_KEY=[REDACTED]/g' \
+              -e 's/AWS_SESSION_TOKEN=[^[:space:]]+/AWS_SESSION_TOKEN=[REDACTED]/g' \
+              -e 's/X-Amz-Security-Token=[^&[:space:]]+/X-Amz-Security-Token=[REDACTED]/g' \
+              -e 's/X-Amz-Credential=[^&[:space:]]+/X-Amz-Credential=[REDACTED]/g'
+          }
 
-          echo "Signaling background streaming cache uploader to finalize and flush remaining queue..."
-          touch "$STOP_FILE"
+          TOTAL_UPLOADED=0
+          TOTAL_FAILED=0
+          BATCH_COUNT=0
+          UPLOAD_DURATION_SEC=0
+          CLOSURE_SYNC_SEC=0
+          CLOSURE_SYNC_STATUS="skipped"
+          TIMED_OUT=false
 
-          # Wait up to 5 minutes to flush remaining cache uploads so large core artifacts complete.
-          # Failed builds skip this step and use the cleanup step below.
-          TIMEOUT=300
-          waited=0
-          while [ ! -f "$DONE_FILE" ] && [ "$waited" -lt "$TIMEOUT" ]; do
-            if ! pgrep -f "run_cache_uploader.sh" >/dev/null 2>&1 && [ ! -f "$DONE_FILE" ]; then
-              echo "Streaming cache uploader process exited."
-              break
-            fi
-            sleep 5
-            waited=$(( waited + 5 ))
-            if (( waited % 15 == 0 )); then
-              spool_c=$(find "$QUEUE_DIR/spool" -maxdepth 1 -name "*.path" 2>/dev/null | wc -l || echo 0)
-              inflight_c=$(find "$QUEUE_DIR/inflight" -type f -name "*.path" 2>/dev/null | wc -l || echo 0)
-              echo "Waiting for cache uploader to finalize... elapsed: ${waited}s / ${TIMEOUT}s (pending spool: ${spool_c}, inflight: ${inflight_c})"
-            fi
-          done
+          if [ -d "$QUEUE_DIR" ]; then
+            echo "Signaling background streaming cache uploader to finalize and flush remaining queue..."
+            touch "$STOP_FILE"
 
-          if [ -f "$DONE_FILE" ]; then
-            echo "Streaming cache uploader flushed successfully within ${waited}s."
-            if [ -f "$STATS_FILE" ]; then
-              # shellcheck disable=SC1090
-              source "$STATS_FILE" || true
-              echo "Streaming Nix cache uploader completed"
-              echo "TOTAL_UPLOADED=${TOTAL_UPLOADED:-0}"
-              echo "TOTAL_FAILED=${TOTAL_FAILED:-0}"
-              echo "BATCH_COUNT=${BATCH_COUNT:-0}"
-              echo "=== Streaming Cache Upload Summary ==="
-              echo "uploaded=${TOTAL_UPLOADED:-0} pending=0 failed=${TOTAL_FAILED:-0} batches=${BATCH_COUNT:-0}"
-              echo "======================================"
-              if [ "${CACHE_UPLOAD_ENABLED:-false}" = "true" ] && [ "${TOTAL_UPLOADED:-0}" -eq 0 ]; then
-                echo "::warning::Main build was configured for cache upload, but no new Nix store paths were uploaded. Confirm whether this was a full cache hit or an uploader configuration problem."
+            TIMEOUT=300
+            waited=0
+            while [ ! -f "$DONE_FILE" ] && [ "$waited" -lt "$TIMEOUT" ]; do
+              if ! pgrep -f "run_cache_uploader.sh" >/dev/null 2>&1 && [ ! -f "$DONE_FILE" ]; then
+                echo "Streaming cache uploader process exited."
+                break
               fi
-              if [ "${TOTAL_FAILED:-0}" -gt 0 ]; then
-                echo "::warning::Nix streaming cache finished with ${TOTAL_FAILED} failed derivations. These store paths were not saved to S3."
-                if [ -f "$QUEUE_DIR/unrecovered_failures.txt" ]; then
-                  echo "=== Unrecovered Store Paths ==="
-                  cat "$QUEUE_DIR/unrecovered_failures.txt"
-                  echo "==============================="
-                fi
+              sleep 5
+              waited=$(( waited + 5 ))
+              if (( waited % 15 == 0 )); then
+                spool_c=$(find "$QUEUE_DIR/spool" -maxdepth 1 -name "*.path" 2>/dev/null | wc -l || echo 0)
+                inflight_c=$(find "$QUEUE_DIR/inflight" -type f -name "*.path" 2>/dev/null | wc -l || echo 0)
+                echo "Waiting for cache uploader to finalize... elapsed: ${waited}s / ${TIMEOUT}s (pending spool: ${spool_c}, inflight: ${inflight_c})"
               fi
+            done
+
+            if [ -f "$DONE_FILE" ]; then
+              echo "Streaming cache uploader flushed successfully within ${waited}s."
+              if [ -f "$STATS_FILE" ]; then
+                # shellcheck disable=SC1090
+                source "$STATS_FILE" || true
+              fi
+            else
+              TIMED_OUT=true
+              echo "::warning::Streaming cache uploader reached ${TIMEOUT}s timeout during finalization. Sending SIGTERM and waiting up to 15s..."
+              pkill -TERM -f "run_cache_uploader.sh" 2>/dev/null || true
+              kill_wait=0
+              while pgrep -f "run_cache_uploader.sh" >/dev/null 2>&1 && [ "$kill_wait" -lt 15 ]; do
+                sleep 1
+                kill_wait=$(( kill_wait + 1 ))
+              done
+              if pgrep -f "run_cache_uploader.sh" >/dev/null 2>&1; then
+                echo "::warning::Uploader did not exit after SIGTERM (15s); sending SIGKILL."
+                pkill -KILL -f "run_cache_uploader.sh" 2>/dev/null || true
+              fi
+              if [ -f "$STATS_FILE" ]; then
+                # shellcheck disable=SC1090
+                source "$STATS_FILE" || true
+              fi
+            fi
+
+            echo "=== Streaming Cache Upload Summary ==="
+            echo "uploaded=${TOTAL_UPLOADED:-0} failed=${TOTAL_FAILED:-0} batches=${BATCH_COUNT:-0} duration=${UPLOAD_DURATION_SEC:-0}s"
+            echo "======================================"
+            if [ "${CACHE_UPLOAD_ENABLED:-false}" = "true" ] && [ "${TOTAL_UPLOADED:-0}" -eq 0 ]; then
+              echo "::warning::Main build was configured for cache upload, but no new Nix store paths were uploaded. Confirm whether this was a full cache hit or an uploader configuration problem."
             fi
           else
-            echo "::warning::Streaming cache uploader reached ${TIMEOUT}s timeout during finalization. Stopping uploader without failing production image build."
-            pkill -f "run_cache_uploader.sh" 2>/dev/null || true
+            echo "Streaming nix cache not active; skipping streaming finalize."
           fi
 
-          rm -f "$RUNNER_TEMP/nix-cache-signing-key"
+          # Full closure incremental sync after streaming uploader has stopped.
+          # Intentionally omits --no-recursive so `nix copy` skips paths already in S3 narinfo
+          # and fills in any missing closure dependencies for 100% recovery on fresh runners.
+          if [ "${CACHE_UPLOAD_ENABLED:-false}" = "true" ] && [ -n "${NIX_CACHE_URL:-}" ] && [ -f "$key" ]; then
+            key_arg="secret-key=$key"
+            sep='?'; [[ "$NIX_CACHE_URL" == *\?* ]] && sep='&'
+            dest_url="${NIX_CACHE_URL}${sep}${key_arg}"
+            sync_start=$(date -u +%s)
+            sync_err=$(mktemp /tmp/nix-closure-sync.XXXXXX)
+            echo "[CACHE] Running full closure incremental sync for .#self-host-email-binaries to S3..."
+            if timeout 300 nix copy --to "$dest_url" ".#self-host-email-binaries" 2>"$sync_err"; then
+              CLOSURE_SYNC_STATUS="success"
+            else
+              CLOSURE_SYNC_STATUS="failed"
+              echo "::warning::Full closure incremental sync failed (non-fatal):"
+              sanitize_log < "$sync_err" | tail -n 20 >&2
+            fi
+            rm -f "$sync_err"
+            CLOSURE_SYNC_SEC=$(( $(date -u +%s) - sync_start ))
+            echo "[CACHE] Full closure sync finished: status=${CLOSURE_SYNC_STATUS} duration=${CLOSURE_SYNC_SEC}s"
+          fi
+
+          # Remove signing key only AFTER uploader has exited and full closure sync completed
+          rm -f "$key"
+
+          # Collect unfinished/failed paths for summary
+          unfinished_paths=()
+          if [ -d "$QUEUE_DIR" ]; then
+            for f in "$QUEUE_DIR"/spool/*.path "$QUEUE_DIR"/inflight/*/*.path "$QUEUE_DIR"/failed/*.failed; do
+              [ -f "$f" ] || continue
+              p=$(cat "$f" 2>/dev/null || true)
+              [ -n "$p" ] && unfinished_paths+=("$p")
+            done
+            if [ -f "$QUEUE_DIR/unrecovered_failures.txt" ]; then
+              while IFS= read -r p; do
+                [ -n "$p" ] && unfinished_paths+=("$p")
+              done < "$QUEUE_DIR/unrecovered_failures.txt"
+            fi
+          fi
+
+          {
+            echo "CACHE_TOTAL_UPLOADED=${TOTAL_UPLOADED:-0}"
+            echo "CACHE_TOTAL_FAILED=${TOTAL_FAILED:-0}"
+            echo "CACHE_UPLOAD_SEC=$(( ${UPLOAD_DURATION_SEC:-0} + ${CLOSURE_SYNC_SEC:-0} ))"
+            echo "CLOSURE_SYNC_STATUS=${CLOSURE_SYNC_STATUS}"
+            echo "CLOSURE_SYNC_SEC=${CLOSURE_SYNC_SEC}"
+          } >> "$GITHUB_ENV"
+
+          if [ "${#unfinished_paths[@]}" -gt 0 ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "#### ⚠️ 未完成/失败的 Nix 缓存上传路径 (Unfinished / Failed Cache Paths)"
+              echo ""
+              printf '%s\n' "${unfinished_paths[@]}" | sort -u | head -n 30 | sed 's/^/- `/' | sed 's/$/`/'
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Stop Nix cache uploader after failed build
         if: failure() || cancelled()
@@ -1149,6 +1616,8 @@ jobs:
             --build-arg BIN_DIR=build/bin \
             --build-arg MACRO_VERSION="$v" \
             --build-arg GIT_SHA="${{ github.sha }}" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            --label "org.opencontainers.image.version=$v" \
             --label "com.kevinlaucn.macro.profile=$profile" \
             -t "$img" self-host
           # Retry docker push up to 3 times to guard against transient ghcr.io blob/network drops
@@ -1166,18 +1635,28 @@ jobs:
             fi
           done
           docker_dur=$(( $(date -u +%s) - docker_start ))
+          total_dur=$(( $(date -u +%s) - ${BUILD_START_TIME:-$(date -u +%s)} ))
           bin_count=$(find self-host/build/bin -type f -perm -111 | wc -l | tr -d ' ')
           bin_size=$(du -sh self-host/build/bin | awk '{print $1}')
 
           {
-            echo "### 🚀 Macro Services Build Summary"
-            echo "- **Runner**: \`${{ inputs.services_runner || 'github' }}\`"
-            echo "- **Profile**: \`email\`"
-            echo "- **Image**: \`${img}\`"
-            echo "- **Nix/Rust Build Duration**: \`${BUILD_DURATION}s\`"
-            echo "- **Docker Build & Push Duration**: \`${docker_dur}s\`"
-            echo "- **Binary Count**: \`${bin_count}\`"
-            echo "- **Output Binaries Size**: \`${bin_size}\`"
+            echo "### 📊 阶段耗时与缓存统计 (Stage Timings & Cache Statistics)"
+            echo ""
+            echo "| Metric | Value |"
+            echo "| :--- | :--- |"
+            echo "| **Runner / Profile** | \`${{ inputs.services_runner || 'github' }}\` / \`email\` |"
+            echo "| **Image** | \`${img}\` |"
+            echo "| **S3 Cache Hits** | \`${NIX_S3_HITS:-0}\` |"
+            echo "| **Public Cache Hits** | \`${NIX_PUB_HITS:-0}\` |"
+            echo "| **Local Derivations Built** | \`${NIX_LOCAL_BUILDS:-0}\` |"
+            echo "| **Cache Fetch Duration** | \`${NIX_FETCH_SEC:-0}s\` |"
+            echo "| **Cache Upload (Success / Failed)** | \`${CACHE_TOTAL_UPLOADED:-0}\` / \`${CACHE_TOTAL_FAILED:-0}\` |"
+            echo "| **Cache Upload & Closure Sync Duration** | \`${CACHE_UPLOAD_SEC:-0}s\` (closure sync: \`${CLOSURE_SYNC_STATUS:-skipped}\`, \`${CLOSURE_SYNC_SEC:-0}s\`) |"
+            echo "| **Nix / Rust Build Duration** | \`${BUILD_DURATION:-0}s\` |"
+            echo "| **Docker Build & Push Duration** | \`${docker_dur}s\` |"
+            echo "| **Total Job Duration** | \`${total_dur}s\` |"
+            echo "| **Output Binaries** | \`${bin_count}\` binaries (\`${bin_size}\`) |"
+            echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
   web:
@@ -1249,6 +1728,8 @@ jobs:
           docker build -f self-host/images/Dockerfile.web \
             --build-arg DIST_DIR=build/dist --build-arg MACRO_VERSION="$v" \
             --build-arg GIT_SHA="${{ github.sha }}" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            --label "org.opencontainers.image.version=$v" \
             -t "$img" self-host
           # Retry docker push up to 3 times to guard against transient ghcr.io blob/network drops
           for attempt in 1 2 3; do
@@ -1293,6 +1774,8 @@ jobs:
             --build-arg MACRO_IMAGE_SERVICES="$REGISTRY/$ns/${service_img_name}" \
             --build-arg MACRO_VERSION="$v" \
             --build-arg GIT_SHA="${{ github.sha }}" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            --label "org.opencontainers.image.version=$v" \
             --label "com.kevinlaucn.macro.profile=$profile" \
             -t "$img" .
           # Retry docker push up to 3 times to guard against transient ghcr.io blob/network drops
@@ -1318,13 +1801,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - image: macro-websocket-service
-            dockerfile: docker/websocket-service.Dockerfile
-          - image: macro-sync-service
-            dockerfile: docker/sync-service.Dockerfile
-          - image: macro-lexical-service
-            dockerfile: docker/lexical-service.Dockerfile
+        include: ${{ fromJSON(needs.check-drift.outputs.workers_matrix) }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -1384,6 +1861,8 @@ jobs:
           docker build -f self-host/images/Dockerfile.caddy \
             --build-arg MACRO_VERSION="$v" \
             --build-arg GIT_SHA="${{ github.sha }}" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            --label "org.opencontainers.image.version=$v" \
             -t "$img" self-host
           for attempt in 1 2 3; do
             echo "Pushing $img (attempt $attempt/3)..."

@@ -108,6 +108,12 @@
       "@macro/email-participant-identity/*": [
         "../../packages/fork/email-participant-identity/*"
       ],
+      "@macro/inline-cid-images": [
+        "../../packages/fork/inline-cid-images/frontend/src/index.ts"
+      ],
+      "@macro/inline-cid-images/*": [
+        "../../packages/fork/inline-cid-images/frontend/src/*"
+      ],
       "@macro/tauri": [
         "./src/lib/tauri"
       ],

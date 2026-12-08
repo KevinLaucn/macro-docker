@@ -2,7 +2,8 @@
 use crate::outbound::email_api::GmailApi;
 use crate::util::gmail::send::{
     attach_open_tracking_pixel, attachment_snapshot::prepare_delivery_attachments,
-    cleanup_draft_attachments, generate_email_threading_headers, threading_headers,
+    cleanup_draft_attachments, generate_email_threading_headers, inline_sfs_images_for_send,
+    threading_headers,
 };
 use anyhow::Context;
 use chrono::Utc;
@@ -537,6 +538,10 @@ impl ScheduledDeliveryAdapter {
         );
         // Only the provider copy carries the pixel; sync brings it back later.
         let mut outgoing = message.clone();
+        // PRIVATE-HOOK: inline_cid_images:schedule-call
+        inline_sfs_images_for_send(&mut outgoing)
+            .await
+            .map_err(|err| anyhow::anyhow!("failed to inline SFS images for send: {err}"))?;
         // Clean quoted tracking pixels before creating this delivery's official
         // pixel; the legacy cleanup also removes official /opens/ pixels.
         // PRIVATE-HOOK: read_receipts:schedule-call

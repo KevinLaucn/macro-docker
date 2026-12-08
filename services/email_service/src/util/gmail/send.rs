@@ -4,6 +4,10 @@ pub mod attachment_snapshot;
 // PRIVATE-HOOK: read_receipts:registration
 #[path = "../../../../../packages/fork/read-receipts/backend/service/send.rs"]
 mod read_receipts_send;
+// PRIVATE-HOOK: inline_cid_images:registration
+#[path = "../../../../../packages/fork/inline-cid-images/backend/mod.rs"]
+mod inline_cid_images;
+pub use inline_cid_images::inline_sfs_images_for_send;
 use email_types::service::attachment::AttachmentDraft;
 use email_types::service::message;
 use sqlx::PgPool;

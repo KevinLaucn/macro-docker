@@ -830,3 +830,31 @@ customizations:
   tests:
   - conventions
   - web
+- id: INLINE-CID-IMAGES-001
+  title: Inline CID image embedding for outgoing emails and image source inspector
+  rationale: Embed self-hosted SFS images as inline CID MIME parts when sending emails
+    so external recipients render them reliably, and expose an image source inspector
+    in the email message viewer.
+  risk: medium
+  paths:
+  - packages/fork/inline-cid-images/**
+  - services/email_service/src/util/gmail/send.rs
+  - services/email_service/src/outbound/scheduled_delivery.rs
+  - apps/web/src/features/email-message/views/email-message-body.tsx
+  - apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MarkdownImage.tsx
+  - apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MediaButtons.tsx
+  - apps/web/tsconfig.json
+  - nix/cloud-storage.nix
+  - ".fork/private-hooks.yml"
+  owned_paths:
+  - services/email_service/src/util/gmail/send.rs
+  - services/email_service/src/outbound/scheduled_delivery.rs
+  - apps/web/src/features/email-message/views/email-message-body.tsx
+  - apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MarkdownImage.tsx
+  - apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MediaButtons.tsx
+  - apps/web/tsconfig.json
+  - nix/cloud-storage.nix
+  tests:
+  - conventions
+  - email-rust
+  - web

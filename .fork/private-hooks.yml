@@ -857,3 +857,40 @@ hooks:
     file: services/email_service/src/outbound/imap_connection.rs
     marker: "// PRIVATE-HOOK: self_host_health:imap-enrollment-env"
     expected: "return std::env::var(\"ENABLE_IMAP_CONNECTIONS\")"
+
+  - id: inline_cid_images_registration
+    customization: INLINE-CID-IMAGES-001
+    file: services/email_service/src/util/gmail/send.rs
+    marker: "// PRIVATE-HOOK: inline_cid_images:registration"
+    expected: "#[path = \"../../../../../packages/fork/inline-cid-images/backend/mod.rs\"]"
+    context:
+      - "mod read_receipts_send;"
+  - id: inline_cid_images_schedule_call
+    customization: INLINE-CID-IMAGES-001
+    file: services/email_service/src/outbound/scheduled_delivery.rs
+    marker: "// PRIVATE-HOOK: inline_cid_images:schedule-call"
+    expected: "inline_sfs_images_for_send(&mut outgoing)"
+    context:
+      - "let mut outgoing = message.clone();"
+  - id: inline_cid_images_email_body_context
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/views/email-message-body.tsx
+    marker: "// PRIVATE-HOOK: inline_cid_images:email-body-context"
+    expected: "import { EmailImageSourceProvider } from '@macro/inline-cid-images';"
+    context:
+      - "<EmailImageSourceProvider message={() => props.message}>"
+  - id: inline_cid_images_markdown_image_props
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MarkdownImage.tsx
+    marker: "// PRIVATE-HOOK: inline_cid_images:markdown-image-props"
+    expected: "imageUrl={imageUrl()}"
+    context:
+      - "shownUrl={shownUrl()}"
+  - id: inline_cid_images_media_buttons_slot
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MediaButtons.tsx
+    marker: "// PRIVATE-HOOK: inline_cid_images:media-buttons-slot"
+    expected: "import {"
+    context:
+      - "EmailImageSourceButton,"
+      - "EmailImageSourceMenuItem,"
