@@ -216,6 +216,16 @@ diffs:
   hooks:
   - adobe_preview_open_action
   override: false
+- file: apps/web/src/features/email-message/browser-test/invitation.browser.e2e.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-message/browser-test/vite.config.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
 - file: apps/web/src/features/email-message/components/attachment-pill.tsx
   owners:
   - ADOBE-ATTACHMENT-PREVIEW-001
@@ -292,9 +302,19 @@ diffs:
   - email_translation_body_state
   - inline_cid_images_email_body_context
   override: false
+- file: apps/web/src/features/email-message/views/email-message.tsx
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
 - file: apps/web/src/features/email-thread/core/thread-keyboard.ts
   owners:
   - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/email-thread.tsx
+  owners:
+  - READ-RECEIPTS-001
   hooks: []
   override: false
 - file: apps/web/src/features/email-thread/primitives/email-thread-state.test.ts
@@ -346,6 +366,12 @@ diffs:
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_map_is_sent
+  override: false
+- file: apps/web/src/features/email-thread/read-receipts.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_official_delivery_refresh
   override: false
 - file: apps/web/src/features/email-thread/views/bottom-reply-buttons.tsx
   owners:
@@ -714,6 +740,12 @@ diffs:
   - email_realtime_reader
   - email_realtime_reader_import
   override: false
+- file: apps/web/src/lib/queries/email/read-receipts.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_official_poll_fallback
+  override: false
 - file: apps/web/src/lib/queries/email/thread.ts
   owners:
   - READ-RECEIPTS-001
@@ -754,7 +786,11 @@ diffs:
 - file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
   owners:
   - EMAIL-REALTIME-001
+  - READ-RECEIPTS-001
   hooks:
+  - email_read_receipts_delivery_events
+  - email_read_receipts_delivery_events_import
+  - email_read_receipts_reconnect
   - email_realtime_events_import
   - email_realtime_lists_import
   - email_realtime_patch
@@ -846,6 +882,17 @@ diffs:
   - SELFHOST-HEALTH-001
   hooks: []
   override: false
+- file: crates/email/email/core/src/read_receipts.rs
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_counted_open
+  override: false
+- file: crates/email/email/core/src/read_receipts/test.rs
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
 - file: crates/email/email/outbound/src/email_pg_repo/dynamic/query.rs
   owners:
   - EMAIL-REPLY-SUBJECT-001
@@ -925,6 +972,11 @@ diffs:
   - EMAIL-REPLY-SUBJECT-001
   hooks:
   - email_reply_subject_scheduled_delivery_alias
+  override: false
+- file: crates/email/email_db_client/Cargo.toml
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
   override: false
 - file: crates/email/email_db_client/src/contacts/get.rs
   owners:
@@ -1168,13 +1220,6 @@ diffs:
   - EMAIL-SELFHOST-001
   hooks: []
   override: false
-- file: services/email_service/src/api.rs
-  owners:
-  - EMAIL-SELFHOST-001
-  - READ-RECEIPTS-001
-  hooks:
-  - email_read_receipts_public_router
-  override: false
 - file: services/email_service/src/api/email/attachments.rs
   owners:
   - EMAIL-SELFHOST-001
@@ -1218,6 +1263,12 @@ diffs:
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_settings_router
+  override: false
+- file: services/email_service/src/api/read_receipts.rs
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_official_open_notification
   override: false
 - file: services/email_service/src/api/swagger.rs
   owners:

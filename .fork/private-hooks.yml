@@ -273,7 +273,7 @@ hooks:
   - id: email_read_receipts_delivery_events_import
     customization: READ-RECEIPTS-001
     file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
-    marker: "// PRIVATE-HOOK: read_receipts:delivery-events-import"
+    marker: "// PRIVATE-HOOK: read_receipts:import-delivery-events"
     expected: "import { invalidateReadReceiptThreads } from '@macro/fork-read-receipts/queries';"
   - id: email_read_receipts_delivery_events
     customization: READ-RECEIPTS-001

@@ -4,7 +4,7 @@ import { normalizedCacheResultMetadata } from '@graphql-cache/exchange/normalize
 import type { CacheHost } from '@graphql-cache/host/types';
 // PRIVATE-HOOK: email_realtime:events-import
 import { refreshEmailRealtimeReaders } from '@macro/email-realtime';
-// PRIVATE-HOOK: read_receipts:delivery-events-import
+// PRIVATE-HOOK: read_receipts:import-delivery-events
 import { invalidateReadReceiptThreads } from '@macro/fork-read-receipts/queries';
 import { type Span, Telemetry } from '@macro-inc/observability';
 import type { Client, OperationResult } from '@urql/core';

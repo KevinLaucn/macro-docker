@@ -556,7 +556,6 @@ customizations:
   - crates/email/email_db_client/src/settings.rs
   - crates/email/email_utils/src/lib.rs
   - services/email_service/Cargo.toml
-  - services/email_service/src/api.rs
   - services/email_service/src/api/email/attachments.rs
   - services/email_service/src/api/email/attachments/get.rs
   - services/email_service/src/api/email/attachments/get_document_id.rs
