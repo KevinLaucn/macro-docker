@@ -4,6 +4,11 @@ version: 1
 # Keep hooks small: marker + the expected one-line import/call/router/component
 # entry that connects upstream code to private feature modules.
 hooks:
+  - id: email_reply_dialog_draft_reply_condition
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/block-email/component/useEmailThreadTools.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:draft-reply-condition"
+    expected: "if (emailCtx.mobileReplyComposer.open()) return false;"
   - id: email_reply_dialog_expanded_envelope
     customization: EMAIL-REPLY-DIALOG-001
     file: apps/web/src/features/email-compose/views/reply-input.tsx

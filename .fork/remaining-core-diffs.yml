@@ -74,6 +74,12 @@ diffs:
   - EMAIL-TRANSLATION-001
   hooks: []
   override: false
+- file: apps/web/src/features/block-email/component/useEmailThreadTools.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_draft_reply_condition
+  override: false
 - file: apps/web/src/features/block-email/util/emailHotkeys.ts
   owners:
   - EMAIL-TRANSLATION-001

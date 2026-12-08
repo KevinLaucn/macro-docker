@@ -792,12 +792,16 @@ customizations:
   risk: medium
   paths:
   - packages/fork/email-reply-dialog/**
+  - apps/web/src/features/block-email/component/useEmailThreadTools.tsx
+  - apps/web/src/features/block-email/views/email-thread-parts.tsx
+  - apps/web/src/components/app/split-layout/components/SplitFileMenu.tsx
   - apps/web/src/features/email-thread/**
   - apps/web/src/features/email-compose/**
   - apps/web/src/index.css
   - docs/agent-guide/email.md
   - docs/architecture/email.md
   owned_paths:
+  - apps/web/src/features/block-email/component/useEmailThreadTools.tsx
   - apps/web/src/features/email-compose/browser-test/recipient-hotkeys-fixture.tsx
   - apps/web/src/features/email-compose/views/reply-input.tsx
   - apps/web/src/features/email-thread/core/thread-keyboard.ts
