@@ -628,7 +628,7 @@ impl ScheduledDeliveryAdapter {
         // PRIVATE-HOOK: email_reply_subject:gmail-thread-id-on-subject-change
         let subject_changed = parent_subject.as_deref().is_some_and(|parent_subj| {
             email_db_client::threads::provider_identity::normalize_subject_for_threading(
-                message.subject.as_deref(),
+                Some(message.subject.as_str()),
             ) != email_db_client::threads::provider_identity::normalize_subject_for_threading(
                 Some(parent_subj),
             )

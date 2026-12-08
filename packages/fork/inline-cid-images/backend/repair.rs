@@ -188,7 +188,13 @@ pub async fn repair_handler(
     let content_type = match detect_image_format(&bytes) {
         Ok((mime, _)) => mime.to_string(),
         Err(err) => {
-            let fallback = record.attachment.mime_type.trim().to_ascii_lowercase();
+            let fallback = record
+                .attachment
+                .mime_type
+                .as_deref()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase();
             if fallback.starts_with("image/") && !bytes.is_empty() {
                 fallback
             } else {

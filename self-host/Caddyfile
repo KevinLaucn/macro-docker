@@ -258,6 +258,94 @@
 		respond @cognition_error `{"code":"COGNITION_WARMING_UP","message":"AI 认知微服务正在启动初始化中，请稍候重试..."}` 503
 	}
 
+	handle /privacy {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-cache"
+		respond <<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy · Macro</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f7f4ec; color: #1c1917; line-height: 1.65; }
+    main { max-width: 720px; margin: 48px auto; padding: 36px 28px; background: #fffdf8; border: 1px solid #e7e2d5; border-radius: 16px; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    h2 { font-size: 18px; margin: 28px 0 8px; }
+    p, li { color: #44403c; font-size: 15px; }
+    .meta { color: #78716c; font-size: 13px; margin-bottom: 24px; }
+    a { color: #1c1917; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Macro Privacy Policy</h1>
+    <p class="meta">Last updated: December 8, 2026 · Service: {$MACRO_DOMAIN}</p>
+    <h2>1. Overview</h2>
+    <p>This Privacy Policy describes how Macro ("we", "our", or "us") collects, uses, and protects your information when you use the Macro workspace available at https://{$MACRO_DOMAIN} (the "Services").</p>
+    <h2>2. Information We Collect</h2>
+    <ul>
+      <li><strong>Account Information:</strong> Name, email address, and profile picture provided during sign-in (including via Google, Microsoft, or email verification).</li>
+      <li><strong>User Content &amp; Connected Accounts:</strong> Documents, messages, calendar events, and emails you create, upload, or authorize Macro to access on your behalf.</li>
+      <li><strong>Technical Logs:</strong> Basic diagnostic and security logs required to operate and protect the Services.</li>
+    </ul>
+    <h2>3. How We Use Information</h2>
+    <p>We use your information solely to provide, maintain, and secure the Services, including syncing connected mailboxes, delivering messages, and responding to support inquiries. We do not sell your personal information.</p>
+    <h2>4. Google API Services User Data Policy</h2>
+    <p>Macro's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is used strictly to provide user-facing workspace, email, and calendar features and is never used for advertising or sold to third parties.</p>
+    <h2>5. Data Security &amp; Deletion</h2>
+    <p>We apply encryption in transit and access controls to safeguard your data. You may revoke third-party OAuth access at any time or request account and data deletion by contacting us.</p>
+    <h2>6. Contact Us</h2>
+    <p>If you have questions about this Privacy Policy, please contact us at <a href="mailto:admin@example.com">admin@example.com</a>. See also our <a href="/terms">Terms of Service</a>.</p>
+  </main>
+</body>
+</html>
+HTML 200
+	}
+
+	handle /terms {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-cache"
+		respond <<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Terms of Service · Macro</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f7f4ec; color: #1c1917; line-height: 1.65; }
+    main { max-width: 720px; margin: 48px auto; padding: 36px 28px; background: #fffdf8; border: 1px solid #e7e2d5; border-radius: 16px; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    h2 { font-size: 18px; margin: 28px 0 8px; }
+    p, li { color: #44403c; font-size: 15px; }
+    .meta { color: #78716c; font-size: 13px; margin-bottom: 24px; }
+    a { color: #1c1917; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Macro Terms of Service</h1>
+    <p class="meta">Last updated: December 8, 2026 · Service: {$MACRO_DOMAIN}</p>
+    <h2>1. Acceptance of Terms</h2>
+    <p>By accessing or using Macro at https://{$MACRO_DOMAIN} (the "Services"), you agree to be bound by these Terms of Service and our <a href="/privacy">Privacy Policy</a>.</p>
+    <h2>2. Accounts &amp; Acceptable Use</h2>
+    <p>You are responsible for maintaining the security of your account and connected third-party credentials. You agree not to misuse the Services, interfere with their operation, or use them for unlawful activities.</p>
+    <h2>3. User Content</h2>
+    <p>You retain all ownership rights to the documents, emails, and materials you create or upload to the Services. You grant Macro only the limited permission necessary to host, process, and display your content to provide the Services to you.</p>
+    <h2>4. Third-Party Services</h2>
+    <p>The Services may integrate with third-party providers such as Google and Microsoft. Your use of those integrations is also subject to the applicable third-party terms and policies.</p>
+    <h2>5. Disclaimer &amp; Limitation of Liability</h2>
+    <p>The Services are provided on an "as is" and "as available" basis without warranties of any kind. To the maximum extent permitted by law, Macro shall not be liable for any indirect, incidental, or consequential damages arising from your use of the Services.</p>
+    <h2>6. Termination &amp; Contact</h2>
+    <p>We may suspend or terminate access to the Services if these Terms are violated. You may stop using the Services or request account cancellation at any time by emailing <a href="mailto:admin@example.com">admin@example.com</a>.</p>
+  </main>
+</body>
+</html>
+HTML 200
+	}
+
 	respond "macro" 200
 }
 
