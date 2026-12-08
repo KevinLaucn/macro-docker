@@ -429,13 +429,49 @@
         ${pkgs.lib.optionalString (builtins.pathExists ../.cargo) ''
           cp -rT ${../.cargo} $out/.cargo
         ''}
-        ${pkgs.lib.concatMapStrings (dir: ''
-          mkdir -p "$out/${dir}"
-          cp ${../. + "/${dir}/Cargo.toml"} "$out/${dir}/Cargo.toml"
-          ${pkgs.lib.optionalString (builtins.pathExists (../. + "/${dir}/.cargo")) ''
-            cp -rT ${../. + "/${dir}/.cargo"} "$out/${dir}/.cargo"
-          ''}
-        '') (builtins.filter (dir: !(isFamilyRoot dir)) selfHostEmailWorkspaceDirs)}
+        ${pkgs.lib.concatMapStrings (dir:
+          let
+            dirPath = ../. + "/${dir}";
+            hasLib = builtins.pathExists (dirPath + "/src/lib.rs");
+            hasMain = builtins.pathExists (dirPath + "/src/main.rs");
+            binDir = dirPath + "/src/bin";
+            hasBinDir = builtins.pathExists binDir;
+            binEntries = if hasBinDir then builtins.readDir binDir else { };
+            binFiles = builtins.filter (
+              name:
+              (binEntries.${name} == "regular" && pkgs.lib.hasSuffix ".rs" name)
+              || (binEntries.${name} == "directory" && builtins.pathExists (binDir + "/${name}/main.rs"))
+            ) (builtins.attrNames binEntries);
+          in
+          ''
+            mkdir -p "$out/${dir}"
+            cp ${dirPath + "/Cargo.toml"} "$out/${dir}/Cargo.toml"
+            ${pkgs.lib.optionalString (builtins.pathExists (dirPath + "/.cargo")) ''
+              cp -rT ${dirPath + "/.cargo"} "$out/${dir}/.cargo"
+            ''}
+            ${pkgs.lib.optionalString hasLib ''
+              mkdir -p "$out/${dir}/src"
+              : > "$out/${dir}/src/lib.rs"
+            ''}
+            ${pkgs.lib.optionalString hasMain ''
+              mkdir -p "$out/${dir}/src"
+              : > "$out/${dir}/src/main.rs"
+            ''}
+            ${pkgs.lib.concatMapStrings (
+              name:
+              if binEntries.${name} == "directory" then
+                ''
+                  mkdir -p "$out/${dir}/src/bin/${name}"
+                  : > "$out/${dir}/src/bin/${name}/main.rs"
+                ''
+              else
+                ''
+                  mkdir -p "$out/${dir}/src/bin"
+                  : > "$out/${dir}/src/bin/${name}"
+                ''
+            ) binFiles}
+          ''
+        ) (builtins.filter (dir: !(isFamilyRoot dir)) selfHostEmailWorkspaceDirs)}
         chmod -R +w $out
       '';
 
