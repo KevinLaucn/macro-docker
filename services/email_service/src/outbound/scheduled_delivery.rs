@@ -622,10 +622,22 @@ impl ScheduledDeliveryAdapter {
         ) {
             return Ok(None);
         }
-        let (parent_provider_id, parent_thread_id) = parent
-            .map(|parent| (parent.provider_id, parent.provider_thread_id))
+        let (parent_provider_id, parent_thread_id, parent_subject) = parent
+            .map(|parent| (parent.provider_id, parent.provider_thread_id, parent.subject))
             .unwrap_or_default();
-        let provider_thread_id = message.provider_thread_id.clone().or(parent_thread_id);
+        // PRIVATE-HOOK: email_reply_subject:gmail-thread-id-on-subject-change
+        let subject_changed = parent_subject.as_deref().is_some_and(|parent_subj| {
+            email_db_client::threads::provider_identity::normalize_subject_for_threading(
+                message.subject.as_deref(),
+            ) != email_db_client::threads::provider_identity::normalize_subject_for_threading(
+                Some(parent_subj),
+            )
+        });
+        let provider_thread_id = if subject_changed {
+            None
+        } else {
+            parent_thread_id.or_else(|| message.provider_thread_id.clone())
+        };
         let (parent_message_id, references) =
             generate_email_threading_headers(&self.db, Some(parent_id)).await;
         if parent_message_id.is_some() {

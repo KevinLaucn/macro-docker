@@ -94,6 +94,18 @@ export const TRANSLATABLE_ATTRIBUTES = new Set([
   'connectLabel',
 ]);
 
+export function isTranslatableJsxAttribute(
+  elementName: string | undefined,
+  attrName: string | undefined
+): boolean {
+  if (!attrName) return false;
+  if (TRANSLATABLE_ATTRIBUTES.has(attrName)) return true;
+  if (elementName === 'SetupStrip' && (attrName === 'action' || attrName === 'status')) {
+    return true;
+  }
+  return false;
+}
+
 export const TRANSLATABLE_OBJECT_KEYS = new Set([
   'label',
   'title',

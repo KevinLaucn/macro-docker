@@ -851,12 +851,12 @@ hooks:
     customization: SELFHOST-HEALTH-001
     file: services/authentication_service/src/api/link/outlook.rs
     marker: "// PRIVATE-HOOK: self_host_health:imap-connections-env"
-    expected: "None => std::env::var(\"ENABLE_IMAP_CONNECTIONS\")"
+    expected: "if std::env::var(\"ENABLE_IMAP_CONNECTIONS\").is_ok_and(|v| v.eq_ignore_ascii_case(\"true\"))"
   - id: self_host_imap_enrollment_env
     customization: SELFHOST-HEALTH-001
     file: services/email_service/src/outbound/imap_connection.rs
     marker: "// PRIVATE-HOOK: self_host_health:imap-enrollment-env"
-    expected: "return std::env::var(\"ENABLE_IMAP_CONNECTIONS\")"
+    expected: "if std::env::var(\"ENABLE_IMAP_CONNECTIONS\").is_ok_and(|v| v.eq_ignore_ascii_case(\"true\")) {"
 
   - id: inline_cid_images_registration
     customization: INLINE-CID-IMAGES-001
@@ -894,3 +894,158 @@ hooks:
     context:
       - "EmailImageSourceButton,"
       - "EmailImageSourceMenuItem,"
+  - id: email_reply_subject_feature_flag
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/lib/core/constant/featureFlags.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:feature-flag"
+    expected: "export const enableEmailReplySubject = defineFlag({"
+  - id: email_reply_subject_draft_content_param
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/primitives/prepare-email-body.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:draft-content-param"
+    expected: "subjectModified?: boolean"
+  - id: email_reply_subject_draft_content_check
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/primitives/prepare-email-body.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:draft-content-check"
+    expected: "!!subjectModified ||"
+  - id: email_reply_subject_composer_option
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/primitives/reply-composer.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:composer-option"
+    expected: "isSubjectModified?: Accessor<boolean>;"
+  - id: email_reply_subject_draft_content_arg
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/primitives/reply-composer.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:draft-content-arg"
+    expected: "props.isSubjectModified?.()"
+  - id: email_reply_subject_envelope_imports
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:envelope-imports"
+    expected: "import {"
+  - id: email_reply_subject_envelope_props
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:envelope-props"
+    expected: "replySubject?: ReplySubjectState;"
+  - id: email_reply_subject_desktop_button
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_subject:desktop-button */}"
+    expected: "<Show"
+  - id: email_reply_subject_desktop_row
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_subject:desktop-row */}"
+    expected: "<Show"
+  - id: email_reply_subject_mobile_button
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_subject:mobile-button */}"
+    expected: "<Show"
+  - id: email_reply_subject_mobile_row
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_subject:mobile-row */}"
+    expected: "<Show"
+  - id: email_reply_subject_input_imports
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:input-imports"
+    expected: "import { useFeatureFlag } from '@app/lib/analytics/posthog';"
+  - id: email_reply_subject_composer_arg
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:composer-arg"
+    expected: "isSubjectModified: () => replySubject?.modified() ?? false,"
+  - id: email_reply_subject_state
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:state"
+    expected: "const replySubjectFlag = useFeatureFlag(enableEmailReplySubject);"
+  - id: email_reply_subject_envelope_props_pass
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:envelope-props-pass"
+    expected: "replySubject={replySubject}"
+  - id: email_reply_subject_optimistic_all_preview
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/lib/queries/email/graphql/optimistic-thread.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:optimistic-all-preview"
+    expected: "const allPreview ="
+  - id: email_reply_subject_all_preview_non_draft_first
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/email_pg_repo/thread.rs
+    marker: "-- PRIVATE-HOOK: email_reply_subject:all-preview-non-draft-first"
+    expected: "FROM email_messages m WHERE m.thread_id = t.id AND EXISTS"
+  - id: email_reply_subject_dynamic_preview_non_draft_first
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/email_pg_repo/dynamic/query.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:dynamic-preview-non-draft-first"
+    expected: "if matches!(view, PreviewView::StandardLabel(PreviewViewStandardLabel::Drafts)) {"
+  - id: email_reply_subject_canonical_thread_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:canonical-thread-alias"
+    expected: "let aliased = sqlx::query_scalar!("
+  - id: email_reply_subject_record_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:record-alias"
+    expected: "pub async fn record_provider_thread_alias("
+  - id: email_reply_subject_extract_reply_message_ids
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:extract-reply-message-ids"
+    expected: "pub fn extract_reply_message_ids(headers_json: Option<&serde_json::Value>) -> Vec<String> {"
+  - id: email_reply_subject_resolve_by_reply_headers
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:resolve-by-reply-headers"
+    expected: "pub async fn resolve_thread_by_reply_headers("
+  - id: email_reply_subject_normalize_subject
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:normalize-subject"
+    expected: "pub fn normalize_subject_for_threading(subject: Option<&str>) -> String {"
+  - id: email_reply_subject_get_threads_with_aliases
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/get.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:get-threads-with-aliases"
+    expected: "let rows = sqlx::query!("
+  - id: email_reply_subject_insert_thread_reply_header_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/insert.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:insert-thread-reply-header-alias"
+    expected: "if let Some(provider_id) = service_thread.provider_id.as_deref() {"
+  - id: email_reply_subject_insert_thread_canonical_check
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/insert.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:insert-thread-canonical-check"
+    expected: "if let Some(existing_id) ="
+  - id: email_reply_subject_ingest_resolve_alias_or_headers
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/mailbox_pg/ingest.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:ingest-resolve-alias-or-headers"
+    expected: "email_db_client::threads::provider_identity::lock_provider_thread("
+  - id: email_reply_subject_draft_bind_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/mailbox_pg/drafts.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:draft-bind-alias"
+    expected: "let bound_thread_id = sqlx::query_scalar!("
+  - id: email_reply_subject_scheduled_delivery_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/scheduled_delivery_pg.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:scheduled-delivery-alias"
+    expected: "email_db_client::threads::provider_identity::record_provider_thread_alias("
+  - id: email_reply_subject_reply_parent_subject
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/messages/scheduled/delivery.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:reply-parent-subject"
+    expected: "pub subject: Option<String>,"
+  - id: email_reply_subject_gmail_thread_id_on_subject_change
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: services/email_service/src/outbound/scheduled_delivery.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:gmail-thread-id-on-subject-change"
+    expected: "let subject_changed = parent_subject.as_deref().is_some_and(|parent_subj| {"

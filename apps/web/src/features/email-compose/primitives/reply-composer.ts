@@ -173,6 +173,8 @@ export type ReplyComposerOptions = {
     cancelled?: () => boolean;
   }) => void;
   setShowReply?: Setter<boolean>;
+  // PRIVATE-HOOK: email_reply_subject:composer-option
+  isSubjectModified?: Accessor<boolean>;
   /** Reopens this reply's thread when the composer is no longer on screen. */
   host?: Pick<EmailComposeHost, 'showThread'>;
 };
@@ -697,7 +699,9 @@ export function createReplyComposer(
         // so they keep a forward with no note of its own alive.
         form.replyType() === 'forward'
           ? recipients.to.length + recipients.cc.length + recipients.bcc.length
-          : undefined
+          : undefined,
+        // PRIVATE-HOOK: email_reply_subject:draft-content-arg
+        props.isSubjectModified?.()
       )
     ) {
       return null;

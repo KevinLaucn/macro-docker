@@ -147,6 +147,14 @@ function urlMatchesTarget(candidate: string, target: string): boolean {
   return Boolean(baseCandidate && baseTarget && baseCandidate === baseTarget);
 }
 
+function extractSfsUuidFromContentId(contentId: string): string | null {
+  const clean = normalizeContentId(contentId).toLowerCase();
+  const match = clean.match(
+    /^sfs-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})@macro\.inline$/
+  );
+  return match?.[1] ?? null;
+}
+
 function findMatchingAttachmentByUrl(
   attachments: EmailImageSourceAttachment[],
   candidates: string[]
@@ -165,6 +173,17 @@ function findMatchingAttachmentByUrl(
         for (const candidate of candidates) {
           const unwrapped = unwrapImageProxyUrl(candidate);
           if (unwrapped.includes(sfsId)) {
+            return attachment;
+          }
+        }
+      }
+    }
+    if (attachment.content_id) {
+      const sfsUuid = extractSfsUuidFromContentId(attachment.content_id);
+      if (sfsUuid) {
+        for (const candidate of candidates) {
+          const unwrapped = unwrapImageProxyUrl(candidate).toLowerCase();
+          if (isSfsUrl(unwrapped) && unwrapped.includes(sfsUuid)) {
             return attachment;
           }
         }
@@ -264,13 +283,16 @@ export function analyzeEmailImageSource(
   if (matchedAttachment?.content_id) {
     const cleanCid = normalizeContentId(matchedAttachment.content_id);
     if (cleanCid && cidSrcSet.has(cleanCid.toLowerCase())) {
+      const fallbackSfsUrl = isSfsUrl(unwrappedImageUrl)
+        ? unwrappedImageUrl
+        : null;
       return {
         kind: 'cid',
         tone: 'success',
         originalRef: `cid:${cleanCid}`,
         embeddedInOriginalMail: attachmentHasImageData(matchedAttachment),
         currentLoadSource,
-        sfsBackupUrl: getSfsBackupUrl(matchedAttachment),
+        sfsBackupUrl: getSfsBackupUrl(matchedAttachment) ?? fallbackSfsUrl,
         dependsOnMacroServer: false,
       };
     }

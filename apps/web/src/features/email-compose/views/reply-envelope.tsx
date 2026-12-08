@@ -17,6 +17,12 @@ import type { ReplyType } from '../core/reply-type';
 import { subjectLimitHint } from '../core/subject-limit';
 import type { EmailFormRecipients } from '../primitives/email-form-state';
 import type { createReplyRecipientFields } from '../primitives/reply-recipient-fields';
+// PRIVATE-HOOK: email_reply_subject:envelope-imports
+import {
+  ReplySubjectButton,
+  ReplySubjectRow,
+  type ReplySubjectState,
+} from '../../../../../../packages/fork/email-reply-subject';
 
 type ReplyEnvelopeProps = {
   fields: ReturnType<typeof createReplyRecipientFields>;
@@ -30,6 +36,9 @@ type ReplyEnvelopeProps = {
   subject: Accessor<string>;
   onSubjectChange: (subject: string) => void;
   showSubject: boolean;
+  // PRIVATE-HOOK: email_reply_subject:envelope-props
+  replySubject?: ReplySubjectState;
+  replySubjectEnabled?: Accessor<boolean>;
   mobile: Accessor<boolean>;
   portalScope: Accessor<'local' | undefined>;
   replyType: Accessor<ReplyType | undefined>;
@@ -209,6 +218,19 @@ export function ReplyEnvelope(props: ReplyEnvelopeProps) {
                         Bcc
                       </Button>
                     </Show>
+                    {/* PRIVATE-HOOK: email_reply_subject:desktop-button */}
+                    <Show
+                      when={
+                        props.replySubjectEnabled?.() &&
+                        props.replySubject &&
+                        !props.replySubject.visible()
+                      }
+                    >
+                      <ReplySubjectButton
+                        disabled={props.disabled()}
+                        onClick={() => props.replySubject?.openAndFocus()}
+                      />
+                    </Show>
                   </div>
                 </div>
 
@@ -256,32 +278,48 @@ export function ReplyEnvelope(props: ReplyEnvelopeProps) {
               </div>
             </Show>
           </div>
-          <div
-            class={cn(
-              'flex-row flex-wrap items-center',
-              props.showSubject ? 'flex' : 'hidden'
-            )}
+          {/* PRIVATE-HOOK: email_reply_subject:desktop-row */}
+          <Show
+            when={props.replySubjectEnabled?.()}
+            fallback={
+              <div
+                class={cn(
+                  'flex-row flex-wrap items-center',
+                  props.showSubject ? 'flex' : 'hidden'
+                )}
+              >
+                <div class="text-sm min-w-16 pl-4">Subject</div>
+                <input
+                  type="text"
+                  class="flex-1 text-ellipsis text-base bg-transparent outline-none border-0 px-3 py-1"
+                  value={props.subject()}
+                  onInput={(e) => {
+                    props.onSubjectChange(e.currentTarget.value);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Escape') return;
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  }}
+                  placeholder="Subject"
+                  disabled={props.disabled()}
+                  aria-invalid={limitHint() ? true : undefined}
+                  aria-describedby={limitHint() ? limitHintId : undefined}
+                />
+                <LimitHint class="pl-4 pt-1" />
+              </div>
+            }
           >
-            <div class="text-sm min-w-16 pl-4">Subject</div>
-            <input
-              type="text"
-              class="flex-1 text-ellipsis text-base bg-transparent outline-none border-0 px-3 py-1"
-              value={props.subject()}
-              onInput={(e) => {
-                props.onSubjectChange(e.currentTarget.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Escape') return;
-                e.preventDefault();
-                e.currentTarget.blur();
-              }}
-              placeholder="Subject"
-              disabled={props.disabled()}
-              aria-invalid={limitHint() ? true : undefined}
-              aria-describedby={limitHint() ? limitHintId : undefined}
-            />
-            <LimitHint class="pl-4 pt-1" />
-          </div>
+            <Show when={props.replySubject?.visible()}>
+              <ReplySubjectRow
+                subject={props.subject}
+                onSubjectChange={props.onSubjectChange}
+                disabled={props.disabled}
+                limitHint={limitHint}
+                inputRef={(el) => props.replySubject?.setInputRef(el)}
+              />
+            </Show>
+          </Show>
         </>
       }
     >
@@ -354,42 +392,75 @@ export function ReplyEnvelope(props: ReplyEnvelopeProps) {
         </Show>
 
         <div
-          class="min-h-14 border-b border-edge-muted/70 flex items-center min-w-0"
+          class="min-h-14 border-b border-edge-muted/70 flex items-center justify-between gap-2 min-w-0"
           data-corvu-no-drag=""
         >
-          <span class="shrink-0 text-ink-placeholder">From:&nbsp;</span>
-          <FromInboxSelector
-            compact
-            class="min-w-0 truncate text-ink-muted"
-            links={fromInboxOptions(props.inboxes())}
-            activeInboxId={props.activeInboxId()}
-            activeEmail={props.senderEmail()}
-            onSelect={props.onSenderChange}
-            portalScope={props.portalScope()}
-            disabled={props.disabled()}
-          />
+          <div class="flex items-center min-w-0 flex-1">
+            <span class="shrink-0 text-ink-placeholder">From:&nbsp;</span>
+            <FromInboxSelector
+              compact
+              class="min-w-0 truncate text-ink-muted"
+              links={fromInboxOptions(props.inboxes())}
+              activeInboxId={props.activeInboxId()}
+              activeEmail={props.senderEmail()}
+              onSelect={props.onSenderChange}
+              portalScope={props.portalScope()}
+              disabled={props.disabled()}
+            />
+          </div>
+          {/* PRIVATE-HOOK: email_reply_subject:mobile-button */}
+          <Show
+            when={
+              props.replySubjectEnabled?.() &&
+              props.replySubject &&
+              !props.replySubject.visible()
+            }
+          >
+            <ReplySubjectButton
+              mobile
+              disabled={props.disabled()}
+              onClick={() => props.replySubject?.openAndFocus()}
+            />
+          </Show>
         </div>
 
-        <div class="min-h-14 border-b border-edge-muted/70 flex flex-wrap items-center">
-          <input
-            type="text"
-            class="w-full text-ellipsis bg-transparent outline-none border-0 text-[17px] leading-6 text-ink placeholder:text-ink-placeholder"
-            value={props.subject()}
-            onInput={(e) => {
-              props.onSubjectChange(e.currentTarget.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== 'Escape') return;
-              e.preventDefault();
-              e.currentTarget.blur();
-            }}
-            placeholder="Subject:"
-            disabled={props.disabled()}
-            aria-invalid={limitHint() ? true : undefined}
-            aria-describedby={limitHint() ? limitHintId : undefined}
-          />
-          <LimitHint class="pb-2" />
-        </div>
+        {/* PRIVATE-HOOK: email_reply_subject:mobile-row */}
+        <Show
+          when={props.replySubjectEnabled?.()}
+          fallback={
+            <div class="min-h-14 border-b border-edge-muted/70 flex flex-wrap items-center">
+              <input
+                type="text"
+                class="w-full text-ellipsis bg-transparent outline-none border-0 text-[17px] leading-6 text-ink placeholder:text-ink-placeholder"
+                value={props.subject()}
+                onInput={(e) => {
+                  props.onSubjectChange(e.currentTarget.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape') return;
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }}
+                placeholder="Subject:"
+                disabled={props.disabled()}
+                aria-invalid={limitHint() ? true : undefined}
+                aria-describedby={limitHint() ? limitHintId : undefined}
+              />
+              <LimitHint class="pb-2" />
+            </div>
+          }
+        >
+          <Show when={props.replySubject?.visible()}>
+            <ReplySubjectRow
+              mobile
+              subject={props.subject}
+              onSubjectChange={props.onSubjectChange}
+              disabled={props.disabled}
+              limitHint={limitHint}
+              inputRef={(el) => props.replySubject?.setInputRef(el)}
+            />
+          </Show>
+        </Show>
       </div>
     </Show>
   );

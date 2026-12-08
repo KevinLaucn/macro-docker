@@ -109,6 +109,11 @@ diffs:
   - I18N-ZH-CN-001
   hooks: []
   override: false
+- file: apps/web/src/features/connector-import/connector-import.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
 - file: apps/web/src/features/email-compose/browser-test/recipient-hotkeys-fixture.tsx
   owners:
   - EMAIL-REPLY-DIALOG-001
@@ -150,15 +155,25 @@ diffs:
   override: false
 - file: apps/web/src/features/email-compose/primitives/prepare-email-body.ts
   owners:
+  - EMAIL-REPLY-SUBJECT-001
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_strip_own_pixels
+  - email_reply_subject_draft_content_check
+  - email_reply_subject_draft_content_param
   override: false
 - file: apps/web/src/features/email-compose/primitives/queued-send-notice.ts
   owners:
   - WINDOWS-DESKTOP-EXPERIMENT-001
   hooks:
   - windows_desktop_queued_send_notice_failed_detail
+  override: false
+- file: apps/web/src/features/email-compose/primitives/reply-composer.ts
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_composer_option
+  - email_reply_subject_draft_content_arg
   override: false
 - file: apps/web/src/features/email-compose/queries/send-progress.test.ts
   owners:
@@ -171,12 +186,28 @@ diffs:
   hooks:
   - windows_desktop_send_progress_failed_reason_extract
   override: false
+- file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_desktop_button
+  - email_reply_subject_desktop_row
+  - email_reply_subject_envelope_imports
+  - email_reply_subject_envelope_props
+  - email_reply_subject_mobile_button
+  - email_reply_subject_mobile_row
+  override: false
 - file: apps/web/src/features/email-compose/views/reply-input.tsx
   owners:
   - EMAIL-REPLY-DIALOG-001
+  - EMAIL-REPLY-SUBJECT-001
   hooks:
   - email_reply_dialog_expanded_envelope
   - email_reply_dialog_layout
+  - email_reply_subject_composer_arg
+  - email_reply_subject_envelope_props_pass
+  - email_reply_subject_input_imports
+  - email_reply_subject_state
   override: false
 - file: apps/web/src/features/email-message/attachment-action-adapter.ts
   owners:
@@ -562,8 +593,10 @@ diffs:
   override: false
 - file: apps/web/src/lib/core/constant/featureFlags.ts
   owners:
+  - EMAIL-REPLY-SUBJECT-001
   - SELFHOST-RUNTIME-001
   hooks:
+  - email_reply_subject_feature_flag
   - selfhost_runtime_capabilities
   - selfhost_runtime_direct_attachment_flag
   - selfhost_runtime_feature_flag_overrides
@@ -656,6 +689,12 @@ diffs:
   - WINDOWS-DESKTOP-EXPERIMENT-001
   hooks:
   - windows_desktop_send_failure_diagnostic
+  override: false
+- file: apps/web/src/lib/queries/email/graphql/optimistic-thread.ts
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_optimistic_all_preview
   override: false
 - file: apps/web/src/lib/queries/email/graphql/thread.test.ts
   owners:
@@ -801,6 +840,91 @@ diffs:
   - SELFHOST-HEALTH-001
   hooks: []
   override: false
+- file: crates/email/email/outbound/src/email_pg_repo/dynamic/query.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_dynamic_preview_non_draft_first
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/message.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/draft.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/important.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/new_inbox.sql
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/other_inbox.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/starred.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/user_label.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/send_attempt.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/test/preview.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/thread.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_all_preview_non_draft_first
+  override: false
+- file: crates/email/email/outbound/src/mailbox_pg/drafts.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_draft_bind_alias
+  override: false
+- file: crates/email/email/outbound/src/mailbox_pg/ingest.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_ingest_resolve_alias_or_headers
+  override: false
+- file: crates/email/email/outbound/src/scheduled_delivery_pg.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_scheduled_delivery_alias
+  override: false
+- file: crates/email/email_db_client/src/contacts/get.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
 - file: crates/email/email_db_client/src/lib.rs
   owners:
   - EMAIL-SELFHOST-001
@@ -810,12 +934,34 @@ diffs:
   override: false
 - file: crates/email/email_db_client/src/links/get.rs
   owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
   - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/links/get/test.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/messages/get.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
   hooks: []
   override: false
 - file: crates/email/email_db_client/src/messages/mod.rs
   owners:
   - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/messages/scheduled/delivery.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_reply_parent_subject
+  override: false
+- file: crates/email/email_db_client/src/parse/db_to_service.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
   hooks: []
   override: false
 - file: crates/email/email_db_client/src/settings.rs
@@ -824,6 +970,29 @@ diffs:
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_legacy_settings_api
+  override: false
+- file: crates/email/email_db_client/src/threads/get.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_get_threads_with_aliases
+  override: false
+- file: crates/email/email_db_client/src/threads/insert.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_insert_thread_canonical_check
+  - email_reply_subject_insert_thread_reply_header_alias
+  override: false
+- file: crates/email/email_db_client/src/threads/provider_identity.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_canonical_thread_alias
+  - email_reply_subject_extract_reply_message_ids
+  - email_reply_subject_normalize_subject
+  - email_reply_subject_record_alias
+  - email_reply_subject_resolve_by_reply_headers
   override: false
 - file: crates/email/email_utils/src/lib.rs
   owners:
@@ -1083,10 +1252,12 @@ diffs:
   override: false
 - file: services/email_service/src/outbound/scheduled_delivery.rs
   owners:
+  - EMAIL-REPLY-SUBJECT-001
   - INLINE-CID-IMAGES-001
   - READ-RECEIPTS-001
   hooks:
   - email_read_receipts_send_call
+  - email_reply_subject_gmail_thread_id_on_subject_change
   - inline_cid_images_schedule_call
   override: false
 - file: services/email_service/src/pubsub/mod.rs

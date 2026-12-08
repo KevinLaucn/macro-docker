@@ -44,6 +44,34 @@ pub async fn insert_thread_and_messages(
     let mut tx = pool.begin().await?;
 
     let result = async {
+        // PRIVATE-HOOK: email_reply_subject:insert-thread-reply-header-alias
+        if let Some(provider_id) = service_thread.provider_id.as_deref() {
+            super::provider_identity::lock_provider_thread(&mut tx, link_id, provider_id).await?;
+            if super::provider_identity::canonical_thread(&mut tx, link_id, provider_id)
+                .await?
+                .is_none()
+            {
+                for msg in &service_thread.messages {
+                    if let Some(parent_thread_id) =
+                        super::provider_identity::resolve_thread_by_reply_headers(
+                            &mut tx,
+                            link_id,
+                            msg.headers_json.as_ref(),
+                        )
+                        .await?
+                    {
+                        super::provider_identity::record_provider_thread_alias(
+                            &mut tx,
+                            link_id,
+                            provider_id,
+                            parent_thread_id,
+                        )
+                        .await?;
+                        break;
+                    }
+                }
+            }
+        }
         // Insert thread
         let thread_id = insert_thread(&mut tx, &service_thread, link_id).await?;
 
@@ -110,6 +138,12 @@ pub async fn insert_thread(
 ) -> anyhow::Result<Uuid> {
     if let Some(provider_id) = service_thread.provider_id.as_deref() {
         super::provider_identity::lock_provider_thread(conn, link_id, provider_id).await?;
+        // PRIVATE-HOOK: email_reply_subject:insert-thread-canonical-check
+        if let Some(existing_id) =
+            super::provider_identity::canonical_thread(conn, link_id, provider_id).await?
+        {
+            return Ok(existing_id);
+        }
     }
     let db_thread = parse::service_to_db::map_service_thread_to_db(service_thread, link_id);
 

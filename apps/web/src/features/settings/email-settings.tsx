@@ -232,7 +232,7 @@ function DraftReplySettingsRows() {
   const save = useSaveDraftReplySettingsMutation();
   const current = () => (queryReadyGate(settings) ? settings.data : undefined);
   const modelOptions = createMemo(() => [
-    { id: FREE_MODEL_OPTION, name: t('settingsEmail.freeModel') },
+    { id: FREE_MODEL_OPTION, name: tApp('settingsEmail.freeModel') },
     ...PAID_MODELS.filter((model) => model !== FREE_DEFAULT_MODEL).map(
       (model) => ({ id: model, name: MODEL_PRETTYNAME[model] })
     ),
@@ -250,7 +250,7 @@ function DraftReplySettingsRows() {
     if (!base) return;
     save.mutate(
       { ...base, ...change },
-      { onError: () => toast.failure(t('settingsEmail.draftSettingsFailed')) }
+      { onError: () => toast.failure(tApp('settingsEmail.draftSettingsFailed')) }
     );
   };
 
@@ -261,10 +261,10 @@ function DraftReplySettingsRows() {
           <Show when={paid()}>
             <SettingsRow
               stackOnNarrow
-              label={t('settingsEmail.draftReplyModel')}
+              label={tApp('settingsEmail.draftReplyModel')}
             >
               <SettingsSelect
-                label={t('settingsEmail.draftReplyModel')}
+                label={tApp('settingsEmail.draftReplyModel')}
                 class="w-full @[460px]:w-auto @[460px]:min-w-64 @[460px]:max-w-[22rem]"
                 options={modelOptions()}
                 value={shownModel(value().click_model)}
@@ -273,10 +273,10 @@ function DraftReplySettingsRows() {
             </SettingsRow>
           </Show>
           <Show when={focus().enabled}>
-            <SettingsRow label={t('settingsEmail.draftFocusAhead')}>
+            <SettingsRow label={tApp('settingsEmail.draftFocusAhead')}>
               <ToggleSwitch
                 size="md"
-                label={t('settingsEmail.draftFocusAhead')}
+                label={tApp('settingsEmail.draftFocusAhead')}
                 labelClass="sr-only"
                 checked={value().ahead_enabled}
                 onChange={(on) => update({ ahead_enabled: on })}
@@ -285,10 +285,10 @@ function DraftReplySettingsRows() {
             <Show when={paid() && value().ahead_enabled}>
               <SettingsRow
                 stackOnNarrow
-                label={t('settingsEmail.aheadDraftModel')}
+                label={tApp('settingsEmail.aheadDraftModel')}
               >
                 <SettingsSelect
-                  label={t('settingsEmail.aheadDraftModel')}
+                  label={tApp('settingsEmail.aheadDraftModel')}
                   class="w-full @[460px]:w-auto @[460px]:min-w-64 @[460px]:max-w-[22rem]"
                   options={modelOptions()}
                   value={shownModel(value().ahead_model)}

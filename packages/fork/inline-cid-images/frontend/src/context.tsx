@@ -1,9 +1,12 @@
 import {
   type Accessor,
   createContext,
+  createSignal,
   type ParentComponent,
   useContext,
 } from 'solid-js';
+import type { EmailImageSourceAnalysis } from './analyzer';
+import { EmailImageSourceDialog } from './EmailImageSourceButton';
 
 export interface EmailImageSourceAttachment {
   reference_url?: string | null;
@@ -22,6 +25,7 @@ export interface EmailImageSourceMessage {
 
 export interface EmailImageSourceContextValue {
   message: Accessor<EmailImageSourceMessage | null | undefined>;
+  openInspector: (analysis: EmailImageSourceAnalysis) => void;
 }
 
 const EmailImageSourceContext = createContext<
@@ -35,9 +39,21 @@ export interface EmailImageSourceProviderProps {
 export const EmailImageSourceProvider: ParentComponent<
   EmailImageSourceProviderProps
 > = (props) => {
+  const [activeAnalysis, setActiveAnalysis] =
+    createSignal<EmailImageSourceAnalysis | null>(null);
+
   return (
-    <EmailImageSourceContext.Provider value={{ message: props.message }}>
+    <EmailImageSourceContext.Provider
+      value={{
+        message: props.message,
+        openInspector: (analysis) => setActiveAnalysis(analysis),
+      }}
+    >
       {props.children}
+      <EmailImageSourceDialog
+        analysis={activeAnalysis()}
+        onClose={() => setActiveAnalysis(null)}
+      />
     </EmailImageSourceContext.Provider>
   );
 };

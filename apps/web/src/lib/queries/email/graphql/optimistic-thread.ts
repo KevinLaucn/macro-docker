@@ -170,13 +170,16 @@ function applyDraftState(
   const all = mergeAggregate(state.baseline, drafts);
   // A provider draft in junk can remain in Drafts, but cannot supply All Mail's
   // preview. Each draft's non-spam timestamp records that eligibility.
-  const allPreview = state.drafts.reduce(
-    (sum, entry) =>
-      entry.facts.latestNonSpamMessageTs === null
-        ? sum
-        : mergeAggregate(sum, entry.facts),
-    state.baseline
-  ).preview;
+  // PRIVATE-HOOK: email_reply_subject:optimistic-all-preview
+  const allPreview =
+    state.baseline.preview ??
+    state.drafts.reduce(
+      (sum, entry) =>
+        entry.facts.latestNonSpamMessageTs === null
+          ? sum
+          : mergeAggregate(sum, entry.facts),
+      state.baseline
+    ).preview;
   // Read/unread mutations can update the canonical thread before the message
   // aggregate is refreshed. Preserve that newer intent across draft edits;
   // otherwise deleting the sole unread draft still recomputes the read state.

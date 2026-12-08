@@ -89,6 +89,18 @@ customizations:
   - apps/web/tsconfig.json
   - ".fork/private-hooks.yml"
   - apps/web/src/features/email-message/components/email-user-tooltip.tsx
+  - crates/email/email/outbound/src/email_pg_repo/preview_views/**
+  - crates/email/email/outbound/src/email_pg_repo/dynamic/query.rs
+  - crates/email/email/outbound/src/email_pg_repo/thread.rs
+  - crates/email/email/outbound/src/email_pg_repo/preview.rs
+  - crates/email/email/outbound/src/email_pg_repo/message.rs
+  - crates/email/email/outbound/src/email_pg_repo/send_attempt.rs
+  - crates/email/email/outbound/src/email_pg_repo/test/preview.rs
+  - crates/email/email_db_client/src/messages/get.rs
+  - crates/email/email_db_client/src/parse/db_to_service.rs
+  - crates/email/email_db_client/src/contacts/get.rs
+  - crates/email/email_db_client/src/links/get.rs
+  - crates/email/email_db_client/src/links/get/test.rs
   owned_paths:
   - apps/web/src/features/email-view/queries/use-email-query.ts
   - apps/web/src/features/entity/extractors/entity-email-participants.tsx
@@ -98,6 +110,21 @@ customizations:
   - apps/web/tsconfig.json
   - crates/types/models/email_types/src/email/service/contact.rs
   - apps/web/src/features/email-message/components/email-user-tooltip.tsx
+  - crates/email/email/outbound/src/email_pg_repo/preview_views/new_inbox.sql
+  - crates/email/email/outbound/src/email_pg_repo/preview_views/draft.rs
+  - crates/email/email/outbound/src/email_pg_repo/preview_views/important.rs
+  - crates/email/email/outbound/src/email_pg_repo/preview_views/other_inbox.rs
+  - crates/email/email/outbound/src/email_pg_repo/preview_views/starred.rs
+  - crates/email/email/outbound/src/email_pg_repo/preview_views/user_label.rs
+  - crates/email/email/outbound/src/email_pg_repo/preview.rs
+  - crates/email/email/outbound/src/email_pg_repo/message.rs
+  - crates/email/email/outbound/src/email_pg_repo/send_attempt.rs
+  - crates/email/email/outbound/src/email_pg_repo/test/preview.rs
+  - crates/email/email_db_client/src/messages/get.rs
+  - crates/email/email_db_client/src/parse/db_to_service.rs
+  - crates/email/email_db_client/src/contacts/get.rs
+  - crates/email/email_db_client/src/links/get.rs
+  - crates/email/email_db_client/src/links/get/test.rs
   tests:
   - conventions
   - email-identity
@@ -611,6 +638,7 @@ customizations:
   - apps/web/src/lib/i18n/locales/zh-Hant.ts
   - apps/web/src/lib/i18n/locales/translated-from.json
   - apps/web/src/lib/i18n/i18n.ts
+  - apps/web/src/features/connector-import/connector-import.tsx
   - apps/web/src/features/slack-import/**
   owned_paths:
   - apps/web/src/features/email-compose/primitives/email-send-schedule.ts
@@ -635,6 +663,7 @@ customizations:
   - apps/web/src/lib/i18n/locales/zh-Hant.ts
   - apps/web/src/lib/i18n/locales/translated-from.json
   - apps/web/src/lib/i18n/i18n.ts
+  - apps/web/src/features/connector-import/connector-import.tsx
   - apps/web/src/features/slack-import/components/conversation-picker.tsx
   - apps/web/src/features/slack-import/components/import-progress.tsx
   - apps/web/src/features/slack-import/components/import-ui.tsx
@@ -854,6 +883,51 @@ customizations:
   - apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MediaButtons.tsx
   - apps/web/tsconfig.json
   - nix/cloud-storage.nix
+  tests:
+  - conventions
+  - email-rust
+  - web
+- id: EMAIL-REPLY-SUBJECT-001
+  title: Edit subject when replying to emails
+  rationale: Allow editing the outgoing Subject header in the reply dialog behind a default-off feature flag, preserving thread continuity and draft persistence.
+  risk: medium
+  paths:
+  - packages/fork/email-reply-subject/**
+  - apps/web/src/lib/core/constant/featureFlags.ts
+  - apps/web/src/features/email-compose/primitives/prepare-email-body.ts
+  - apps/web/src/features/email-compose/primitives/reply-composer.ts
+  - apps/web/src/features/email-compose/views/reply-envelope.tsx
+  - apps/web/src/features/email-compose/views/reply-input.tsx
+  - apps/web/src/lib/queries/email/graphql/optimistic-thread.ts
+  - crates/macro_db/macro_db_client/migrations/20261208152400_email_thread_provider_aliases.sql
+  - crates/email/email_db_client/src/threads/provider_identity.rs
+  - crates/email/email_db_client/src/threads/get.rs
+  - crates/email/email_db_client/src/threads/insert.rs
+  - crates/email/email_db_client/src/messages/scheduled/delivery.rs
+  - crates/email/email/outbound/src/email_pg_repo/thread.rs
+  - crates/email/email/outbound/src/email_pg_repo/dynamic/query.rs
+  - crates/email/email/outbound/src/mailbox_pg/ingest.rs
+  - crates/email/email/outbound/src/mailbox_pg/drafts.rs
+  - crates/email/email/outbound/src/scheduled_delivery_pg.rs
+  - services/email_service/src/outbound/scheduled_delivery.rs
+  - ".fork/private-hooks.yml"
+  owned_paths:
+  - apps/web/src/lib/core/constant/featureFlags.ts
+  - apps/web/src/features/email-compose/primitives/prepare-email-body.ts
+  - apps/web/src/features/email-compose/primitives/reply-composer.ts
+  - apps/web/src/features/email-compose/views/reply-envelope.tsx
+  - apps/web/src/features/email-compose/views/reply-input.tsx
+  - apps/web/src/lib/queries/email/graphql/optimistic-thread.ts
+  - crates/email/email_db_client/src/threads/provider_identity.rs
+  - crates/email/email_db_client/src/threads/get.rs
+  - crates/email/email_db_client/src/threads/insert.rs
+  - crates/email/email_db_client/src/messages/scheduled/delivery.rs
+  - crates/email/email/outbound/src/email_pg_repo/thread.rs
+  - crates/email/email/outbound/src/email_pg_repo/dynamic/query.rs
+  - crates/email/email/outbound/src/mailbox_pg/ingest.rs
+  - crates/email/email/outbound/src/mailbox_pg/drafts.rs
+  - crates/email/email/outbound/src/scheduled_delivery_pg.rs
+  - services/email_service/src/outbound/scheduled_delivery.rs
   tests:
   - conventions
   - email-rust

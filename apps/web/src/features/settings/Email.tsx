@@ -313,13 +313,13 @@ export function EmailCard(props: { class?: string } = {}) {
           <SettingsSurface>
             <IntegrationRow
               icon={<EnvelopeIcon />}
-              title="Connect an IMAP inbox"
+              title={t('Connect an IMAP inbox')}
               badge={<BetaBadge />}
-              description="Read incoming mail with IMAP and send with SMTP."
+              description={t('Read incoming mail with IMAP and send with SMTP.')}
             >
               <ConnectAction
-                label="Connect"
-                ariaLabel="Connect an IMAP inbox"
+                label={t('Connect')}
+                ariaLabel={t('Connect an IMAP inbox')}
                 onClick={() => onConnectEmail('IMAP')}
               />
             </IntegrationRow>

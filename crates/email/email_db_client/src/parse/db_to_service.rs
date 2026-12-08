@@ -11,7 +11,7 @@ pub fn map_db_contact_to_service(
     db_sender.map(|db| service::address::ContactInfo {
         email: db.email_address.unwrap_or_default(),
         name: db.name,
-        photo_url: db.sfs_photo_url,
+        photo_url: db.sfs_photo_url.or(db.original_photo_url),
     })
 }
 
@@ -30,7 +30,7 @@ pub fn map_db_recipients_to_service(
         let contact = service::address::ContactInfo {
             email: db_addr.email_address.unwrap_or_default(),
             name: db_addr.name,
-            photo_url: db_addr.sfs_photo_url,
+            photo_url: db_addr.sfs_photo_url.or(db_addr.original_photo_url),
         };
         match recip_type {
             db::address::EmailRecipientType::To => to_list.push(contact),
@@ -241,5 +241,108 @@ pub fn map_db_thread_to_service(
         created_at: db_thread.created_at,
         updated_at: db_thread.updated_at,
         messages, // Use the already mapped messages
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Utc;
+    use uuid::Uuid;
+
+    fn make_contact(
+        email: &str,
+        original_photo_url: Option<&str>,
+        sfs_photo_url: Option<&str>,
+    ) -> db::contact::Contact {
+        let now = Utc::now();
+        db::contact::Contact {
+            id: Uuid::new_v4(),
+            link_id: Uuid::new_v4(),
+            name: Some(email.to_string()),
+            email_address: Some(email.to_string()),
+            original_photo_url: original_photo_url.map(str::to_string),
+            sfs_photo_url: sfs_photo_url.map(str::to_string),
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    #[test]
+    fn contact_photo_fallback_covers_all_four_cases() {
+        let only_original = make_contact(
+            "orig@example.com",
+            Some("https://lh3.googleusercontent.com/orig"),
+            None,
+        );
+        let only_sfs = make_contact(
+            "sfs@example.com",
+            None,
+            Some("https://sfs.example.com/sfs.jpg"),
+        );
+        let both = make_contact(
+            "both@example.com",
+            Some("https://lh3.googleusercontent.com/orig"),
+            Some("https://sfs.example.com/sfs.jpg"),
+        );
+        let neither = make_contact("none@example.com", None, None);
+
+        assert_eq!(
+            map_db_contact_to_service(Some(only_original))
+                .unwrap()
+                .photo_url
+                .as_deref(),
+            Some("https://lh3.googleusercontent.com/orig")
+        );
+        assert_eq!(
+            map_db_contact_to_service(Some(only_sfs))
+                .unwrap()
+                .photo_url
+                .as_deref(),
+            Some("https://sfs.example.com/sfs.jpg")
+        );
+        assert_eq!(
+            map_db_contact_to_service(Some(both))
+                .unwrap()
+                .photo_url
+                .as_deref(),
+            Some("https://sfs.example.com/sfs.jpg")
+        );
+        assert_eq!(
+            map_db_contact_to_service(Some(neither)).unwrap().photo_url,
+            None
+        );
+
+        let (to, cc, bcc) = map_db_recipients_to_service(vec![
+            (
+                make_contact(
+                    "to@example.com",
+                    Some("https://lh3.googleusercontent.com/to"),
+                    None,
+                ),
+                db::address::EmailRecipientType::To,
+            ),
+            (
+                make_contact(
+                    "cc@example.com",
+                    Some("https://lh3.googleusercontent.com/cc-orig"),
+                    Some("https://sfs.example.com/cc-sfs.jpg"),
+                ),
+                db::address::EmailRecipientType::Cc,
+            ),
+            (
+                make_contact("bcc@example.com", None, None),
+                db::address::EmailRecipientType::Bcc,
+            ),
+        ]);
+        assert_eq!(
+            to[0].photo_url.as_deref(),
+            Some("https://lh3.googleusercontent.com/to")
+        );
+        assert_eq!(
+            cc[0].photo_url.as_deref(),
+            Some("https://sfs.example.com/cc-sfs.jpg")
+        );
+        assert_eq!(bcc[0].photo_url, None);
     }
 }

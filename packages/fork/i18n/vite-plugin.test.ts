@@ -34,4 +34,13 @@ describe('explicit and legacy translation imports', () => {
     );
     expect(code).toContain('import { __t }');
   });
+  test('translates SetupStrip action and status props without affecting enum props on other components', async () => {
+    const code = await transformed(
+      `const View = () => (<><SetupStrip action="Connect" status="Paired" /><ViewSidebarToggle action="expand" /><ToolCard status="completed" /></>);`
+    );
+    expect(code).toContain('action={__t("Connect")}');
+    expect(code).toContain('status={__t("Paired")}');
+    expect(code).toContain('<ViewSidebarToggle action="expand" />');
+    expect(code).toContain('<ToolCard status="completed" />');
+  });
 });

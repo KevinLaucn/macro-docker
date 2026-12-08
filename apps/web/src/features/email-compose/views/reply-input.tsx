@@ -68,6 +68,11 @@ import { EMAIL_FORMAT_SHORTCUTS } from '../primitives/format-shortcuts';
 import { registerToggleAppendedThread } from '../primitives/prepare-email-body';
 import { createWrittenText } from '../primitives/written-text';
 import { ReplyEnvelope } from './reply-envelope';
+// PRIVATE-HOOK: email_reply_subject:input-imports
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { enableEmailReplySubject } from '@core/constant/featureFlags';
+import { getSubjectText } from '../core/subject-text';
+import { createReplySubjectState } from '../../../../../../packages/fork/email-reply-subject';
 
 false && fileFolderDrop;
 false && fileSelector;
@@ -222,6 +227,8 @@ function LoadedReplyInputView(
       sideEffectOnSend: props.sideEffectOnSend,
       onMarkDone: props.onMarkDone,
       setShowReply: props.setShowReply,
+      // PRIVATE-HOOK: email_reply_subject:composer-arg
+      isSubjectModified: () => replySubject?.modified() ?? false,
       host: props.host,
     },
     editor,
@@ -270,6 +277,14 @@ function LoadedReplyInputView(
     sendActionDisabled,
     toggleQuotedText,
   } = state;
+  // PRIVATE-HOOK: email_reply_subject:state
+  const replySubjectFlag = useFeatureFlag(enableEmailReplySubject);
+  const replySubject = createReplySubjectState({
+    enabled: () => replySubjectFlag().enabled,
+    subject: form.subject,
+    defaultSubject: () => getSubjectText(props.replyingTo(), state.replyType()),
+    isEditingExisting: () => !!props.isEditingExisting,
+  });
   const sendActionHidden = () =>
     composeContext.presentation.isTouch() &&
     !state.hasBodyText() &&
@@ -751,6 +766,9 @@ function LoadedReplyInputView(
             scheduleDraftSave();
           }}
           showSubject={!!props.isEditingExisting}
+          // PRIVATE-HOOK: email_reply_subject:envelope-props-pass
+          replySubject={replySubject}
+          replySubjectEnabled={() => replySubjectFlag().enabled}
           mobile={isMobileCompose}
           portalScope={composePortalScope}
           replyType={state.replyType}

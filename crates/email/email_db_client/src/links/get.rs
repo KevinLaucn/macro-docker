@@ -335,7 +335,7 @@ pub async fn fetch_inbox_details_for_macro_id(
             ELSE
                 bj.status
             END as "latest_backfill_status?: _",
-            c.sfs_photo_url as "photo_url?",
+            COALESCE(c.sfs_photo_url, c.original_photo_url) as "photo_url?",
             CASE WHEN l.provider IN ('OUTLOOK', 'IMAP') THEN
                 COALESCE(ms.granted_scopes, '{}')
             ELSE
@@ -420,34 +420,6 @@ pub async fn fetch_inbox_details_for_macro_id(
     .fetch_all(pool)
     .await?;
 
-    let mut fallback_photos: std::collections::HashMap<Uuid, String> =
-        std::collections::HashMap::new();
-    let missing_photo_link_ids: Vec<Uuid> = rows
-        .iter()
-        .filter(|r| r.photo_url.is_none())
-        .map(|r| r.id)
-        .collect();
-    if !missing_photo_link_ids.is_empty()
-        && let Ok(fallback_rows) = sqlx::query_as::<_, (Uuid, Option<String>)>(
-            r#"
-            SELECT l.id, COALESCE(c.original_photo_url, c.sfs_photo_url)
-            FROM email_links l
-            JOIN email_contacts c
-              ON c.link_id = l.id AND LOWER(c.email_address) = LOWER(l.email_address)
-            WHERE l.id = ANY($1)
-            "#,
-        )
-        .bind(&missing_photo_link_ids)
-        .fetch_all(pool)
-        .await
-    {
-        for (link_id, url) in fallback_rows {
-            if let Some(url) = url {
-                fallback_photos.insert(link_id, url);
-            }
-        }
-    }
-
     rows.into_iter()
         .map(|row| {
             let settings = service::settings::Settings {
@@ -458,7 +430,6 @@ pub async fn fetch_inbox_details_for_macro_id(
                 signature: row.signature,
                 read_receipts_enabled: row.read_receipts_enabled.unwrap_or(true),
             };
-            let link_id = row.id;
             let link = link::Link::try_from(DbLink {
                 id: row.id,
                 macro_id: row.macro_id,
@@ -481,7 +452,7 @@ pub async fn fetch_inbox_details_for_macro_id(
                 link,
                 settings,
                 latest_backfill_status: row.latest_backfill_status.map(Into::into),
-                photo_url: row.photo_url.or_else(|| fallback_photos.remove(&link_id)),
+                photo_url: row.photo_url,
                 provider_granted_scopes: row.provider_granted_scopes,
                 calendar_disabled: row.calendar_disabled,
                 has_calendar_data: row.has_calendar_data,

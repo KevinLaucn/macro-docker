@@ -1314,3 +1314,9 @@ export const pipedreamOutageBanner = defineFlag({
   key: 'pipedream-outage-banner',
   env: 'PIPEDREAM_OUTAGE_BANNER',
 });
+
+// PRIVATE-HOOK: email_reply_subject:feature-flag
+export const enableEmailReplySubject = defineFlag({
+  key: 'enable-email-reply-subject',
+  env: 'ENABLE_EMAIL_REPLY_SUBJECT',
+});

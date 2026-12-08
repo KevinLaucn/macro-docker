@@ -13,6 +13,8 @@ pub struct InlineImageRef {
 
 const ALLOWED_ORIGIN_ENV_VARS: &[&str] = &[
     "SFS_PUBLIC_URL",
+    "OVERRIDE_STATIC_FILE_PUBLIC_URL",
+    "STATIC_FILE_SERVICE_URL",
     "WEB_APP_URL",
     "EMAIL_SERVICE_PUBLIC_URL",
     "SFS_URL",

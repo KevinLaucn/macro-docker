@@ -615,7 +615,9 @@ export function hasDraftContent(
   hasBody: boolean,
   subject: string | undefined,
   attachmentCount: number,
-  recipientCount?: number
+  recipientCount?: number,
+  // PRIVATE-HOOK: email_reply_subject:draft-content-param
+  subjectModified?: boolean
 ): boolean {
   const hasAttachments = attachmentCount > 0;
   const hasRecipients = (recipientCount ?? 0) > 0;
@@ -626,6 +628,8 @@ export function hasDraftContent(
     hasBody ||
     hasAttachments ||
     hasRecipients ||
+    // PRIVATE-HOOK: email_reply_subject:draft-content-check
+    !!subjectModified ||
     (hasSubject && !subjectIsAutoFilled)
   );
 }

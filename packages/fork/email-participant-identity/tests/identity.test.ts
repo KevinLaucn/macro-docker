@@ -243,4 +243,57 @@ describe('contact avatar policy', () => {
     );
     expect(resolveAvatarWithPriority(undefined, undefined)).toBeUndefined();
   });
+
+  it('preserves resolved photoUrl across all four backend fallback cases into thread display', () => {
+    const display = buildThreadDisplay({
+      participants: [
+        {
+          email: 'orig-only@example.com',
+          name: 'Orig Only',
+          photoUrl: 'https://lh3.googleusercontent.com/orig',
+        },
+        {
+          email: 'sfs-only@example.com',
+          name: 'Sfs Only',
+          photoUrl: 'https://sfs.example.com/sfs.jpg',
+        },
+        {
+          email: 'both@example.com',
+          name: 'Both',
+          photoUrl: 'https://sfs.example.com/both-sfs.jpg',
+        },
+        {
+          email: 'none@example.com',
+          name: 'None',
+          photoUrl: undefined,
+        },
+      ],
+      selfEmailSet: self,
+      viewMode: 'inbox',
+    });
+
+    expect(
+      display.participants.map((p) => ({
+        email: p.email,
+        photoUrl: p.photoUrl,
+      }))
+    ).toEqual([
+      {
+        email: 'orig-only@example.com',
+        photoUrl: 'https://lh3.googleusercontent.com/orig',
+      },
+      {
+        email: 'sfs-only@example.com',
+        photoUrl: 'https://sfs.example.com/sfs.jpg',
+      },
+      {
+        email: 'both@example.com',
+        photoUrl: 'https://sfs.example.com/both-sfs.jpg',
+      },
+      {
+        email: 'none@example.com',
+        photoUrl: undefined,
+      },
+    ]);
+  });
 });

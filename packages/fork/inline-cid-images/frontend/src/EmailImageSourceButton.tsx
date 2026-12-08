@@ -1,6 +1,6 @@
 import { t } from '@macro/i18n';
 import { Button, cn, Dialog, Dropdown } from '@ui';
-import { createMemo, createSignal, Show } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import {
   analyzeEmailImageSource,
   type EmailImageSourceAnalysis,
@@ -87,11 +87,116 @@ function formatBooleanState(value: boolean | null): string {
   return t('emailImageSource.value.unknown');
 }
 
+function renderSourceIcon(kind: EmailImageSourceKind, tone: EmailImageSourceTone, sizeClass: string) {
+  const toneClass = getToneClass(tone);
+  return (
+    <Show
+      when={kind === 'sfs'}
+      fallback={
+        <InfoIcon
+          class={cn(sizeClass, 'shrink-0 pointer-events-none', toneClass)}
+        />
+      }
+    >
+      <WarningCircleIcon
+        class={cn(sizeClass, 'shrink-0 pointer-events-none', toneClass)}
+      />
+    </Show>
+  );
+}
+
+export function EmailImageSourceDialog(props: {
+  analysis: EmailImageSourceAnalysis | null;
+  onClose: () => void;
+}) {
+  return (
+    <Show when={props.analysis}>
+      {(current) => (
+        <Dialog
+          open={true}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) props.onClose();
+          }}
+          aria-label={t('emailImageSource.dialogTitle')}
+          class="max-w-md w-full"
+        >
+          <div
+            class="flex flex-col gap-3 p-4 text-sm text-ink"
+            onClick={(e: MouseEvent) => e.stopPropagation()}
+          >
+            <div class="flex items-center gap-2 font-medium text-base">
+              {renderSourceIcon(current().kind, current().tone, 'size-4')}
+              <span>{t('emailImageSource.dialogTitle')}</span>
+            </div>
+
+            <dl class="flex flex-col gap-2.5 text-xs">
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-ink-muted">
+                  {t('emailImageSource.field.imageType')}
+                </dt>
+                <dd class={cn('font-medium', getToneClass(current().tone))}>
+                  {getKindLabel(current().kind)}
+                </dd>
+              </div>
+
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-ink-muted">
+                  {t('emailImageSource.field.originalRef')}
+                </dt>
+                <dd class="font-mono break-all text-ink">
+                  {current().originalRef ?? t('emailImageSource.value.unknown')}
+                </dd>
+              </div>
+
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-ink-muted">
+                  {t('emailImageSource.field.embeddedInOriginalMail')}
+                </dt>
+                <dd class="text-ink">
+                  {formatBooleanState(current().embeddedInOriginalMail)}
+                </dd>
+              </div>
+
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-ink-muted">
+                  {t('emailImageSource.field.currentLoadSource')}
+                </dt>
+                <dd class="font-mono break-all text-ink">
+                  {current().currentLoadSource ??
+                    t('emailImageSource.value.unknown')}
+                </dd>
+              </div>
+
+              <Show when={current().sfsBackupUrl}>
+                {(backupUrl) => (
+                  <div class="flex flex-col gap-0.5">
+                    <dt class="text-ink-muted">
+                      {t('emailImageSource.field.sfsBackupUrl')}
+                    </dt>
+                    <dd class="font-mono break-all text-ink">{backupUrl()}</dd>
+                  </div>
+                )}
+              </Show>
+
+              <div class="flex flex-col gap-0.5">
+                <dt class="text-ink-muted">
+                  {t('emailImageSource.field.dependsOnMacroServer')}
+                </dt>
+                <dd class="text-ink">
+                  {formatBooleanState(current().dependsOnMacroServer)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </Dialog>
+      )}
+    </Show>
+  );
+}
+
 export function EmailImageSourceButton(props: EmailImageSourceButtonProps) {
   const emailContext = useEmailImageSourceContext();
   if (!emailContext) return null;
-
-  const [open, setOpen] = createSignal(false);
 
   const analysis = createMemo(() =>
     analyzeEmailImageSource({
@@ -101,22 +206,8 @@ export function EmailImageSourceButton(props: EmailImageSourceButtonProps) {
     })
   );
 
-  const toneClass = () => getToneClass(analysis().tone);
-
-  const renderIcon = (sizeClass: string) => (
-    <Show
-      when={analysis().kind === 'sfs'}
-      fallback={
-        <InfoIcon
-          class={cn(sizeClass, 'shrink-0 pointer-events-none', toneClass())}
-        />
-      }
-    >
-      <WarningCircleIcon
-        class={cn(sizeClass, 'shrink-0 pointer-events-none', toneClass())}
-      />
-    </Show>
-  );
+  const renderIcon = (sizeClass: string) =>
+    renderSourceIcon(analysis().kind, analysis().tone, sizeClass);
 
   return (
     <Show when={emailContext.message()}>
@@ -131,7 +222,7 @@ export function EmailImageSourceButton(props: EmailImageSourceButtonProps) {
             on:mousedown={(e: MouseEvent) => {
               e.preventDefault();
               e.stopPropagation();
-              setOpen(true);
+              emailContext.openInspector(analysis());
             }}
             onClick={(e: MouseEvent) => {
               e.preventDefault();
@@ -144,7 +235,7 @@ export function EmailImageSourceButton(props: EmailImageSourceButtonProps) {
       >
         <Dropdown.Item
           onSelect={() => {
-            setOpen(true);
+            emailContext.openInspector(analysis());
             props.onMenuAction?.();
           }}
         >
@@ -154,82 +245,6 @@ export function EmailImageSourceButton(props: EmailImageSourceButtonProps) {
           </span>
         </Dropdown.Item>
       </Show>
-
-      <Dialog
-        open={open()}
-        onOpenChange={setOpen}
-        aria-label={t('emailImageSource.dialogTitle')}
-        class="max-w-md w-full"
-      >
-        <div
-          class="flex flex-col gap-3 p-4 text-sm text-ink"
-          onClick={(e: MouseEvent) => e.stopPropagation()}
-        >
-          <div class="flex items-center gap-2 font-medium text-base">
-            {renderIcon('size-4')}
-            <span>{t('emailImageSource.dialogTitle')}</span>
-          </div>
-
-          <dl class="flex flex-col gap-2.5 text-xs">
-            <div class="flex flex-col gap-0.5">
-              <dt class="text-ink-muted">
-                {t('emailImageSource.field.imageType')}
-              </dt>
-              <dd class={cn('font-medium', toneClass())}>
-                {getKindLabel(analysis().kind)}
-              </dd>
-            </div>
-
-            <div class="flex flex-col gap-0.5">
-              <dt class="text-ink-muted">
-                {t('emailImageSource.field.originalRef')}
-              </dt>
-              <dd class="font-mono break-all text-ink">
-                {analysis().originalRef ?? t('emailImageSource.value.unknown')}
-              </dd>
-            </div>
-
-            <div class="flex flex-col gap-0.5">
-              <dt class="text-ink-muted">
-                {t('emailImageSource.field.embeddedInOriginalMail')}
-              </dt>
-              <dd class="text-ink">
-                {formatBooleanState(analysis().embeddedInOriginalMail)}
-              </dd>
-            </div>
-
-            <div class="flex flex-col gap-0.5">
-              <dt class="text-ink-muted">
-                {t('emailImageSource.field.currentLoadSource')}
-              </dt>
-              <dd class="font-mono break-all text-ink">
-                {analysis().currentLoadSource ??
-                  t('emailImageSource.value.unknown')}
-              </dd>
-            </div>
-
-            <Show when={analysis().sfsBackupUrl}>
-              {(backupUrl) => (
-                <div class="flex flex-col gap-0.5">
-                  <dt class="text-ink-muted">
-                    {t('emailImageSource.field.sfsBackupUrl')}
-                  </dt>
-                  <dd class="font-mono break-all text-ink">{backupUrl()}</dd>
-                </div>
-              )}
-            </Show>
-
-            <div class="flex flex-col gap-0.5">
-              <dt class="text-ink-muted">
-                {t('emailImageSource.field.dependsOnMacroServer')}
-              </dt>
-              <dd class="text-ink">
-                {formatBooleanState(analysis().dependsOnMacroServer)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </Dialog>
     </Show>
   );
 }

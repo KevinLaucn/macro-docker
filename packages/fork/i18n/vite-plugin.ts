@@ -7,6 +7,7 @@ import {
   getContextKey,
   IGNORED_TAGS,
   isIgnoredPath,
+  isTranslatableJsxAttribute,
   isUiFallbackExpression,
   isUiFallbackStringLiteral,
   normalizeText,
@@ -163,7 +164,8 @@ export function i18nAstPlugin(options: I18nAstPluginOptions = {}): Plugin {
         JSXExpressionContainer(path: any) {
           if (path.parent?.type === 'JSXAttribute') {
             const attrName = path.parent.name?.name;
-            if (!TRANSLATABLE_ATTRIBUTES.has(attrName)) {
+            const elementName = path.parentPath?.parent?.name?.name;
+            if (!isTranslatableJsxAttribute(elementName, attrName)) {
               return;
             }
           } else {
@@ -264,7 +266,8 @@ export function i18nAstPlugin(options: I18nAstPluginOptions = {}): Plugin {
         },
         JSXAttribute(path: any) {
           const attrName = path.node.name?.name;
-          if (!TRANSLATABLE_ATTRIBUTES.has(attrName)) return;
+          const elementName = path.parent?.name?.name;
+          if (!isTranslatableJsxAttribute(elementName, attrName)) return;
 
           if (path.node.value?.type === 'StringLiteral') {
             const val = normalizeText(path.node.value.value);

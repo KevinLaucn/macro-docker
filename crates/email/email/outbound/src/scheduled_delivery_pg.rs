@@ -446,6 +446,14 @@ impl<C: DerefMut<Target = PgConnection> + Send>
             link,
             provider,
         )
+        .await?;
+        // PRIVATE-HOOK: email_reply_subject:scheduled-delivery-alias
+        email_db_client::threads::provider_identity::record_provider_thread_alias(
+            &mut self.0,
+            link,
+            provider,
+            thread,
+        )
         .await
     }
 }

@@ -149,7 +149,7 @@ pub(crate) async fn important_preview_cursor(
                isk.snippet as "snippet?",
                c.email_address AS "sender_email?",
                COALESCE(isk.from_name, c.name) AS "sender_name?",
-               c.sfs_photo_url as "sender_photo_url?",
+               COALESCE(c.sfs_photo_url, c.original_photo_url) as "sender_photo_url?",
                el.macro_id AS "owner_id!",
             el.id AS "link_id!"
         FROM Page isk

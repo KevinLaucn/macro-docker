@@ -139,6 +139,37 @@ describe('analyzeEmailImageSource', () => {
     });
   });
 
+  it('identifies CID image when body_macro uses SFS URL and synced attachment has sfs-<uuid>@macro.inline without reference_url', () => {
+    const sfsUrl =
+      'https://app.example.com/static-file/file/a17a45a0-0802-4a1a-bbf7-4a90796cfa97';
+    const result = analyzeEmailImageSource({
+      imageUrl: sfsUrl,
+      shownUrl: sfsUrl,
+      context: {
+        body_html_sanitized:
+          '<div><img src="cid:sfs-a17a45a0-0802-4a1a-bbf7-4a90796cfa97@macro.inline"></div>',
+        attachments: [
+          {
+            content_id: '<sfs-a17a45a0-0802-4a1a-bbf7-4a90796cfa97@macro.inline>',
+            size_bytes: 49774,
+            reference_url: null,
+            sfs_id: null,
+          },
+        ],
+      },
+    });
+
+    expect(result).toEqual({
+      kind: 'cid',
+      tone: 'success',
+      originalRef: 'cid:sfs-a17a45a0-0802-4a1a-bbf7-4a90796cfa97@macro.inline',
+      embeddedInOriginalMail: true,
+      currentLoadSource: sfsUrl,
+      sfsBackupUrl: sfsUrl,
+      dependsOnMacroServer: false,
+    });
+  });
+
   it('returns unknown when image cannot be matched against email MIME data', () => {
     const result = analyzeEmailImageSource({
       imageUrl: 'https://unmatched.example.com/other.png',

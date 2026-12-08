@@ -176,19 +176,57 @@ impl PgMailboxSync {
             // including thread sharing and local composer references.
             existing.thread_id
         } else {
-            sqlx::query_scalar!(
-                r#"
-            INSERT INTO email_threads (id,link_id,provider_id) VALUES ($1,$2,$3)
-            ON CONFLICT (link_id,provider_id) WHERE provider_id IS NOT NULL
-                DO UPDATE SET provider_id = EXCLUDED.provider_id RETURNING id
-        "#,
-                candidate_thread_id,
+            // PRIVATE-HOOK: email_reply_subject:ingest-resolve-alias-or-headers
+            email_db_client::threads::provider_identity::lock_provider_thread(
+                &mut tx,
                 lease.mailbox.link_id,
-                thread_provider_id
+                thread_provider_id,
             )
-            .fetch_one(&mut *tx)
             .await
-            .map_err(db_error)?
+            .map_err(wrapped_db_error)?;
+            if let Some(existing_thread) =
+                email_db_client::threads::provider_identity::canonical_thread(
+                    &mut tx,
+                    lease.mailbox.link_id,
+                    thread_provider_id,
+                )
+                .await
+                .map_err(wrapped_db_error)?
+            {
+                existing_thread
+            } else if let Some(parent_thread) =
+                email_db_client::threads::provider_identity::resolve_thread_by_reply_headers(
+                    &mut tx,
+                    lease.mailbox.link_id,
+                    message.headers_json.as_ref(),
+                )
+                .await
+                .map_err(wrapped_db_error)?
+            {
+                email_db_client::threads::provider_identity::record_provider_thread_alias(
+                    &mut tx,
+                    lease.mailbox.link_id,
+                    thread_provider_id,
+                    parent_thread,
+                )
+                .await
+                .map_err(wrapped_db_error)?;
+                parent_thread
+            } else {
+                sqlx::query_scalar!(
+                    r#"
+                INSERT INTO email_threads (id,link_id,provider_id) VALUES ($1,$2,$3)
+                ON CONFLICT (link_id,provider_id) WHERE provider_id IS NOT NULL
+                    DO UPDATE SET provider_id = EXCLUDED.provider_id RETURNING id
+            "#,
+                    candidate_thread_id,
+                    lease.mailbox.link_id,
+                    thread_provider_id
+                )
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(db_error)?
+            }
         };
         let deleting = sqlx::query_scalar!("SELECT resource_key FROM email_mailbox_settings_work WHERE link_id=$1 AND kind='delete_label' AND completed_revision<revision",lease.mailbox.link_id)
             .fetch_all(&mut *tx).await.map_err(db_error)?;
