@@ -388,3 +388,17 @@ HTML 200
 	# presigned signature verify at the origin.
 	reverse_proxy localstack:4566
 }
+
+# Internal PostHog-compatible feature flag endpoint for backend services.
+# Only enables the two recommendation flags; all other remote flags remain off.
+http://:8089 {
+	@evaluation {
+		method POST
+		path /flags /flags/
+	}
+	handle @evaluation {
+		header Content-Type application/json
+		respond `{"flags":{"enable-suggestions":{"key":"enable-suggestions","enabled":true},"enable-routine-suggestions":{"key":"enable-routine-suggestions","enabled":true}},"errorsWhileComputingFlags":false}` 200
+	}
+	respond 404
+}

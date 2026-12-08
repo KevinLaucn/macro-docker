@@ -107,6 +107,23 @@ class StandaloneReleaseTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("redirect before loading application code", result.stderr)
 
+    def test_release_requires_runtime_suggestion_flags(self):
+        caddy_path = self.release / "Caddyfile"
+        original_caddy = caddy_path.read_text()
+        caddy_path.write_text(original_caddy.replace("http://:8089 {", "http://:8099 {"))
+        result = self.verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("http://:8089 /flags endpoint", result.stderr)
+        caddy_path.write_text(original_caddy)
+
+        compose_path = self.release / "docker-compose.yml"
+        original_compose = compose_path.read_text()
+        compose_path.write_text(original_compose.replace('          ENABLE_SUGGESTIONS: "$${ENABLE_SUGGESTIONS:-true}",\n', ''))
+        result = self.verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ENABLE_SUGGESTIONS", result.stderr)
+        compose_path.write_text(original_compose)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -89,6 +89,15 @@ def verify_caddyfile(caddy_text: str) -> list[str]:
     ):
         errors.append("Caddyfile missing @static_assets handler to prevent WASM and bundle fallback to index.html")
 
+    flags_block = re.search(r'^http://:8089\s*\{(.*?)^\}', caddy_text, re.M | re.S)
+    if (
+        not flags_block
+        or 'path /flags /flags/' not in flags_block.group(1)
+        or '"enable-suggestions":{"key":"enable-suggestions","enabled":true}' not in flags_block.group(1)
+        or '"enable-routine-suggestions":{"key":"enable-routine-suggestions","enabled":true}' not in flags_block.group(1)
+    ):
+        errors.append("Caddyfile missing internal http://:8089 /flags endpoint enabling suggestion flags")
+
     return errors
 
 def verify_compose(compose_text: str, caddy_text: str, env_example: str) -> list[str]:
@@ -107,9 +116,11 @@ def verify_compose(compose_text: str, caddy_text: str, env_example: str) -> list
                 errors.append(f"agent_harness_service missing network alias '{alias}'")
     if re.search(r'^DEV_DANGEROUS_LOCAL_CONTAINERS=true', env_example, re.M):
         errors.append(".env.example must keep DEV_DANGEROUS_LOCAL_CONTAINERS=false in production")
-    for key in ("TEAMMATES_OPERATOR_KEY", "TEAMMATE_RUNTIME_BUCKET"):
+    for key in ("TEAMMATES_OPERATOR_KEY", "TEAMMATE_RUNTIME_BUCKET", "POSTHOG_HOST"):
         if not re.search(rf'^{key}=.+$', env_example, re.M):
-            errors.append(f".env.example missing required agent harness configuration: {key}")
+            errors.append(f".env.example missing required configuration: {key}")
+    if "POSTHOG_HOST: ${POSTHOG_HOST:-http://caddy:8089}" not in compose_text:
+        errors.append("docker-compose.yml x-common-env must default POSTHOG_HOST to http://caddy:8089")
     # Find all reverse_proxy targets in Caddyfile: host:port
     proxy_targets = re.findall(r'reverse_proxy\s+([a-zA-Z0-9_-]+):(\d+)', caddy_text)
     
@@ -171,6 +182,8 @@ if (env.ENABLE_AGENT_SESSION_COMPOSER !== 'true') throw new Error("ENABLE_AGENT_
 if (env.ENABLE_CURSOR_AGENTS !== 'true') throw new Error("ENABLE_CURSOR_AGENTS must default to 'true'");
 if (env.ENABLE_CODEX_AGENTS !== 'true') throw new Error("ENABLE_CODEX_AGENTS must default to 'true'");
 if (env.ENABLE_AGENTS !== 'true') throw new Error("ENABLE_AGENTS must default to 'true'");
+if (env.ENABLE_SUGGESTIONS !== 'true') throw new Error("ENABLE_SUGGESTIONS must default to 'true'");
+if (env.ENABLE_ROUTINE_SUGGESTIONS !== 'true') throw new Error("ENABLE_ROUTINE_SUGGESTIONS must default to 'true'");
 """)
         temp_path = tf.name
 

@@ -328,21 +328,13 @@ if '"lambdaConfiguration": { "reconcileId": "@@RECONCILE_LAMBDA_ID@@" }' not in 
     fail("google_gmail IdP must wire the reconcile lambda")
 
 # --- kafka -----------------------------------------------------------------
-# Required Kafka topics for self-host email must exist in self-host/init/kafka-topics.json
+# self-host/init/kafka-topics.json must stay in exact parity with .github/kafka-cluster-topics.json
 topics_src = set(json.loads((ROOT / ".github/kafka-cluster-topics.json").read_text()))
 topics_copy = set(json.loads((SELF_HOST / "init/kafka-topics.json").read_text()))
 
-required_email_topics = {
-    "macro.email",
-    "macro.notifications",
-    "macro.channels",
-    "macro.chats",
-    "macro.documents",
-    "macro.properties",
-}
-missing_email_topics = sorted(required_email_topics - topics_copy)
-if missing_email_topics:
-    fail(f"self-host/init/kafka-topics.json is missing required email topics: {missing_email_topics}")
+missing_topics = sorted(topics_src - topics_copy)
+if missing_topics:
+    fail(f"self-host/init/kafka-topics.json is missing upstream topics from .github/kafka-cluster-topics.json: {missing_topics}")
 
 # Fictional topics not present in upstream cluster definition should fail
 unknown_topics = sorted(topics_copy - topics_src)
