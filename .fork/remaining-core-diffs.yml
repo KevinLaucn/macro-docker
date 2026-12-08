@@ -893,6 +893,11 @@ diffs:
   - READ-RECEIPTS-001
   hooks: []
   override: false
+- file: crates/email/email/core/src/service/send.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
 - file: crates/email/email/outbound/src/email_pg_repo/dynamic/query.rs
   owners:
   - EMAIL-REPLY-SUBJECT-001
@@ -976,6 +981,16 @@ diffs:
 - file: crates/email/email_db_client/Cargo.toml
   owners:
   - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/attachments/provider/upload_filters.rs
+  owners:
+  - INLINE-CID-IMAGES-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/attachments/provider/upload_filters/test.rs
+  owners:
+  - INLINE-CID-IMAGES-001
   hooks: []
   override: false
 - file: crates/email/email_db_client/src/contacts/get.rs
@@ -1209,6 +1224,21 @@ diffs:
   hooks:
   - self_host_health_dss_internal_storage_probe
   override: false
+- file: services/document_storage_service/src/db_pools.rs
+  owners:
+  - DSS-POOL-IDLE-001
+  hooks: []
+  override: false
+- file: services/document_storage_service/src/db_pools/test.rs
+  owners:
+  - DSS-POOL-IDLE-001
+  hooks: []
+  override: false
+- file: services/document_storage_service/src/server.rs
+  owners:
+  - DSS-POOL-IDLE-001
+  hooks: []
+  override: false
 - file: services/document_storage_service/src/service/s3.rs
   owners:
   - SELFHOST-HEALTH-001
@@ -1309,6 +1339,11 @@ diffs:
   hooks:
   - self_host_imap_enrollment_env
   override: false
+- file: services/email_service/src/outbound/inbox_lifecycle/inbox_sync/import_effects.rs
+  owners:
+  - INLINE-CID-IMAGES-001
+  hooks: []
+  override: false
 - file: services/email_service/src/outbound/scheduled_delivery.rs
   owners:
   - EMAIL-REPLY-SUBJECT-001
@@ -1346,6 +1381,7 @@ diffs:
 - file: services/email_service/src/util/upload_attachment.rs
   owners:
   - EMAIL-SELFHOST-001
+  - INLINE-CID-IMAGES-001
   hooks: []
   override: false
 - file: services/notification_service/Cargo.toml

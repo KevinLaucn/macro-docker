@@ -1,6 +1,21 @@
 ---
 version: 1
 customizations:
+- id: DSS-POOL-IDLE-001
+  title: Reap idle local Postgres connections in document storage service
+  rationale: Self-hosted local primary and readonly pools share one Postgres instance;
+    set a 30s idle timeout in Environment::Local so burst traffic connections are reaped.
+  risk: low
+  paths:
+  - services/document_storage_service/src/db_pools.rs
+  - services/document_storage_service/src/db_pools/test.rs
+  - services/document_storage_service/src/server.rs
+  owned_paths:
+  - services/document_storage_service/src/db_pools.rs
+  - services/document_storage_service/src/db_pools/test.rs
+  - services/document_storage_service/src/server.rs
+  tests:
+  - conventions
 - id: NOTIFICATION-SMTP-001
   title: Deliver self-host notification mail through the configured SMTP relay
   rationale: The notification composition uses SES directly and ignores SMTP_HOST.
@@ -571,6 +586,7 @@ customizations:
   - apps/web/src/features/email-message/views/email-message-body.tsx
   - apps/web/src/lib/service-clients/service-email/client.ts
   - apps/web/src/lib/service-clients/service-email/generated/client.ts
+  - crates/email/email/core/src/service/send.rs
   - crates/email/email_db_client/src/lib.rs
   - crates/email/email_db_client/src/links/get.rs
   - crates/email/email_db_client/src/messages/mod.rs
