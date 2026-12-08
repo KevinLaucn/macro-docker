@@ -64,6 +64,7 @@ x-service: &service
     PIPEDREAM_PROJECT_ID: ${PIPEDREAM_PROJECT_ID:-unset-pipedream-project}
     HARNESS_BOT_ID: ${HARNESS_BOT_ID:-00000000-0000-0000-0000-00000000a9e7}
     POSTHOG_API_KEY: ${POSTHOG_API_KEY:-phc_selfhost_disabled}
+    POSTHOG_HOST: ${POSTHOG_HOST:-http://caddy:8089}
     OPENAI_DOMAIN_VERIFICATION_TOKEN: ${OPENAI_DOMAIN_VERIFICATION_TOKEN:-selfhost-openai-challenge}
     PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-preview.localhost}
     PREVIEW_SSH_HOST: ${PREVIEW_SSH_HOST:-127.0.0.1}
@@ -189,6 +190,8 @@ services:
           ENABLE_ONBOARDING_V4: "$${ENABLE_ONBOARDING_V4:-true}",
           ENABLE_COGNITION: "$${ENABLE_COGNITION:-true}",
           ENABLE_SCHEDULED_ACTIONS: "$${ENABLE_SCHEDULED_ACTIONS:-true}",
+          ENABLE_SUGGESTIONS: "$${ENABLE_SUGGESTIONS:-true}",
+          ENABLE_ROUTINE_SUGGESTIONS: "$${ENABLE_ROUTINE_SUGGESTIONS:-true}",
           ENABLE_CAROUSEL_CREATE_MENU: "$${ENABLE_CAROUSEL_CREATE_MENU:-true}",
           ENABLE_GANTT: "$${ENABLE_GANTT:-true}",
           ENABLE_CRM_ACTIVITY: "$${ENABLE_CRM_ACTIVITY:-true}",
@@ -769,6 +772,7 @@ services:
     environment:
       PORT: 8080
       DEV_DANGEROUS_LOCAL_CONTAINERS: "false"
+      POSTHOG_HOST: ${POSTHOG_HOST:-http://caddy:8089}
       OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL: http://document-storage-service:8080
       OVERRIDE_AI_EDITING_WORKER_URL: http://ai-editing-worker:8933
       OVERRIDE_SYNC_SERVICE_URL: http://sync-service:8787
