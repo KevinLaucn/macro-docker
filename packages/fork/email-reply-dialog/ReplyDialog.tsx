@@ -33,7 +33,7 @@ export function ReplyDialog(props: {
       }}
       class={cn(
         'flex max-h-full min-h-0 flex-col overflow-hidden bg-surface text-ink',
-        !isMobileWidth() && 'h-112'
+        !isMobileWidth() && 'reply-dialog-desktop'
       )}
     >
       <Dialog.Title class="sr-only">{t('Reply composer')}</Dialog.Title>
