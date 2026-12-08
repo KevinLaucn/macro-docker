@@ -9,7 +9,7 @@ composer's maximum height. Extra space therefore appeared below the controls.
 
 ## Fix
 
-Apply the 28rem minimum to the editable body inside desktop reply dialogs and
+Apply a 248px minimum to the editable body inside desktop reply dialogs and
 let the existing dialog scroll container handle overflow. Keep mobile fullscreen.
 
 ## Prior art
