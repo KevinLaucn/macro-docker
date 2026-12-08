@@ -216,7 +216,7 @@ hooks:
     marker: "// PRIVATE-HOOK: read_receipts:schedule-call"
     expected: "attach_open_tracking_pixel(&self.db, &mut outgoing).await;"
     context:
-      - "Read receipts are attached at the last possible moment"
+      - "Clean quoted tracking pixels before creating this delivery's official"
   - id: email_read_receipts_public_router
     customization: READ-RECEIPTS-001
     file: services/email_service/src/api.rs
