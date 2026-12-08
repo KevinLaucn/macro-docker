@@ -537,6 +537,10 @@ impl ScheduledDeliveryAdapter {
         );
         // Only the provider copy carries the pixel; sync brings it back later.
         let mut outgoing = message.clone();
+        // Clean quoted tracking pixels before creating this delivery's official
+        // pixel; the legacy cleanup also removes official /opens/ pixels.
+        // PRIVATE-HOOK: read_receipts:schedule-call
+        attach_open_tracking_pixel(&self.db, &mut outgoing).await;
         outgoing.body_html = self
             .read_receipts
             .tracked_html(
@@ -547,11 +551,6 @@ impl ScheduledDeliveryAdapter {
             .await;
         tracing::Span::current().record("phase", "mime_and_credentials");
         let started = Instant::now();
-
-        // Read receipts are attached at the last possible moment before the MIME
-        // payload is handed to Gmail. Failure is best-effort and never blocks send.
-        // PRIVATE-HOOK: read_receipts:schedule-call
-        attach_open_tracking_pixel(&self.db, &mut outgoing).await;
 
         let request = SendRequest {
             message: outgoing,

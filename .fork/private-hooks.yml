@@ -216,7 +216,7 @@ hooks:
     marker: "// PRIVATE-HOOK: read_receipts:schedule-call"
     expected: "attach_open_tracking_pixel(&self.db, &mut outgoing).await;"
     context:
-      - "Read receipts are attached at the last possible moment"
+      - "Clean quoted tracking pixels before creating this delivery's official"
   - id: email_read_receipts_public_router
     customization: READ-RECEIPTS-001
     file: services/email_service/src/api.rs
@@ -842,3 +842,13 @@ hooks:
       - "let incoming = cache_core::meta::Schema::from_sdl(&schema_sdl)"
 
 
+  - id: self_host_imap_connections_env
+    customization: SELFHOST-HEALTH-001
+    file: services/authentication_service/src/api/link/outlook.rs
+    marker: "// PRIVATE-HOOK: self_host_health:imap-connections-env"
+    expected: "None => std::env::var(\"ENABLE_IMAP_CONNECTIONS\")"
+  - id: self_host_imap_enrollment_env
+    customization: SELFHOST-HEALTH-001
+    file: services/email_service/src/outbound/imap_connection.rs
+    marker: "// PRIVATE-HOOK: self_host_health:imap-enrollment-env"
+    expected: "return std::env::var(\"ENABLE_IMAP_CONNECTIONS\")"

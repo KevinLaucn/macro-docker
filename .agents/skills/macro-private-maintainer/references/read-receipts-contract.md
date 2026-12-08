@@ -4,6 +4,11 @@ Owner: `READ-RECEIPTS-001`. Load this reference when changing tracking, send/rep
 email rendering, thread queries/mappers, GraphQL cache, or websocket dispatch.
 During upstream sync, load it whenever its registered dependency paths overlap.
 
+During temporary dual tracking, run legacy quoted-pixel cleanup/injection before
+official `tracked_html`. Legacy cleanup removes `/opens/` as well as `/t/o/`;
+running it after official injection silently deletes the current official pixel.
+Retire the legacy injection after official tracking passes production acceptance.
+
 Verify the entire runtime chain:
 
 `HTTP queue acceptance → handleReadReceiptQueuedMessage → invalidate receipt caches
