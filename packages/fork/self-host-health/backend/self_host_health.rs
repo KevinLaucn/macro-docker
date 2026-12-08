@@ -1,5 +1,6 @@
 pub mod probes;
 mod service;
+mod sync_lag;
 pub mod types;
 
 pub use service::router;

@@ -1,7 +1,7 @@
 use chrono::Utc;
-use service_urls::DocumentStorageServiceUrl;
 use serde::Deserialize;
 use serde_json::json;
+use service_urls::DocumentStorageServiceUrl;
 use sqlx::Row;
 use std::{
     collections::HashMap,
@@ -9,12 +9,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+use super::sync_lag::SyncLagTracker;
 use super::types::{CheckCategory, HealthCheckItem, HealthStatus, SelfHostHealthReport};
 use crate::api::context::ApiContext;
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(6);
 const GMAIL_DEEP_PROBE_CACHE_TTL: Duration = Duration::from_secs(120);
-const GMAIL_SYNC_STALE_MINUTES: i64 = 20;
+const GMAIL_FAILURE_CACHE_TTL: Duration = Duration::from_secs(30);
 const QUEUE_WARNING_DEPTH: i64 = 100;
 const QUEUE_CRITICAL_DEPTH: i64 = 1000;
 const BACKFILL_COMPLETION_WARNING_MINUTES: i64 = 5;
@@ -24,6 +25,9 @@ const SEARCH_INDEX_DIFF_LIMIT: i64 = 25;
 static GMAIL_DEEP_PROBE_CACHE: LazyLock<
     tokio::sync::Mutex<HashMap<String, (Instant, HealthCheckItem)>>,
 > = LazyLock::new(|| tokio::sync::Mutex::new(HashMap::new()));
+
+static GMAIL_SYNC_LAG: LazyLock<tokio::sync::Mutex<HashMap<String, SyncLagTracker>>> =
+    LazyLock::new(|| tokio::sync::Mutex::new(HashMap::new()));
 
 pub(super) fn is_self_host_health_enabled(context: &ApiContext) -> bool {
     matches!(context.environment, macro_env::Environment::Production)
@@ -384,6 +388,7 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
     let item = match res {
         Ok(Ok(rows)) => {
             if rows.is_empty() {
+                GMAIL_SYNC_LAG.lock().await.remove(macro_user_id);
                 return cache_gmail_probe_item(
                     macro_user_id,
                     HealthCheckItem {
@@ -402,13 +407,20 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
 
             let mut needs_reauth_list = Vec::new();
             let mut auth_failures = Vec::new();
-            let mut watch_warnings = Vec::new();
             let mut stale_syncs = Vec::new();
+            let mut pending_syncs = Vec::new();
             let mut details = Vec::new();
             let mut active_count = 0;
-            let gmail_topic = macro_env_var::maybe_read_env("GMAIL_GCP_QUEUE")
-                .map(|value| value.trim().to_owned())
-                .filter(|value| !value.is_empty());
+            let link_ids: Vec<String> = rows
+                .iter()
+                .filter_map(|row| row.try_get("id").ok())
+                .collect();
+            GMAIL_SYNC_LAG
+                .lock()
+                .await
+                .entry(macro_user_id.to_owned())
+                .or_default()
+                .retain_links(&link_ids);
             let gmail_idp_id = match context
                 .auth_client
                 .get_identity_provider_id_by_name("google_gmail")
@@ -416,11 +428,12 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
             {
                 Ok(idp_id) => idp_id,
                 Err(err) => {
+                    GMAIL_SYNC_LAG.lock().await.remove(macro_user_id);
                     return cache_gmail_probe_item(
                         macro_user_id,
                         HealthCheckItem {
                             id: "gmail_official_sync".to_string(),
-                            name: "Gmail 官方 API / Watch / 同步进度".to_string(),
+                            name: "Gmail 官方 API / 同步进度".to_string(),
                             category: CheckCategory::Gmail,
                             status: HealthStatus::Critical,
                             message: format!("FusionAuth google_gmail IdP 查询失败: {err}"),
@@ -437,6 +450,7 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
             };
 
             for row in &rows {
+                let link_id: String = row.try_get("id").unwrap_or_default();
                 let email: String = row.try_get("email_address").unwrap_or_default();
                 let is_sync: bool = row.try_get("is_sync_active").unwrap_or(false);
                 let needs_reauth: bool = row.try_get("needs_reauth").unwrap_or(false);
@@ -444,8 +458,6 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
                     row.try_get("fusionauth_user_id").unwrap_or_default();
                 let local_history_id: Option<String> =
                     row.try_get("local_history_id").unwrap_or_default();
-                let local_history_updated_at: Option<chrono::DateTime<Utc>> =
-                    row.try_get("local_history_updated_at").unwrap_or_default();
                 let local_messages: i64 = row.try_get("local_messages").unwrap_or_default();
                 let local_threads: i64 = row.try_get("local_threads").unwrap_or_default();
                 let backfill_status: Option<String> =
@@ -455,11 +467,13 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
                     row.try_get("threads_retrieved_count").unwrap_or_default();
 
                 if needs_reauth {
+                    clear_gmail_sync_lag(macro_user_id, &link_id).await;
                     needs_reauth_list.push(email);
                     continue;
                 }
 
                 if !is_sync {
+                    clear_gmail_sync_lag(macro_user_id, &link_id).await;
                     details.push(format!("{email}: 同步未启用"));
                     continue;
                 }
@@ -471,43 +485,31 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
                 {
                     Ok(access_token) => match fetch_gmail_profile(&access_token).await {
                         Ok(profile) => {
-                            let watch_result = match &gmail_topic {
-                                Some(topic) => renew_gmail_watch(&access_token, topic).await,
-                                None => {
-                                    Err("缺少 GMAIL_GCP_QUEUE，无法续订 Gmail watch".to_string())
-                                }
-                            };
-
-                            if let Err(err) = &watch_result {
-                                watch_warnings
-                                    .push(format!("{email}: Gmail watch 续订未就绪: {err}"));
-                            }
-
                             let remote_history = profile.history_id.as_str();
-                            let stale = local_history_id
-                                .as_deref()
-                                .filter(|history| *history != remote_history)
-                                .and(local_history_updated_at)
-                                .map(|updated_at| {
-                                    Utc::now().signed_duration_since(updated_at).num_minutes()
-                                        >= GMAIL_SYNC_STALE_MINUTES
-                                })
-                                .unwrap_or(false);
+                            let stale = GMAIL_SYNC_LAG
+                                .lock()
+                                .await
+                                .entry(macro_user_id.to_owned())
+                                .or_default()
+                                .observe(
+                                    &link_id,
+                                    local_history_id.as_deref(),
+                                    remote_history,
+                                    Instant::now(),
+                                );
 
                             if stale {
                                 stale_syncs.push(email.clone());
+                            } else if local_history_id
+                                .as_deref()
+                                .and_then(|value| value.parse::<u64>().ok())
+                                .zip(remote_history.parse::<u64>().ok())
+                                .is_some_and(|(local, remote)| remote > local)
+                            {
+                                pending_syncs.push(email.clone());
                             }
-
-                            let watch_detail = watch_result
-                                .map(|watch| {
-                                    format!(
-                                        "watch_history_id={}, watch_expires_at={}",
-                                        watch.history_id, watch.expiration
-                                    )
-                                })
-                                .unwrap_or_else(|err| format!("watch_error={err}"));
                             details.push(format!(
-                                "{}: official messages={}, threads={}, history_id={}; local messages={}, threads={}, history_id={:?}; backfill status={:?}, {}/{}; {}",
+                                "{}: official messages={}, threads={}, history_id={}; local messages={}, threads={}, history_id={:?}; backfill status={:?}, {}/{}",
                                 email,
                                 profile.messages_total,
                                 profile.threads_total,
@@ -517,15 +519,16 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
                                 local_history_id,
                                 backfill_status,
                                 threads_retrieved_count.unwrap_or_default(),
-                                total_threads.unwrap_or_default(),
-                                watch_detail
+                                total_threads.unwrap_or_default()
                             ));
                         }
                         Err(err) => {
+                            clear_gmail_sync_lag(macro_user_id, &link_id).await;
                             auth_failures.push(format!("{email}: Gmail profile 查询失败: {err}"));
                         }
                     },
                     Err(err) => {
+                        clear_gmail_sync_lag(macro_user_id, &link_id).await;
                         auth_failures.push(format!("{email}: OAuth token 刷新失败: {err}"));
                     }
                 }
@@ -536,7 +539,7 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
                     id: "gmail_inboxes_sync".to_string(),
                     name: "Gmail 邮箱授权与同步".to_string(),
                     category: CheckCategory::Gmail,
-                    status: HealthStatus::Critical,
+                    status: HealthStatus::Warning,
                     message: format!(
                         "发现 {} 个邮箱需要重新授权: {}",
                         needs_reauth_list.len(),
@@ -558,7 +561,7 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
                             id: "gmail_official_sync".to_string(),
                             name: "Gmail 官方 API / 同步授权".to_string(),
                             category: CheckCategory::Gmail,
-                            status: HealthStatus::Critical,
+                            status: HealthStatus::Warning,
                             message: format!("Gmail 身份鉴权异常: {}", auth_failures.join("; ")),
                             details: Some(details.join("\n")),
                             remediation_hint: Some(
@@ -580,9 +583,8 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
                             category: CheckCategory::Gmail,
                             status: HealthStatus::Warning,
                             message: format!(
-                                "发现 {} 个邮箱 Gmail historyId 超过 {} 分钟未推进: {}",
+                                "发现 {} 个邮箱持续落后且本地同步游标已连续 20 分钟未推进: {}",
                                 stale_syncs.len(),
-                                GMAIL_SYNC_STALE_MINUTES,
                                 stale_syncs.join(", ")
                             ),
                             details: Some(details.join("\n")),
@@ -596,24 +598,11 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
                     .await;
                 }
 
-                if !watch_warnings.is_empty() {
-                    return cache_gmail_probe_item(
-                        macro_user_id,
-                        HealthCheckItem {
-                            id: "gmail_official_sync".to_string(),
-                            name: "Gmail 官方 API / 实时推送".to_string(),
-                            category: CheckCategory::Gmail,
-                            status: HealthStatus::Warning,
-                            message: format!("Gmail 实时推送未就绪: {}", watch_warnings.join("; ")),
-                            details: Some(details.join("\n")),
-                            remediation_hint: Some(
-                                "如需毫秒级实时邮件推送，请配置 GMAIL_GCP_QUEUE 与 Google Cloud Pub/Sub 主题；否则系统使用常规轮询机制。"
-                                    .to_string(),
-                            ),
-                            duration_ms,
-                        },
-                    )
-                    .await;
+                if !pending_syncs.is_empty() {
+                    details.push(format!(
+                        "正在观察同步进度，暂不告警: {}",
+                        pending_syncs.join(", ")
+                    ));
                 }
 
                 HealthCheckItem {
@@ -621,11 +610,18 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
                     name: "Gmail 官方 API / 同步状态".to_string(),
                     category: CheckCategory::Gmail,
                     status: HealthStatus::Ok,
-                    message: format!(
-                        "所有 {} 个邮箱授权、API 访问与同步进度正常 (活跃同步: {})",
-                        rows.len(),
-                        active_count
-                    ),
+                    message: if pending_syncs.is_empty() {
+                        format!(
+                            "所有 {} 个邮箱授权、API 访问与同步进度正常 (活跃同步: {})",
+                            rows.len(),
+                            active_count
+                        )
+                    } else {
+                        format!(
+                            "邮箱授权与 API 正常，{} 个邮箱同步进度观察中",
+                            pending_syncs.len()
+                        )
+                    },
                     details: Some(details.join("\n")),
                     remediation_hint: None,
                     duration_ms,
@@ -661,10 +657,21 @@ async fn probe_gmail_inboxes(context: &ApiContext, macro_user_id: &str) -> Healt
 async fn cached_gmail_probe(macro_user_id: &str) -> Option<HealthCheckItem> {
     let cache = GMAIL_DEEP_PROBE_CACHE.lock().await;
     let (checked_at, item) = cache.get(macro_user_id)?;
-    if checked_at.elapsed() < GMAIL_DEEP_PROBE_CACHE_TTL {
+    let ttl = if item.status == HealthStatus::Ok {
+        GMAIL_DEEP_PROBE_CACHE_TTL
+    } else {
+        GMAIL_FAILURE_CACHE_TTL
+    };
+    if checked_at.elapsed() < ttl {
         return Some(item.clone());
     }
     None
+}
+
+async fn clear_gmail_sync_lag(macro_user_id: &str, link_id: &str) {
+    if let Some(tracker) = GMAIL_SYNC_LAG.lock().await.get_mut(macro_user_id) {
+        tracker.clear(link_id);
+    }
 }
 
 async fn cache_gmail_probe(macro_user_id: &str, item: HealthCheckItem) {
@@ -690,13 +697,6 @@ struct GmailProfile {
     threads_total: i64,
     #[serde(rename = "historyId")]
     history_id: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct GmailWatchResponse {
-    #[serde(rename = "historyId")]
-    history_id: String,
-    expiration: String,
 }
 
 async fn fetch_gmail_access_token(
@@ -746,35 +746,6 @@ async fn fetch_gmail_profile(access_token: &str) -> Result<GmailProfile, String>
 
     response
         .json::<GmailProfile>()
-        .await
-        .map_err(|err| format!("{err}"))
-}
-
-async fn renew_gmail_watch(
-    access_token: &str,
-    topic_name: &str,
-) -> Result<GmailWatchResponse, String> {
-    let client = reqwest::Client::builder()
-        .timeout(PROBE_TIMEOUT)
-        .build()
-        .map_err(|err| format!("{err}"))?;
-
-    let response = client
-        .post("https://gmail.googleapis.com/gmail/v1/users/me/watch")
-        .bearer_auth(access_token)
-        .json(&json!({ "topicName": topic_name }))
-        .send()
-        .await
-        .map_err(|err| format!("{err}"))?;
-
-    if !response.status().is_success() {
-        let status = response.status();
-        let body = response.text().await.unwrap_or_default();
-        return Err(format!("HTTP {status}: {}", sanitize_detail(&body)));
-    }
-
-    response
-        .json::<GmailWatchResponse>()
         .await
         .map_err(|err| format!("{err}"))
 }
