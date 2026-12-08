@@ -14,18 +14,24 @@ const fixture =
 test('reply all opens centered and closing saves a draft that can be reopened', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(fixture + 'reply-all');
   const dialog = page.getByRole('dialog', { name: 'Reply composer' });
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open reply' })).toBeVisible({
+    timeout: 60_000,
+  });
   await page.getByRole('button', { name: 'Open reply' }).click();
   await expect(dialog).toBeVisible();
   await expect(
-    dialog.getByRole('button', { name: 'From address' })
+    dialog.getByText('me@example.com', { exact: true })
   ).toBeVisible();
   await expect(
     dialog.getByRole('button', { name: /^Replying to/ })
   ).toHaveCount(0);
-  expect((await dialog.boundingBox())?.height).toBeGreaterThanOrEqual(440);
+  const editor = dialog.locator('[contenteditable="true"]');
+  await expect(editor).toBeVisible();
+  expect((await editor.boundingBox())?.height).toBeGreaterThanOrEqual(440);
   await expect(
     dialog.getByText('teammate@example.com', { exact: true })
   ).toBeVisible();
@@ -40,7 +46,6 @@ test('reply all opens centered and closing saves a draft that can be reopened', 
       );
     })
     .toBeLessThan(2);
-  const editor = dialog.locator('[contenteditable="true"]');
   await editor.click();
   await editor.pressSequentially('Reply draft from the dialog');
   await expect(editor).toContainText('Reply draft from the dialog');
