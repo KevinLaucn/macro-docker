@@ -130,20 +130,29 @@ customizations:
   - email-identity
   - web
 - id: READ-RECEIPTS-001
-  title: Isolated read receipts and email tracking
-  rationale: Keep send-side open tracking, status APIs, settings, pixel handling,
-    and compatibility hooks in one fork-owned feature package without changing the
-    public contract.
+  title: Official read receipts with live status UI
+  rationale: Use upstream tracking as the only counter; keep live notifications,
+    collapsed badges, Sent-list projections and a restartable historical backfill
+    in the fork-owned package. Retire legacy pixel injection and requests.
   risk: high
   contracts:
     upstream_dependencies:
-    - email tracking pixel gateway route (/t/*)
+    - official email tracking pixel gateway route (/opens/*)
+    - official receipt service, repository, schemas and per-inbox settings
     - email service public domain configuration
     - email list envelope & sent status UI hooks
     failure_mode: Tracking pixel 404; Suspense white screen / flicker on list query
     verification_gate: Fork Contract Gate
   paths:
   - packages/fork/read-receipts/**
+  - apps/web/src/features/email-thread/read-receipts.ts
+  - apps/web/src/features/email-thread/email-thread.tsx
+  - apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+  - crates/email/email/core/src/read_receipts.rs
+  - crates/email/email/core/src/read_receipts/**
+  - crates/email/email/outbound/src/read_receipts_pg.rs
+  - services/email_service/src/api/read_receipts.rs
+  - self-host/Caddyfile
   - services/email_service/src/outbound/**
   - services/email_service/src/composition.rs
   - services/email_service/src/util/gmail/**
@@ -179,6 +188,17 @@ customizations:
   - ".github/workflows/self-host-images.yml"
   - ".fork/private-hooks.yml"
   owned_paths:
+  - crates/email/email/core/src/read_receipts.rs
+  - apps/web/src/features/email-message/browser-test/invitation.browser.e2e.ts
+  - apps/web/src/features/email-message/browser-test/vite.config.ts
+  - apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+  - crates/email/email/core/src/read_receipts/test.rs
+  - crates/email/email_db_client/Cargo.toml
+  - services/email_service/src/api/read_receipts.rs
+  - apps/web/src/features/email-message/views/email-message.tsx
+  - apps/web/src/features/email-thread/email-thread.tsx
+  - apps/web/src/features/email-thread/read-receipts.ts
+  - apps/web/src/lib/queries/email/read-receipts.ts
   - apps/web/src/features/email-compose/primitives/prepare-email-body.ts
   - apps/web/src/features/email-message/components/collapsed-message.tsx
   - apps/web/src/features/email-message/components/email-message-top-bar.tsx
@@ -194,7 +214,6 @@ customizations:
   - crates/email/email_db_client/src/settings.rs
   - crates/email/email_utils/src/lib.rs
   - apps/web/src/lib/queries/email/thread.ts
-  - services/email_service/src/api.rs
   - services/email_service/src/api/email/messages.rs
   - services/email_service/src/api/email/settings.rs
   - services/email_service/src/lib.rs

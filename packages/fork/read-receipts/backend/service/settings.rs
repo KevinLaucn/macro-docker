@@ -10,8 +10,8 @@ use email_types::service::link::Link;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::api::context::ApiContext;
 use super::ApiContextExt;
+use crate::api::context::ApiContext;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ReadReceiptsResponse {
@@ -73,11 +73,6 @@ pub struct GlobalExtensionSettingsResponse {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct UpdateGlobalOpenTrackingRequest {
-    pub email_open_tracking_enabled: bool,
-}
-
-#[derive(Debug, Clone, Deserialize)]
 pub struct UpdateGlobalPixelBlockingRequest {
     pub email_tracking_pixel_blocking_enabled: bool,
 }
@@ -90,24 +85,6 @@ pub async fn get_global_handler(
     let settings = email_db_client::read_receipts::fetch_global_extension_settings(
         ctx.db(),
         link.macro_id.as_ref(),
-    )
-    .await?;
-    Ok(Json(GlobalExtensionSettingsResponse {
-        email_open_tracking_enabled: settings.email_open_tracking_enabled,
-        email_tracking_pixel_blocking_enabled: settings.email_tracking_pixel_blocking_enabled,
-    }))
-}
-
-#[tracing::instrument(skip(ctx, link, request))]
-pub async fn patch_global_open_tracking_handler(
-    State(ctx): State<ApiContext>,
-    link: Extension<Link>,
-    Json(request): Json<UpdateGlobalOpenTrackingRequest>,
-) -> Result<Json<GlobalExtensionSettingsResponse>, ReadReceiptsError> {
-    let settings = email_db_client::read_receipts::set_global_open_tracking_enabled(
-        ctx.db(),
-        link.macro_id.as_ref(),
-        request.email_open_tracking_enabled,
     )
     .await?;
     Ok(Json(GlobalExtensionSettingsResponse {

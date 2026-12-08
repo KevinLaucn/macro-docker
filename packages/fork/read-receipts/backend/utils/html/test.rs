@@ -4,42 +4,8 @@ const BASE_URL: &str = "https://email-service.macro.com";
 const TOKEN: &str = "open-tracking-token-test";
 
 #[test]
-fn pixel_url_joins_base_and_token() {
-    assert_eq!(
-        open_tracking_pixel_url(BASE_URL, TOKEN),
-        format!("https://email-service.macro.com/t/o/{TOKEN}")
-    );
-    assert_eq!(
-        open_tracking_pixel_url("http://localhost:8087/", TOKEN),
-        format!("http://localhost:8087/t/o/{TOKEN}")
-    );
-}
-
-#[test]
-fn inject_appends_when_no_body_tag() {
-    let url = open_tracking_pixel_url(BASE_URL, TOKEN);
-    let html = "<div>hello</div>";
-    let injected = inject_open_tracking_pixel(html, &url);
-
-    assert!(injected.starts_with(html));
-    assert!(injected.contains(&format!(r#"<img src="{url}""#)));
-}
-
-#[test]
-fn inject_inserts_before_closing_body_tag() {
-    let url = open_tracking_pixel_url(BASE_URL, TOKEN);
-    let html = "<html><BODY><p>hi</p></BODY></html>";
-    let injected = inject_open_tracking_pixel(html, &url);
-
-    let pixel_idx = injected.find("<img").unwrap();
-    let body_close_idx = injected.find("</BODY>").unwrap();
-    assert!(pixel_idx < body_close_idx);
-    assert!(injected.ends_with("</BODY></html>"));
-}
-
-#[test]
 fn strip_removes_own_pixels_only() {
-    let url = open_tracking_pixel_url(BASE_URL, TOKEN);
+    let url = format!("{BASE_URL}/t/o/{TOKEN}");
     let html = format!(
         r#"<p>hi</p><img src="{url}" alt="" width="1" height="1"><img src="https://example.com/logo.png">"#
     );
@@ -73,20 +39,6 @@ fn strip_keeps_lookalike_third_party_pixels() {
 }
 
 #[test]
-fn inject_after_strip_leaves_one_tracking_pixel() {
-    let old_url = open_tracking_pixel_url(BASE_URL, "11111111-2222-3333-4444-555555555555");
-    let html = format!(r#"<html><body><p>reply</p><img src="{old_url}" width="1"></body></html>"#);
-
-    let new_url = open_tracking_pixel_url(BASE_URL, TOKEN);
-    let cleaned = strip_open_tracking_pixels(&html, BASE_URL);
-    let injected = inject_open_tracking_pixel(&cleaned, &new_url);
-
-    assert!(!injected.contains("11111111-2222-3333-4444-555555555555"));
-    assert_eq!(injected.matches("/t/o/").count(), 1);
-    assert!(injected.contains(TOKEN));
-}
-
-#[test]
 fn strip_open_tracking_pixels_removes_upstream_opens_pixel() {
     let upstream_pixel = format!(
         r#"<img src="{BASE_URL}/opens/01931a2b-c3d4-7e8f-9012-3456789abcde" width="1" height="1">"#
@@ -99,22 +51,17 @@ fn strip_open_tracking_pixels_removes_upstream_opens_pixel() {
 }
 
 #[test]
-fn strip_and_inject_ensures_single_pixel_when_upstream_and_fork_present() {
+fn strips_both_historical_pixel_formats() {
     let upstream_pixel =
         format!(r#"<img src="{BASE_URL}/opens/upstream-token-12345" width="1" height="1">"#);
-    let old_fork_pixel = open_tracking_pixel_url(BASE_URL, "fork-token-67890");
+    let old_fork_pixel = format!("{BASE_URL}/t/o/fork-token-67890");
     let html = format!(r#"<div><p>quoted</p><img src="{old_fork_pixel}">{upstream_pixel}</div>"#);
 
     let cleaned = strip_open_tracking_pixels(&html, BASE_URL);
     assert!(!cleaned.contains("/opens/"));
     assert!(!cleaned.contains("fork-token-67890"));
 
-    let new_url = open_tracking_pixel_url(BASE_URL, TOKEN);
-    let injected = inject_open_tracking_pixel(&cleaned, &new_url);
-
-    assert_eq!(injected.matches("/t/o/").count(), 1);
-    assert_eq!(injected.matches("/opens/").count(), 0);
-    assert!(injected.contains(TOKEN));
+    assert_eq!(cleaned, "<div><p>quoted</p></div>");
 }
 
 #[test]

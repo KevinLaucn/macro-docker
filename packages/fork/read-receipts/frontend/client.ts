@@ -97,19 +97,6 @@ export const readReceiptsClient = {
     );
   },
 
-  setGlobalOpenTracking(enabled: boolean, linkId?: string) {
-    return fetchWithToken<GlobalExtensionSettingsResponse>(
-      `${emailHost}/email/settings/extensions/open-tracking`,
-      {
-        method: 'PATCH',
-        headers: emailLinkHeaders(linkId),
-        body: JSON.stringify({
-          email_open_tracking_enabled: enabled,
-        }),
-      }
-    );
-  },
-
   setGlobalPixelBlocking(enabled: boolean, linkId?: string) {
     return fetchWithToken<GlobalExtensionSettingsResponse>(
       `${emailHost}/email/settings/extensions/pixel-blocking`,

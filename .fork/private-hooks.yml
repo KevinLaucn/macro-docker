@@ -200,9 +200,9 @@ hooks:
     customization: READ-RECEIPTS-001
     file: services/email_service/src/util/gmail/send.rs
     marker: "// PRIVATE-HOOK: read_receipts:send"
-    expected: "self::read_receipts_send::attach_open_tracking_pixel(db, message_to_send).await;"
+    expected: "self::read_receipts_send::strip_quoted_tracking_pixels(message_to_send);"
     context:
-      - "pub async fn attach_open_tracking_pixel"
+      - "pub fn strip_quoted_tracking_pixels"
   - id: email_read_receipts_send_module
     customization: READ-RECEIPTS-001
     file: services/email_service/src/util/gmail/send.rs
@@ -214,7 +214,7 @@ hooks:
     customization: READ-RECEIPTS-001
     file: services/email_service/src/outbound/scheduled_delivery.rs
     marker: "// PRIVATE-HOOK: read_receipts:schedule-call"
-    expected: "attach_open_tracking_pixel(&self.db, &mut outgoing).await;"
+    expected: "strip_quoted_tracking_pixels(&mut outgoing);"
     context:
       - "Clean quoted tracking pixels before creating this delivery's official"
   - id: email_read_receipts_public_pixel_base
@@ -222,13 +222,11 @@ hooks:
     file: services/email_service/src/composition.rs
     marker: "// PRIVATE-HOOK: read_receipts:public-pixel-base"
     expected: "let base = match macro_env_var::maybe_read_env(\"EMAIL_SERVICE_PUBLIC_URL\")"
-  - id: email_read_receipts_public_router
+  - id: email_read_receipts_official_open_notification
     customization: READ-RECEIPTS-001
-    file: services/email_service/src/api.rs
-    marker: "// PRIVATE-HOOK: read_receipts:public_router"
-    expected: ".nest(\"/t\", features::read_receipts::public_router())"
-    context:
-      - "fn api_router(state: ApiContext) -> Router<ApiContext> {"
+    file: services/email_service/src/api/read_receipts.rs
+    marker: "// PRIVATE-HOOK: read_receipts:official-open-notification"
+    expected: "crate::features::read_receipts::tracking::notify_open(&state, &token);"
   - id: email_read_receipts_settings_router
     customization: READ-RECEIPTS-001
     file: services/email_service/src/api/email/settings.rs
@@ -243,27 +241,50 @@ hooks:
     expected: ".merge(crate::features::read_receipts::messages_router())"
     context:
       - "pub fn router(_state: ApiContext) -> Router<ApiContext> {"
-  - id: email_read_receipts_settings
-    customization: READ-RECEIPTS-001
-    file: apps/web/src/features/extensions/Extensions.tsx
-    marker: "{/* PRIVATE-HOOK: read_receipts:settings */}"
-    expected: "<ReadReceiptsSection />"
-    context:
-      - "<PixelBlockingSection />"
   - id: email_read_receipts_sent_status_topbar
     customization: READ-RECEIPTS-001
     file: apps/web/src/features/email-message/components/email-message-top-bar.tsx
     marker: "{/* PRIVATE-HOOK: read_receipts:sent-status */}"
-    expected: "<ReadReceiptStatus message={props.message} showIconOnly />"
+    expected: "<OfficialReadReceiptStatus receipt={receipt()} />"
     context:
       - "<MessageActions"
   - id: email_read_receipts_sent_status_collapsed
     customization: READ-RECEIPTS-001
     file: apps/web/src/features/email-message/components/collapsed-message.tsx
     marker: "{/* PRIVATE-HOOK: read_receipts:sent-status */}"
-    expected: "<ReadReceiptStatus message={props.message} showIconOnly />"
+    expected: "<OfficialReadReceiptStatus receipt={receipt()} />"
     context:
       - "props.message.internal_date_ts"
+  - id: email_read_receipts_counted_open
+    customization: READ-RECEIPTS-001
+    file: crates/email/email/core/src/read_receipts.rs
+    marker: "// PRIVATE-HOOK: read_receipts:counted-open"
+    expected: "pub async fn record_open(&self, raw_token: &str) -> Result<bool, Report>"
+  - id: email_read_receipts_official_delivery_refresh
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/features/email-thread/read-receipts.ts
+    marker: "// PRIVATE-HOOK: read_receipts:official-delivery-refresh"
+    expected: "createOfficialThreadReadReceipts as createThreadReadReceipts"
+  - id: email_read_receipts_official_poll_fallback
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/queries/email/read-receipts.ts
+    marker: "// PRIVATE-HOOK: read_receipts:official-poll-fallback"
+    expected: "const REFRESH_INTERVAL = 5_000;"
+  - id: email_read_receipts_delivery_events_import
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: read_receipts:delivery-events-import"
+    expected: "import { invalidateReadReceiptThreads } from '@macro/fork-read-receipts/queries';"
+  - id: email_read_receipts_delivery_events
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: read_receipts:delivery-events"
+    expected: "invalidateReadReceiptThreads(queryClient, emailIds)"
+  - id: email_read_receipts_reconnect
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: read_receipts:reconnect"
+    expected: "invalidateReadReceiptThreads(queryClient)"
   - id: email_read_receipts_map_is_sent
     customization: READ-RECEIPTS-001
     file: apps/web/src/features/email-thread/queries/thread-source.ts
@@ -348,7 +369,7 @@ hooks:
     marker: "{/* PRIVATE-HOOK: email_translation:message */}"
     expected: "<EmailMessageTranslateButton message={props.message} />"
     context:
-      - "<ReadReceiptStatus message={props.message} showIconOnly />"
+      - "<MessageActions"
   - id: email_translation_body_state
     customization: EMAIL-TRANSLATION-001
     file: apps/web/src/features/email-message/views/email-message-body.tsx

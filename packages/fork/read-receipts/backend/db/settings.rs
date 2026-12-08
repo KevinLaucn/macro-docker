@@ -94,39 +94,6 @@ pub async fn fetch_global_extension_settings(
     }))
 }
 
-/// Updates global open tracking preference for a user.
-#[tracing::instrument(skip(pool), err)]
-pub async fn set_global_open_tracking_enabled(
-    pool: &PgPool,
-    user_id: &str,
-    enabled: bool,
-) -> anyhow::Result<GlobalExtensionSettings> {
-    let row = sqlx::query_as::<_, (bool, bool)>(
-        r#"
-        INSERT INTO email_extension_settings (
-            user_id,
-            email_open_tracking_enabled,
-            email_tracking_pixel_blocking_enabled
-        )
-        VALUES ($1, $2, FALSE)
-        ON CONFLICT (user_id)
-        DO UPDATE SET
-            email_open_tracking_enabled = EXCLUDED.email_open_tracking_enabled,
-            updated_at = NOW()
-        RETURNING email_open_tracking_enabled, email_tracking_pixel_blocking_enabled
-        "#,
-    )
-    .bind(user_id)
-    .bind(enabled)
-    .fetch_one(pool)
-    .await?;
-
-    Ok(GlobalExtensionSettings {
-        email_open_tracking_enabled: row.0,
-        email_tracking_pixel_blocking_enabled: row.1,
-    })
-}
-
 /// Updates global tracking pixel blocking preference for a user.
 #[tracing::instrument(skip(pool), err)]
 pub async fn set_global_pixel_blocking_enabled(

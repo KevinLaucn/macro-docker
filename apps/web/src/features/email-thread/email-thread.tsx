@@ -159,7 +159,10 @@ export function EmailThread(props: EmailThreadProps) {
       renderAvatar: (message: EmailMessage) => (
         <EmailSenderIcon message={message} />
       ),
-      readReceipt: createThreadReadReceipts(() => props.threadId()),
+      readReceipt: createThreadReadReceipts(
+        () => props.threadId(),
+        () => source.thread()?.messages ?? []
+      ),
       showReadReceiptPixel: (message: EmailMessage) =>
         showsReadReceiptPixel(message, compose.accounts.inboxes()),
     },

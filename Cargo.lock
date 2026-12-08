@@ -10932,6 +10932,7 @@ dependencies = [
  "macro_db_migrator",
  "macro_user_id",
  "macro_uuid",
+ "serde",
  "serde_json",
  "sqlx",
  "tokio",

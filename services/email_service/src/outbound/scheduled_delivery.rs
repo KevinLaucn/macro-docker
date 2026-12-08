@@ -1,8 +1,8 @@
 //! PostgreSQL and provider adapters for scheduled email delivery.
 use crate::outbound::email_api::GmailApi;
 use crate::util::gmail::send::{
-    attach_open_tracking_pixel, attachment_snapshot::prepare_delivery_attachments,
-    cleanup_draft_attachments, generate_email_threading_headers, inline_sfs_images_for_send,
+    attachment_snapshot::prepare_delivery_attachments, cleanup_draft_attachments,
+    generate_email_threading_headers, inline_sfs_images_for_send, strip_quoted_tracking_pixels,
     threading_headers,
 };
 use anyhow::Context;
@@ -545,7 +545,7 @@ impl ScheduledDeliveryAdapter {
         // Clean quoted tracking pixels before creating this delivery's official
         // pixel; the legacy cleanup also removes official /opens/ pixels.
         // PRIVATE-HOOK: read_receipts:schedule-call
-        attach_open_tracking_pixel(&self.db, &mut outgoing).await;
+        strip_quoted_tracking_pixels(&mut outgoing);
         outgoing.body_html = self
             .read_receipts
             .tracked_html(

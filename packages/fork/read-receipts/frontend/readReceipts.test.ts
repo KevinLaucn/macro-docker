@@ -1,3 +1,5 @@
+import { emailKeys } from '@queries/email/keys';
+import type { ThreadReadReceipts } from '@service-email/generated/schemas';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { describe, expect, it } from 'vitest';
 import { readReceiptsClient } from './client';
@@ -10,6 +12,8 @@ import {
   fetchReadReceiptStatusBatched,
   flushReadReceiptStatusBatch,
   handleReadReceiptOpenedEvent,
+  handleReadReceiptQueuedMessage,
+  invalidateReadReceiptThreads,
 } from './queries';
 import {
   isMacroTrackingPixelUrl,
@@ -259,5 +263,106 @@ describe('useEmailListEnvelopeHighlight', () => {
       });
       dispose();
     });
+  });
+});
+
+describe('official receipt events', () => {
+  it('updates the official thread snapshot and preserves an early open across queue acceptance', () => {
+    const client = new QueryClient();
+    const key = emailKeys.threadReadReceipts('thread').queryKey;
+    handleReadReceiptOpenedEvent(
+      {
+        messageId: 'new',
+        threadId: 'thread',
+        openCount: 2,
+        firstOpenedAt: '2026-12-08T01:00:00Z',
+        lastOpenedAt: '2026-12-08T01:01:00Z',
+      },
+      client
+    );
+    handleReadReceiptQueuedMessage(
+      { db_id: 'new', thread_db_id: 'thread' },
+      client
+    );
+    expect(client.getQueryData<ThreadReadReceipts>(key)?.receipts).toEqual([
+      {
+        message_id: 'new',
+        open_count: 2,
+        first_opened_at: '2026-12-08T01:00:00Z',
+        last_opened_at: '2026-12-08T01:01:00Z',
+      },
+    ]);
+    handleReadReceiptQueuedMessage(
+      { db_id: 'queued', thread_db_id: 'thread' },
+      client
+    );
+    expect(
+      client.getQueryData(['email', 'read-receipt', 'queued'])
+    ).toBeUndefined();
+    expect(client.getQueryData<ThreadReadReceipts>(key)?.receipts).toHaveLength(
+      1
+    );
+    client.clear();
+  });
+
+  it('does not regress an official receipt on a reordered open event', () => {
+    const client = new QueryClient();
+    const key = emailKeys.threadReadReceipts('thread').queryKey;
+    const listKey = ['email', 'read-receipt-thread', 'thread'];
+    client.setQueryData(listKey, {
+      latest_sent_message_id: 'm',
+      open_count: 0,
+    });
+    handleReadReceiptOpenedEvent(
+      {
+        messageId: 'm',
+        threadId: 'thread',
+        openCount: 4,
+        lastOpenedAt: '2026-12-08T02:00:00Z',
+      },
+      client
+    );
+    handleReadReceiptOpenedEvent(
+      {
+        messageId: 'm',
+        threadId: 'thread',
+        openCount: 1,
+        lastOpenedAt: '2026-12-08T01:00:00Z',
+      },
+      client
+    );
+    expect(
+      client.getQueryData<ThreadReadReceipts>(key)?.receipts[0]
+    ).toMatchObject({
+      open_count: 4,
+      last_opened_at: '2026-12-08T02:00:00Z',
+    });
+    for (const receiptKey of [listKey, ['email', 'read-receipt', 'm']]) {
+      expect(client.getQueryData(receiptKey)).toMatchObject({
+        open_count: 4,
+        last_opened_at: '2026-12-08T02:00:00Z',
+      });
+    }
+    client.clear();
+  });
+
+  it('delivery patches invalidate the Sent list without a mounted conversation', async () => {
+    const client = new QueryClient();
+    const listKey = ['email', 'read-receipt-thread', 'thread'];
+    const otherKey = ['email', 'read-receipt-thread', 'other'];
+    const officialKey = emailKeys.threadReadReceipts('thread').queryKey;
+    client.setQueryData(listKey, {
+      latest_sent_message_id: 'old',
+      is_opened: true,
+    });
+    client.setQueryData(otherKey, { latest_sent_message_id: 'other' });
+    client.setQueryData(officialKey, { receipts: [] });
+    await invalidateReadReceiptThreads(client, ['thread']);
+    expect(client.getQueryState(listKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(officialKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(otherKey)?.isInvalidated).toBe(false);
+    await invalidateReadReceiptThreads(client);
+    expect(client.getQueryState(otherKey)?.isInvalidated).toBe(true);
+    client.clear();
   });
 });

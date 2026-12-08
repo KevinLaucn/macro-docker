@@ -1,37 +1,22 @@
-//! Send-side read-receipt (open tracking) preparation and pixel injection.
+//! Strip historical pixels before the official delivery materializer adds its pixel.
 
 use anyhow::Context;
-use sqlx::PgPool;
-use uuid::Uuid;
 
 use email_types::service::message::MessageToSend;
 
-/// Embed a read-receipt tracking pixel in the outgoing HTML when the sending
-/// inbox has read receipts enabled.
-///
-/// Existing Macro tracking pixels are stripped first so replies never resend
-/// or retrigger pixels from quoted sent messages. Tracking is deliberately
-/// best-effort: a tracking failure must never block delivery of the email.
-#[tracing::instrument(skip(db, message_to_send), fields(message_db_id = ?message_to_send.db_id))]
-pub async fn attach_open_tracking_pixel(db: &PgPool, message_to_send: &mut MessageToSend) {
-    let _ = try_attach_open_tracking_pixel(db, message_to_send)
-        .await
-        .inspect_err(|error| {
-            tracing::warn!(
-                ?error,
-                message_db_id = ?message_to_send.db_id,
-                "Failed to attach open tracking pixel; sending without read receipt tracking"
-            );
-        });
+/// Compatibility cleanup only. New tracking is owned by `ReadReceiptService`.
+#[tracing::instrument(skip(message_to_send))]
+pub fn strip_quoted_tracking_pixels(message_to_send: &mut MessageToSend) {
+    let _ = try_strip_quoted_tracking_pixels(message_to_send).inspect_err(|error| {
+        tracing::warn!(
+            ?error,
+            message_db_id = ?message_to_send.db_id,
+            "Failed to strip historical tracking pixels"
+        );
+    });
 }
 
-async fn try_attach_open_tracking_pixel(
-    db: &PgPool,
-    message_to_send: &mut MessageToSend,
-) -> anyhow::Result<()> {
-    let Some(db_id) = message_to_send.db_id else {
-        return Ok(());
-    };
+fn try_strip_quoted_tracking_pixels(message_to_send: &mut MessageToSend) -> anyhow::Result<()> {
     let Some(html) = message_to_send.body_html.as_deref() else {
         return Ok(());
     };
@@ -53,45 +38,6 @@ async fn try_attach_open_tracking_pixel(
     let mut new_html = email_utils::read_receipts::strip_open_tracking_pixels(html, &internal_url);
     if public_url != internal_url {
         new_html = email_utils::read_receipts::strip_open_tracking_pixels(&new_html, &public_url);
-    }
-
-    let link_enabled =
-        email_db_client::read_receipts::fetch_read_receipts_enabled(db, message_to_send.link_id)
-            .await
-            .context("unable to fetch read receipt settings")?;
-
-    let global_enabled = if link_enabled {
-        if let Ok(Some(link)) =
-            email_db_client::links::get::fetch_link_by_id(db, message_to_send.link_id).await
-        {
-            email_db_client::read_receipts::fetch_global_extension_settings(
-                db,
-                link.macro_id.as_ref(),
-            )
-            .await
-            .map(|s| s.email_open_tracking_enabled)
-            .unwrap_or(true)
-        } else {
-            true
-        }
-    } else {
-        false
-    };
-
-    if global_enabled && link_enabled {
-        let token = Uuid::new_v4();
-        email_db_client::read_receipts::set_message_open_tracking_token(
-            db,
-            db_id,
-            message_to_send.link_id,
-            token,
-        )
-        .await
-        .context("unable to persist open tracking token")?;
-
-        let pixel_url =
-            email_utils::read_receipts::open_tracking_pixel_url(&public_url, &token.to_string());
-        new_html = email_utils::read_receipts::inject_open_tracking_pixel(&new_html, &pixel_url);
     }
 
     message_to_send.body_html = Some(new_html);

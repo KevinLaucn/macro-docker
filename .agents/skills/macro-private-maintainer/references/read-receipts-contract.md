@@ -1,57 +1,46 @@
-# Read receipts: mandatory merge contract
+# Official read receipts: mandatory merge contract
 
-Owner: `READ-RECEIPTS-001`. Load this reference when changing tracking, send/reply,
-email rendering, thread queries/mappers, GraphQL cache, or websocket dispatch.
-During upstream sync, load it whenever its registered dependency paths overlap.
+Owner: `READ-RECEIPTS-001`. Load for tracking, send/reply, email rendering,
+thread data, receipt queries, websocket dispatch and self-host routes.
 
-During temporary dual tracking, run legacy quoted-pixel cleanup/injection before
-official `tracked_html`. Legacy cleanup removes `/opens/` as well as `/t/o/`;
-running it after official injection silently deletes the current official pixel.
-Retire the legacy injection after official tracking passes production acceptance.
+The upstream `ReadReceiptService` is the only tracking writer. New sends carry
+one `/opens/` pixel; `/t/o/` injection, recording and requests are retired.
+The fork package owns only quoted-pixel cleanup, live UI notifications,
+Sent-list batch projections, a shared official badge and historical backfill.
 
-Verify the entire runtime chain:
+Verify this chain:
 
-`HTTP queue acceptance → handleReadReceiptQueuedMessage → invalidate receipt caches
-→ authoritative delivered message refresh (is_sent=true, is_draft=false)
-→ ReadReceiptStatus / ThreadReadReceiptStatus → recipient pixel request
-→ email_read_receipt_opened → matching message + thread caches → double check`.
+`queue acceptance → receipt invalidation → authoritative delivered message
+→ receipt refresh → official badge (expanded and collapsed) → /opens/ request
+→ official record_open counted=true → websocket → official thread snapshot
+and matching Sent-list status`.
 
-The send-completion PRIVATE-HOOK runs inside the real mutation's successful
-completion, before optional analytics or Soup refresh, and only invalidates receipt
-queries. The send API acknowledges an undo-window queue entry, not provider delivery.
-Queued, cancelled, failed and scheduled drafts must never create a local sent
-confirmation or override authoritative delivery flags. An opened previous reply must not make the
-new reply appear opened. An open event received before the send response must
-survive completion. Never rely on a full-page refresh or only test a helper.
-Show a message check only when its refreshed state explicitly says `is_sent=true`
-and is not a draft; neither an HTTP success, pixel event nor inferred sender
-identity proves delivery. Preserve upstream delivery refresh and receipt polling.
-For the legacy `/t/o/` pixel, respect the upstream recipient-ownership decision:
-strip before rendering whenever `showReadReceiptPixel` is false or unknown,
-including self-CC, aliases and copies in another owned inbox with `is_sent=false`.
-An authorized recipient copy must retain its pixel. Strip legacy pixels from all
-quoted reply/forward bodies, regardless of their `is_sent` flag.
+Never infer delivery from HTTP success, sender identity or an open event.
+Queued, failed, cancelled, scheduled and draft messages show no sent receipt.
+An older reply's open must not mark a newer reply opened. An early open must
+survive queue completion and a stale in-flight snapshot. Missed events have
+a polling fallback; a full-page refresh must not be required.
 
-`paths` must watch callers, REST/GraphQL schemas and mappers, thread refresh,
-GraphQL cache, connection transport, gateway and deployment configuration.
-`owned_paths` grants exact integration files only. Preserve upstream draft/thread
-refresh behavior; if it changes, adapt and test the seam rather than adding an
-unregistered workaround in core.
+Strip both historical pixel formats from quoted reply/forward HTML before
+official injection. Never run cleanup after injection. Sender copies, self-CC,
+aliases, shared-only and unknown inbox ownership must not load our pixels.
+Only an authorized recipient copy may retain its current official pixel.
 
+The restartable `packages/fork/read-receipts/migrate.py` copies historical
+facts into the official table after legacy writers stop. It preserves tokens,
+uses maximum count (not a sum), earliest first-open and latest last-open,
+excludes drafts/unsent messages, and commits bounded pages with timeouts.
+Do not drop old columns during cutover. Production backfill needs explicit
+production authorization; coding authorization alone does not grant it.
+
+Watch upstream service/repository, delivery materializers, frontend query keys,
+delivery refresh, mapper/schema, renderer, websocket and deployment routes.
 Run `just fork-gate` and `bun run --cwd packages/fork/read-receipts test`.
-The unified local gate executes this contract suite itself; printing required
-test group names is not sufficient enforcement.
-The `fork-read-receipts` project must include the real upstream send mutation
-regression and email body renderer integration tests. Hook presence alone is
-insufficient. Test queued responses without false checks, cancelled/failed
-undelivered states, delivery refresh without remount, early-open preservation,
-sender/unknown pixel blocking and allowed recipient pixels. Removing the
-send-completion call must fail the receipt-query invalidation assertion.
+Receipt regressions must exercise real query-cache state, delivery gates,
+reordered events, mapper/renderer/composer integration and idempotent backfill.
 
-Browser acceptance on an authorized test mailbox: reply queues without a sent
-check → provider delivery and refresh show the check without reload;
-recipient opens → double check and Sent envelope update; send another
-reply → its status starts unopened. Viewing Sent, rendering historical bodies,
-and reply/forward preparation must never request our own tracking pixels.
-Do not send test email to a real recipient without explicit authorization.
-Report browser verification as blocked when no authorized mailbox is available.
+Browser acceptance: confirm delivery shows Not opened without reload; a counted
+open changes the same badge in expanded/collapsed rows and the Sent-list
+envelope. A new reply starts unopened. Viewing Sent or preparing replies must
+never request our pixels. Do not send real test email without an authorized
+mailbox; report real-mail acceptance as blocked if one is unavailable.
