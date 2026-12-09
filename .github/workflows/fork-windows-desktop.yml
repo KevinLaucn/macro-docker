@@ -77,7 +77,7 @@ jobs:
           if [ -n "${INPUT_TAG:-}" ]; then
             tag="$INPUT_TAG"
           else
-            tag="v$(date -u +%Y.%-m.%-d).${GITHUB_RUN_NUMBER}-win"
+            tag="v$(date -u +%Y.%-m.%-d).${GITHUB_RUN_NUMBER}"
           fi
           safe_tag=$(printf '%s' "$tag" | sed 's#[/\\:*?"<>|]#-#g' | tr -d '\r\n')
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
