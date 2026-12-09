@@ -138,23 +138,14 @@ jobs:
           cp apps/web/tauri/desktop-release.json windows-input/desktop-release.json
           printf '%s\n' "$version" > windows-input/version
 
-          # Generate Tauri release config with auto-updater completely disabled and isolated.
-          jq -n \
-            --arg version "$version" \
-            --argjson nativeBuild "$native_build" \
-            '{
-              version: $version,
-              build: { beforeBuildCommand: "" },
-              bundle: {
-                externalBin: ["binaries/macrod"],
-                createUpdaterArtifacts: false
-              },
-              plugins: {
-                "desktop-update": { enabled: false },
-                "macro-bundle-updater": { nativeBuild: $nativeBuild },
-                updater: { pubkey: "", endpoints: [] }
-              }
-            }' > windows-input/tauri.release.json
+          # Generate Tauri release config via the official script, then disable auto-updater for self-hosted builds.
+          bun apps/web/scripts/desktop-release.mjs tauri-config windows-input/tauri.release.raw.json
+          jq '
+            .bundle.createUpdaterArtifacts = false |
+            .plugins["desktop-update"].enabled = false |
+            .plugins.updater = { pubkey: "", endpoints: [] }
+          ' windows-input/tauri.release.raw.json > windows-input/tauri.release.json
+          rm -f windows-input/tauri.release.raw.json
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -427,7 +418,7 @@ jobs:
           name: windows-installer-${{ needs.build-windows-frontend.outputs.safe_tag }}
           path: artifacts
 
-      - name: Create GitHub Release
+      - name: Publish or attach to GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -441,11 +432,27 @@ jobs:
             echo "Expected one NSIS installer, found ${#setup_exes[@]}" >&2
             exit 1
           fi
-          gh release create "$TAG" \
-            "${setup_exes[0]}" \
-            artifacts/macro-windows-SHA256SUMS \
-            artifacts/windows-x86_64.release.json \
-            --target "$GITHUB_SHA" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Macro Windows $TAG (Self-Hosted)" \
-            --notes "Self-hosted Windows desktop build ($VERSION) configured for https://app.example.com with official auto-updater isolated."
+
+          assets=(
+            "${setup_exes[0]}"
+            artifacts/macro-windows-SHA256SUMS
+            artifacts/windows-x86_64.release.json
+          )
+
+          existing_tag=""
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            existing_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+              --jq "[.[] | select(.draft == false and .target_commitish == \"$GITHUB_SHA\" and (.tag_name | endswith(\"-win\") | not))][0].tag_name // \"\"" \
+              2>/dev/null || true)
+          fi
+
+          if [ -n "$existing_tag" ]; then
+            echo "Attaching Windows installer to existing release $existing_tag"
+            gh release upload "$existing_tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" \
+              --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Macro Windows $TAG (Self-Hosted)" \
+              --notes "Self-hosted Windows desktop build ($VERSION) configured for https://app.example.com with official auto-updater isolated."
+          fi
