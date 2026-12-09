@@ -100,8 +100,8 @@ jobs:
         name: Build self-hosted frontend bundle
         shell: bash
         env:
-          MACRO_WEB_ORIGIN: 'https://app.example.com'
-          VITE_LOCAL_BACKEND_ORIGIN: 'https://app.example.com'
+          MACRO_WEB_ORIGIN: ${{ secrets.SELFHOST_ORIGIN || 'https://macro.example.com' }}
+          VITE_LOCAL_BACKEND_ORIGIN: ${{ secrets.SELFHOST_ORIGIN || 'https://macro.example.com' }}
           VITE_LOCAL_SERVERS: 'ALL'
           MACRO_TAURI_APP_ENV: 'production'
           MODE: 'production'
@@ -126,8 +126,8 @@ jobs:
           )
 
           # Verify self-hosted origin was inlined into the production bundle.
-          if ! grep -rqF "https://app.example.com" apps/web/dist; then
-            echo "Expected https://app.example.com to be inlined into apps/web/dist" >&2
+          if ! grep -rqF "$MACRO_WEB_ORIGIN" apps/web/dist; then
+            echo "Expected $MACRO_WEB_ORIGIN to be inlined into apps/web/dist" >&2
             exit 1
           fi
 
@@ -169,9 +169,9 @@ jobs:
     timeout-minutes: 120
     env:
       TAURI_CLI_VERSION: '2.11.4'
-      MACRO_WEB_ORIGIN: 'https://app.example.com'
+      MACRO_WEB_ORIGIN: ${{ secrets.SELFHOST_ORIGIN || 'https://macro.example.com' }}
       MACRO_TAURI_APP_ENV: 'production'
-      MACRO_BUNDLE_UPDATE_BASE_URL: 'https://app.example.com/auth/'
+      MACRO_BUNDLE_UPDATE_BASE_URL: ${{ format('{0}/auth/', secrets.SELFHOST_ORIGIN || 'https://macro.example.com') }}
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v4
@@ -454,5 +454,5 @@ jobs:
               --target "$GITHUB_SHA" \
               --repo "$GITHUB_REPOSITORY" \
               --title "Macro Windows $TAG (Self-Hosted)" \
-              --notes "Self-hosted Windows desktop build ($VERSION) configured for https://app.example.com with official auto-updater isolated."
+              --notes "Self-hosted Windows desktop build ($VERSION) with official auto-updater isolated."
           fi

@@ -967,10 +967,12 @@ export const emailClient = {
           result.upload_url.includes('127.0.0.1:4566'))
       ) {
         if (typeof window !== 'undefined' && window.location) {
+          const macroEnv = (
+            window as unknown as { __MACRO_ENV__?: { S3_PUBLIC_URL?: string } }
+          ).__MACRO_ENV__;
           const s3Domain =
-            window.location.hostname === 'app.example.com'
-              ? 'https://s3.example.com'
-              : `${window.location.protocol}//s3.${window.location.host}`;
+            macroEnv?.S3_PUBLIC_URL ||
+            `${window.location.protocol}//s3.${window.location.host}`;
           const normalized = result.upload_url.replace(
             /^https?:\/\/[^/]+(:4566)?/,
             s3Domain

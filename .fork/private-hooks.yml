@@ -805,9 +805,9 @@ hooks:
     customization: WINDOWS-DESKTOP-EXPERIMENT-001
     file: apps/web/tauri/src-tauri/src/lib.rs
     marker: "// PRIVATE-HOOK: windows_desktop:origin-forwarding"
-    expected: "match parsed_url.host_str() {"
+    expected: "    let web_host = url::Url::parse(AppEnvironment::current().web_origin())"
     context:
-      - "app.example.com"
+      - "AppEnvironment::current().web_origin()"
 
   - id: windows_desktop_self_host_build_mode
     customization: WINDOWS-DESKTOP-EXPERIMENT-001

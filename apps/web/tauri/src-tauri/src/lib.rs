@@ -161,7 +161,7 @@ static APP_LINK_HOSTS: &[&str] = &[
     "macro.com",
     "dev.macro.com",
     "staging.macro.com",
-    "app.example.com",
+    "macro.example.com",
 ];
 
 /// The navigation policy of every webview the app opens.
@@ -755,11 +755,19 @@ fn merge_header_callback<R: Runtime>(url: String, headers: &mut HeaderMap, handl
     // Origin for auth, so set it to our web origin unconditionally — independent of
     // whether cookie state is available.
     // PRIVATE-HOOK: windows_desktop:origin-forwarding
+    let web_host = url::Url::parse(AppEnvironment::current().web_origin())
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_string));
     match parsed_url.host_str() {
         Some("services.macro.com")
         | Some("services-dev.macro.com")
-        | Some("macroverse.workers.dev")
-        | Some("app.example.com") => {
+        | Some("macroverse.workers.dev") => {
+            headers.insert(
+                ORIGIN,
+                HeaderValue::from_static(AppEnvironment::current().web_origin()),
+            );
+        }
+        Some(host) if web_host.as_deref() == Some(host) => {
             headers.insert(
                 ORIGIN,
                 HeaderValue::from_static(AppEnvironment::current().web_origin()),

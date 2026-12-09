@@ -297,7 +297,7 @@
     <h2>5. Data Security &amp; Deletion</h2>
     <p>We apply encryption in transit and access controls to safeguard your data. You may revoke third-party OAuth access at any time or request account and data deletion by contacting us.</p>
     <h2>6. Contact Us</h2>
-    <p>If you have questions about this Privacy Policy, please contact us at <a href="mailto:admin@example.com">admin@example.com</a>. See also our <a href="/terms">Terms of Service</a>.</p>
+    <p>If you have questions about this Privacy Policy, please contact us at <a href="mailto:{$ADMIN_EMAIL:admin@example.com}">{$ADMIN_EMAIL:admin@example.com}</a>. See also our <a href="/terms">Terms of Service</a>.</p>
   </main>
 </body>
 </html>
@@ -339,7 +339,7 @@ HTML 200
     <h2>5. Disclaimer &amp; Limitation of Liability</h2>
     <p>The Services are provided on an "as is" and "as available" basis without warranties of any kind. To the maximum extent permitted by law, Macro shall not be liable for any indirect, incidental, or consequential damages arising from your use of the Services.</p>
     <h2>6. Termination &amp; Contact</h2>
-    <p>We may suspend or terminate access to the Services if these Terms are violated. You may stop using the Services or request account cancellation at any time by emailing <a href="mailto:admin@example.com">admin@example.com</a>.</p>
+    <p>We may suspend or terminate access to the Services if these Terms are violated. You may stop using the Services or request account cancellation at any time by emailing <a href="mailto:{$ADMIN_EMAIL:admin@example.com}">{$ADMIN_EMAIL:admin@example.com}</a>.</p>
   </main>
 </body>
 </html>
