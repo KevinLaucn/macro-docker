@@ -212,6 +212,7 @@ export function createEmailSendDispatcher(options: {
         attempt = await options.submit(claimed, controller.signal, context);
       }
       if (disposed) return;
+      const failed = attempt?.status === 'FAILED';
       const settled = await options.journal.settleSend(
         options.session,
         row.uuid,
@@ -219,6 +220,8 @@ export function createEmailSendDispatcher(options: {
         leaseGeneration,
         {
           attempt,
+          failed,
+          error: failed ? 'Delivery rejected by upstream provider' : undefined,
           nextAttemptAt: Date.now() + 5_000,
         }
       );
@@ -232,6 +235,14 @@ export function createEmailSendDispatcher(options: {
         error instanceof CombinedError
           ? error.graphQLErrors.map((entry) => entry.extensions.code)
           : [];
+      // PRIVATE-HOOK: windows_desktop:send-failure-diagnostic
+      if (codes.length > 0) {
+        console.error('Email send rejected by server', {
+          uuid: row.uuid,
+          codes,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
       const rejected = codes.some((code) =>
         [
           'INVALID',
@@ -251,6 +262,13 @@ export function createEmailSendDispatcher(options: {
           )
         ) ||
         (error instanceof CombinedError && error.response?.status === 401);
+      const rejectionReason =
+        error instanceof CombinedError
+          ? error.graphQLErrors
+              .map((entry) => entry.message.trim())
+              .filter(Boolean)
+              .join('; ')
+          : '';
       // No HTTP response and no timeout of ours: the request found no server.
       const unreachable =
         error instanceof CombinedError &&
@@ -296,7 +314,10 @@ export function createEmailSendDispatcher(options: {
           error: needsAuthentication
             ? 'Reconnect your email account, then check status to resume.'
             : rejected
-              ? 'Review this message before sending again.'
+              ? rejectionReason ||
+                (codes.length > 0
+                  ? `Rejected by server (${codes.join(', ')})`
+                  : 'Review this message before sending again.')
               : unreachable
                 ? 'Waiting for a connection.'
                 : 'Waiting to confirm server acceptance.',

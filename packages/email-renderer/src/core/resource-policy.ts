@@ -3,7 +3,7 @@ export interface ImagePolicy {
   remote: 'allow' | 'block';
   /** Proxy for img[src], matching native authenticated-image support.
    * CSS/background images retain direct URLs under the remote policy. */
-  proxyUrl?: string;
+  proxyUrl?: string | ((url: string) => string | undefined);
   /** HTTP(S) img[src] values starting with one of these are dropped before
    * proxying, so a host can withhold its own tracking pixels. */
   hiddenUrlPrefixes?: readonly string[];
@@ -39,6 +39,7 @@ export function imageUrl(
   if (policy.hiddenUrlPrefixes?.some((prefix) => direct.startsWith(prefix)))
     return;
   if (!policy.proxyUrl) return direct;
+  if (typeof policy.proxyUrl === 'function') return policy.proxyUrl(url) ?? url;
   if (!/^https?:\/\//i.test(policy.proxyUrl)) return;
   return `${policy.proxyUrl}${policy.proxyUrl.includes('?') ? '&' : '?'}url=${encodeURIComponent(url)}`;
 }

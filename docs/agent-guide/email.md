@@ -24,15 +24,18 @@ these, as a task opened from Search has none, and those exits step back instead.
 
 ## Thread motion
 
-Message cards animate their height when expanding or collapsing a message or
-its inline reply draft. Hidden messages unfold with the shared collapse
+Message cards animate their height when expanding or collapsing a message
+or its saved draft preview. Hidden messages unfold with the shared collapse
 transition. Check repeated toggles during motion: the card should continue from
 its visible height and settle to natural sizing, with no clipped editor or
 attachments. Resizing the viewport and enabling reduced motion should settle
 immediately, and so does the fold a send causes in the cards above the sent
 reply, so Reply... clicked right after Send lands; cards the send leaves open
-still move when the reader folds them later. Touch replies keep their existing
-drawer behavior.
+still move when the reader folds them later. Replies open in a separate dialog
+with From and To expanded by default. The desktop reply window is 28rem high,
+capped by the viewport. Self-hosted new messages use `DEFAULT_COMPOSE_SENDER`
+when that address is a linked inbox; existing drafts and replies retain their
+original sending inbox.
 
 An open thread keeps the layout it opened with: each message's default
 expansion is decided the first time the thread shows it (expanded if it was the
@@ -548,6 +551,13 @@ appears. Once a new compose's first save is confirmed, the URL carries its
 draft (`s0.email-compose.draft` for the first pane): reloading reopens it with
 its From, including after a From switch. The draft stays in the URL across
 further reloads, even while an offline edit is still queued.
+
+On self-hosted deployments, an unavailable local cache can block saving and
+discarding while its mutation queue is preserved. After repairing the deployed
+WASM pair, visit `/app/cache-recovery` to restart from fresh HTTP assets without
+clearing draft storage or sign-in data. Reopen and retry any device-only draft.
+Verify saving, reopening after reload, and deleting a disposable draft; checking
+WASM metadata alone does not verify the active worker recovered.
 
 Opening an attachment opens it in a split from its Drive copy (the chip shows a
 spinner until the split opens, and an image or PDF starts loading as soon as
@@ -1311,12 +1321,12 @@ The thread's **Share** dialog forwards it to people or channels at **Can edit**
 by default. Its access dropdown also offers **Can view**. The owner can see,
 change, and remove grants to channels they participate in, including a direct
 message created when they share with a person. Edit lets a recipient reply:
-they get Reply, Reply all, and the inline reply box, sending from an inbox of
+they get Reply, Reply all, and the reply dialog, sending from an inbox of
 their own (their primary unless they pick another in From), never the owner's.
 Forward stays with the owner, since it re-sends attachments held in the
 owner's inbox. The reply starts a thread in their inbox and threads under the original
 for every other participant through `In-Reply-To`/`References`; the owner's
-thread is untouched. View recipients read without a reply box, and only the
+thread is untouched. View recipients have read-only access, and only the
 owner keeps tags and side-panel edits. To verify, share a thread from one
 account at each level, open it from a second account under Shared, reply at
 edit, and check the reply arrives in the first account's conversation.
@@ -1351,35 +1361,16 @@ of the viewer's inboxes counts as someone else's, as it does in the composer.
 Send on a reply whose recipients were all removed sends nothing and shows
 "Please select at least one recipient" under To, opening the desktop reply's
 recipients, as the new-email composer does, until someone is added.
-Replies appear inline on desktop and in a full-screen composer on touch devices,
-including tablets. Reply, Reply all, and Forward use the same grouped header
-actions as new email: attach, schedule, and send. The schedule clock matches
-Attach's touch icon size. The Back control returns to the thread, saving a
-reply with content as its draft without asking (the new-email composer still
-offers Save Draft or Delete Draft); the reply's trash deletes it. Escape,
-Android Back, a swipe down and navigating away follow the same close flow,
-including Escape with a header button focused. Closing an empty reply discards
-its local/server draft, so no empty Draft card is left in the thread. Saving
-must finish before leaving; a failed local save keeps the composer open. The message list
-stays mounted underneath so closing a reply preserves its scroll position.
-On touch, a saved reply shows as a card at the end of the message it answers
-(which stays expanded), where desktop has its inline composer: a **Draft** row
-with its opening words on one line, and, for a draft Macro wrote, the
-**Drafted by Macro** footer with Rewrite. Tapping the row opens the draft in the
-composer; the trash at its right deletes the draft without opening it, the way
-the composer's trash does (no confirmation, no undo; a scheduled draft asks for
-its schedule to be cancelled first). Opening a thread never opens a draft by
-itself, on phones or tablets; after Back the card shows the saved text.
-For a thread shared at Edit, write a reply from the reader’s inbox, wait
-for it to appear in that inbox’s Drafts, then reload the shared thread.
-The reply composer reopens with the saved text.
-On desktop, a saved reply that reappears with its thread (opening it, stepping
-to it with j/k, the reading pane following the list) stays unfocused, so the
-next j moves on instead of typing into it; `r` or a click continues it.
-Escape in a desktop reply hands the keyboard back to the message it answers
-(the selected message, else that one): a reply with text stays open with its
-draft, an empty one closes and discards its draft, and a menu open in the
-reply (emoji search, mentions) takes the first Escape.
+Reply, Reply all, and Forward open a centered dialog in the desktop browser
+and app. Narrow windows use a full-screen composer. The editor keeps its
+recipient, attachment, signature, scheduling, and send controls. The desktop
+close button saves a nonempty reply and closes the dialog. The full-screen
+Back control offers Save Draft and Delete Draft. Closing with a save waits
+for local persistence. A failed local save keeps the editor open.
+A saved **Draft** preview appears under the message it answers. Open it to
+continue editing. Browsing a thread with a draft leaves the dialog closed.
+Undo Send reopens the original reply if its thread is current and no other
+reply is open. The message list stays mounted underneath.
 
 **Draft reply** (`enable-email-draft-reply`: on for everyone on a local stack;
 deployed dev and prod read the PostHog flag, so dev needs its dev condition)
@@ -1699,13 +1690,18 @@ open shadow root: Playwright text locators can reach them, but a card's ordinary
 
 With read receipts on for an inbox, which
 is the default (see [Settings](settings.md#email-read-receipts)), messages sent from that
-inbox show **Opened** or **Not opened** beside the date in the expanded
+inbox show **Opened** or **Not opened** beside the date in expanded and collapsed
 message header. The desktop tooltip and the expanded header details (tap the
 header caret on touch) give the count and first and last open times. Only
-people with access to the sending inbox see it, and the thread refreshes it
-about once a minute. Turning the setting off stops tracking new messages;
-statuses already recorded for that inbox stay visible while another of the
-viewer's inboxes has read receipts on, and every status hides once none does.
+people with access to the sending inbox see it. Confirmed delivery refreshes
+receipts without reloading; counted opens arrive over the connection websocket,
+with five-second polling as a fallback while the thread is open. Queue acceptance
+does not display a sent receipt. Turning the setting off stops tracking new messages.
+As upstream does, the thread hides receipt statuses when none of the viewer's
+inboxes has read receipts enabled.
+Historical legacy receipts can be copied using the
+[receipt backfill](../../packages/fork/read-receipts/README.md); old pixel requests
+are intentionally retired and do not produce future opens.
 A recipient who reads their own copy in Macro counts as
 an open; the reader loads the pixel only on copies in an inbox the viewer owns
 or is a delegate of that were not sent from one of the viewer's addresses or
@@ -2228,8 +2224,8 @@ gives the full send time, with secondary **View message** on the left and primar
 **Undo** on the right in their own row below it; a rescheduled email shows
 **Email rescheduled** with **View message**. Undo cancels the captured draft in
 the captured inbox and restores its editable body, envelope, and attachments; it must
-not overwrite a newer reply. View message opens the scheduled thread, or scrolls an
-inline reply back into view. The notice and its Undo stay while the thread opens
+not overwrite a newer reply. View message opens the scheduled thread or
+brings the mounted editor into view. The notice and its Undo stay while the thread opens
 after the schedule, on a phone too: the composer there starts from the schedule
 just made, even when its first read of the draft predates it, and raises no
 **Email scheduled for … Cancel the schedule to edit.** alert, which is for a
@@ -2432,3 +2428,11 @@ Opening a row clears its unread state immediately; direct details mark read when
 ready. See [reading items](notifications.md#reading-items) for failure, keyboard,
 mobile, and email inbox checks.
 
+## Fork email translation
+
+In an open email thread, press **Q** to translate the thread or switch between
+the original and saved translation. The shortcut belongs to the active thread
+scope and must not run while typing in an input or editor. Holding Q must not
+repeatedly toggle the translation. The thread translation control shows only
+its icon; its tooltip retains the current action and Q shortcut, and its
+accessible name follows loading, retry, original and translated states.

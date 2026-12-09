@@ -36,6 +36,7 @@ import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { createSplitAutofocus } from '@components/app/split-layout/utils/createSplitAutofocus';
 import { toast } from '@core/component/Toast/Toast';
 import { useAddInboxFlow } from '@core/email-link';
+import { createHotkeyGroup, registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createScrollTopFade } from '@core/util/createScrollTopFade';
@@ -48,6 +49,10 @@ import {
   ListLayoutProvider,
   type WithNotification,
 } from '@entity';
+import {
+  createEmailListTranslationHotkey,
+  useEmailListTranslationContext,
+} from '@macro/email-translation';
 import BellIcon from '@icon/system/regular/bell-simple.svg';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
@@ -178,6 +183,7 @@ export function EmailList(props: EmailListProps) {
   const showsPreviousRows = () => source.showsPreviousRows?.() ?? false;
   usePending('email.list.search_results', showsPreviousRows);
   const panel = useSplitPanelOrThrow();
+  const translation = useEmailListTranslationContext();
   const notificationSource = useGlobalNotificationSource();
 
   function openEntity(
@@ -326,6 +332,39 @@ export function EmailList(props: EmailListProps) {
 
   const rows = source.items;
   const scrollAnchor = createScrollAnchor({ scroller: viewport, rows });
+
+  // PRIVATE-HOOK: email_translation:email-list-keyboard
+  const translationHotkey = createEmailListTranslationHotkey({
+    currentView: () => 'mail',
+    emailItems: translation.items,
+  });
+  const translationHotkeyGroup = createHotkeyGroup();
+  registerHotkey({
+    hotkey: 'q',
+    scopeId: panel.splitHotkeyScope,
+    hotkeyToken: ((TOKENS.email as any).translateList ??
+      'email.translateList') as any,
+    description: 'Translate email list',
+    condition: translationHotkey.condition,
+    keyDownHandler: translationHotkey.keyDownHandler,
+  }).withGroup(translationHotkeyGroup);
+  onCleanup(() => translationHotkeyGroup.dispose());
+
+  createEffect(() => {
+    translation.setItems(
+      rows().flatMap((row) =>
+        row.kind === 'entity' && row.entity.type === 'email'
+          ? [
+              {
+                id: row.entity.id,
+                name: row.entity.name,
+                snippet: row.entity.snippet,
+              },
+            ]
+          : []
+      )
+    );
+  });
 
   const swipeRowsByEntityId = createMemo(() => {
     const entities = new Map<string, EmailActionRow>();

@@ -1,5 +1,6 @@
 import type { ReplyType } from '@app/features/email-compose/core/reply-type';
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
+import { createEmailThreadTranslationHandler } from '@macro/email-translation';
 import { createCallback } from '@solid-primitives/rootless';
 import { debounce } from '@solid-primitives/scheduled';
 import {
@@ -57,7 +58,7 @@ const SPACE_CONTROL_SELECTOR =
   'button, summary, select, input, textarea, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="option"], [role="combobox"], [role="listbox"], [role="slider"], [role^="menuitem"]';
 
 export function createThreadNavigation(
-  props: { threadId: Accessor<string> },
+  props: { title?: string; threadId: Accessor<string> },
   context: EmailThreadState,
   threadContext: EmailThreadContext,
   host: EmailThreadHost = {}
@@ -292,15 +293,12 @@ export function createThreadNavigation(
   });
 
   let markdownDomRef!: HTMLDivElement;
-  // The newest open bottom reply: an older card keeps its reply after new mail
-  // arrives. Without one, the last card's composer.
-  const composerIndex = (messages: EmailMessage[]) => {
-    for (let index = messages.length - 1; index >= 0; index--) {
-      const id = messages[index]?.db_id;
-      if (id && context.messages.bottomReplyOpenOn(id)) return index;
-    }
-    return markdownDomRef ? messages.length - 1 : undefined;
-  };
+  // Reply dialogs own their keyboard focus outside the message list. Only a
+  // standalone draft composer contributes an in-list navigation stop.
+  const composerIndex = (messages: EmailMessage[]) =>
+    !context.mobileReplyComposer.open() && markdownDomRef
+      ? messages.length - 1
+      : undefined;
   const composerEditor = () => {
     const messages = context.messages.list();
     const list = context.messagesListRef();
@@ -514,7 +512,6 @@ export function createThreadNavigation(
 
     return {
       message,
-      isLastMessage: messages.at(-1)?.db_id === message.db_id,
     };
   };
 
@@ -544,10 +541,8 @@ export function createThreadNavigation(
 
     return openEmailReplyComposerForMessage({
       ctx: context,
-      isTouch: threadContext.isTouch(),
       message: target.message,
       replyType,
-      isLastMessage: target.isLastMessage,
     });
   };
 
@@ -608,10 +603,8 @@ export function createThreadNavigation(
 
       return openEmailReplyComposerForMessage({
         ctx: context,
-        isTouch: threadContext.isTouch(),
         message: target.message,
         replyType: 'reply-all',
-        isLastMessage: target.isLastMessage,
       });
     }
 
@@ -646,17 +639,6 @@ export function createThreadNavigation(
         return true;
       }
       return false;
-    }
-
-    // If there's an active reply, just clear it (don't collapse the message)
-    if (
-      context.messages.sameMessage(
-        context.messages.replyingToMessageId(),
-        focusedId
-      )
-    ) {
-      context.messages.setReplyingToMessageId(undefined);
-      return true;
     }
 
     const target = getHotkeyTarget();
@@ -711,6 +693,12 @@ export function createThreadNavigation(
     host.registerKeyboard?.({
       replyToFocusedMessage: () => openHotkeyTarget('reply'),
       forwardFocusedMessage: () => openHotkeyTarget('forward'),
+      // PRIVATE-HOOK: email_translation:thread-keyboard
+      translateThread: createEmailThreadTranslationHandler({
+        threadId: props.threadId,
+        title: props.title,
+        messages: () => context.messages.unfiltered(),
+      }),
       canActOnSender: context.canActOnSender,
       blockSender: context.blockSender,
       markDone,

@@ -34,6 +34,9 @@ pub(crate) struct PoolLimits {
     pub(crate) max_connections: u32,
     /// How long a caller waits for a connection before its query fails.
     pub(crate) acquire_timeout: Duration,
+    /// How long an idle connection stays open before sqlx reaps it; `None`
+    /// keeps sqlx's default.
+    pub(crate) idle_timeout: Option<Duration>,
 }
 
 /// Postgres shows this on each of the service's sessions, so a database's
@@ -42,6 +45,11 @@ const APPLICATION_NAME: &str = "document_storage_service";
 
 /// sqlx's default, written out.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Self-hosted (`Environment::Local`) primary and readonly pools share one
+/// Postgres; reap burst connections after 30s so sqlx's FIFO queue does not
+/// keep dozens of idle backend processes alive on light periodic traffic.
+const LOCAL_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(crate) fn connect_options(database_url: &str) -> Result<PgConnectOptions, sqlx::Error> {
     Ok(PgConnectOptions::from_str(database_url)?.application_name(APPLICATION_NAME))
@@ -63,10 +71,16 @@ pub(crate) fn primary_limits(environment: Environment) -> PoolLimits {
         Environment::Local => (1, 50),
     };
 
+    let idle_timeout = match environment {
+        Environment::Local => Some(LOCAL_IDLE_TIMEOUT),
+        Environment::Production | Environment::Develop => None,
+    };
+
     PoolLimits {
         min_connections,
         max_connections,
         acquire_timeout: ACQUIRE_TIMEOUT,
+        idle_timeout,
     }
 }
 
@@ -81,10 +95,16 @@ pub(crate) fn readonly_limits(environment: Environment) -> PoolLimits {
         Environment::Local => (1, 50),
     };
 
+    let idle_timeout = match environment {
+        Environment::Local => Some(LOCAL_IDLE_TIMEOUT),
+        Environment::Production | Environment::Develop => None,
+    };
+
     PoolLimits {
         min_connections,
         max_connections,
         acquire_timeout: ACQUIRE_TIMEOUT,
+        idle_timeout,
     }
 }
 
@@ -107,6 +127,7 @@ pub(crate) fn sync_stream_limits(environment: Environment) -> PoolLimits {
         min_connections: 0,
         max_connections,
         acquire_timeout: ACQUIRE_TIMEOUT,
+        idle_timeout: None,
     }
 }
 

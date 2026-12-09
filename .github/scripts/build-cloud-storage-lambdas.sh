@@ -29,9 +29,6 @@ LAMBDAS_ENV="${LAMBDAS[*]}" nix develop .# -c bash -lc '
       | jq -r --arg bin "$lambda" '"'"'.packages[] | select(any(.targets[]; .name == $bin and (.kind | index("bin")))) | .manifest_path | rtrimstr("/Cargo.toml")'"'"')
     just "${dir#"$PWD"/}/build"
     test -f "target/lambda/$lambda/bootstrap.zip"
-    if [[ "$lambda" == "call_recording_preview_handler" ]]; then
-      test -f "target/lambda/$lambda/ffmpeg-layer.zip"
-    fi
     echo "::endgroup::"
   done
 '

@@ -1,0 +1,458 @@
+name: Fork Windows Desktop Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Release version tag (e.g. v2026.12.7.1 or v2.5.0; leave empty to auto-generate)'
+        required: false
+        default: ''
+        type: string
+      publish_release:
+        description: 'Publish NSIS installer and checksums to GitHub Releases'
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-frontend:
+    name: Build Windows frontend (self-hosted)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.metadata.outputs.tag }}
+      safe_tag: ${{ steps.metadata.outputs.safe_tag }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: 'false'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.10
+
+      - name: Setup Rust (wasm32)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install just
+        uses: extractions/setup-just@v2
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-fork-win-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-fork-win-bun-
+
+      - name: Cache wasm Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: fork-win-cache-wasm
+          workspaces: |
+            . -> target/cache-wasm
+
+      - id: metadata
+        name: Derive artifact metadata
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.version_tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG:-}" ]; then
+            tag="$INPUT_TAG"
+          else
+            tag="v$(date -u +%Y.%-m.%-d).${GITHUB_RUN_NUMBER}"
+          fi
+          safe_tag=$(printf '%s' "$tag" | sed 's#[/\\:*?"<>|]#-#g' | tr -d '\r\n')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "safe_tag=$safe_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare desktop release identity (updater isolated)
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.metadata.outputs.tag }}
+        run: |
+          set -euo pipefail
+          bun apps/web/scripts/desktop-release.mjs prepare "$RELEASE_TAG"
+          # Isolate from official macro.com auto-updater so self-hosted clients are never overwritten.
+          tmp=$(mktemp)
+          jq '.enabled = false | .endpoint = "" | .publicKey = ""' \
+            apps/web/tauri/desktop-release.json > "$tmp"
+          mv "$tmp" apps/web/tauri/desktop-release.json
+
+      - id: build
+        name: Build self-hosted frontend bundle
+        shell: bash
+        env:
+          MACRO_WEB_ORIGIN: ${{ secrets.SELFHOST_ORIGIN || 'https://macro.example.com' }}
+          VITE_LOCAL_BACKEND_ORIGIN: ${{ secrets.SELFHOST_ORIGIN || 'https://macro.example.com' }}
+          VITE_LOCAL_SERVERS: 'ALL'
+          MACRO_TAURI_APP_ENV: 'production'
+          MODE: 'production'
+          NODE_ENV: 'production'
+        run: |
+          set -euo pipefail
+
+          version=$(jq -er '.version' apps/web/tauri/desktop-release.json)
+          native_build=$(jq -er '.nativeBuild' apps/web/tauri/desktop-release.json)
+          bundle_build=$(jq -er '.bundleBuild' apps/web/tauri/desktop-release.json)
+          git_sha=$(jq -er '.gitSha // ""' apps/web/tauri/desktop-release.json)
+          short_sha=$(git rev-parse --short HEAD)
+
+          bun install --frozen-lockfile
+          printf production > apps/web/tauri/src-tauri/.macro-tauri-env
+          (
+            cd apps/web
+            bun run dev:prepare
+            bun ../../node_modules/vite/bin/vite.js build -c vite.config.ts
+            printf "%s+%s\n" "$version" "$short_sha" > dist/semver.txt
+            GIT_SHA="$git_sha" BUNDLE_BUILD_NUMBER="$bundle_build" MIN_NATIVE_BUILD=0 bun scripts/write-bundle-manifest.mjs
+          )
+
+          # Verify self-hosted origin was inlined into the production bundle.
+          if ! grep -rqF "$MACRO_WEB_ORIGIN" apps/web/dist; then
+            echo "Expected $MACRO_WEB_ORIGIN to be inlined into apps/web/dist" >&2
+            exit 1
+          fi
+
+          rm -rf windows-input
+          mkdir -p windows-input
+          cp -R apps/web/dist windows-input/dist
+          rm -rf windows-input/dist/web-hosted
+          cp apps/web/tauri/desktop-release.json windows-input/desktop-release.json
+          printf '%s\n' "$version" > windows-input/version
+
+          # Generate Tauri release config via the official script, then disable auto-updater for self-hosted builds.
+          bun apps/web/scripts/desktop-release.mjs tauri-config windows-input/tauri.release.raw.json
+          jq '
+            .bundle.createUpdaterArtifacts = false |
+            .plugins["desktop-update"].enabled = false |
+            .plugins.updater = { pubkey: "", endpoints: [] }
+          ' windows-input/tauri.release.raw.json > windows-input/tauri.release.json
+          rm -f windows-input/tauri.release.raw.json
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Upload windows-frontend-${{ steps.metadata.outputs.safe_tag }} artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-frontend-${{ steps.metadata.outputs.safe_tag }}
+          path: windows-input
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Teardown Nix
+        if: always()
+        uses: ./.github/actions/teardown-nix
+
+  build-windows:
+    needs:
+      - build-windows-frontend
+    name: Build Windows installer (MSVC)
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      TAURI_CLI_VERSION: '2.11.4'
+      MACRO_WEB_ORIGIN: ${{ secrets.SELFHOST_ORIGIN || 'https://macro.example.com' }}
+      MACRO_TAURI_APP_ENV: 'production'
+      MACRO_BUNDLE_UPDATE_BASE_URL: ${{ format('{0}/auth/', secrets.SELFHOST_ORIGIN || 'https://macro.example.com') }}
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: 'false'
+
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          sccache: 'false'
+          rust-cache: 'false'
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            apps/web/tauri/src-tauri -> apps/web/tauri/target
+
+      - name: Download frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-frontend-${{ needs.build-windows-frontend.outputs.safe_tag }}
+          path: windows-input
+
+      - name: Configure unsigned build (skip Azure Artifact Signing)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $config = Join-Path $env:RUNNER_TEMP 'tauri.signing.json'
+          '{}' | Set-Content -Path $config
+          "TAURI_SIGNING_CONFIG=$config" | Add-Content -Path $env:GITHUB_ENV
+
+      - name: Build bundled macrod sidecar
+        shell: bash
+        env:
+          TARGET: x86_64-pc-windows-msvc
+        run: |
+          set -euo pipefail
+          export SQLX_OFFLINE=true
+          export RUSTFLAGS="-C target-feature=+crt-static"
+          export AWS_LC_SYS_PREBUILT_NASM=1
+
+          rustup target add "$TARGET"
+
+          if ! command -v cmake >/dev/null 2>&1; then
+            choco install cmake --installargs 'ADD_CMAKE_TO_PATH=System' --no-progress -y
+            export PATH="/c/Program Files/CMake/bin:$PATH"
+          fi
+
+          cargo build --release --package macrod --target "$TARGET"
+
+      - name: Build Macro.exe and NSIS installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=x86_64-pc-windows-msvc
+          app=apps/web/tauri/src-tauri
+          export SQLX_OFFLINE=true
+
+          rm -rf apps/web/dist
+          cp -R windows-input/dist apps/web/dist
+          cp windows-input/desktop-release.json apps/web/tauri/desktop-release.json
+          printf production > "$app/.macro-tauri-env"
+
+          mkdir -p "$app/binaries"
+          cp "target/$target/release/macrod.exe" "$app/binaries/macrod-$target.exe"
+
+          cargo install tauri-cli --version "=$TAURI_CLI_VERSION" --locked --root "$RUNNER_TEMP/tauri-cli"
+          PATH="$(cygpath -u "$RUNNER_TEMP")/tauri-cli/bin:$PATH"
+          export PATH
+
+          configs=(
+            --config "$(cygpath -w "$PWD/windows-input/tauri.release.json")"
+            --config "$TAURI_SIGNING_CONFIG"
+          )
+
+          (
+            cd "$app"
+            cargo tauri build --verbose --no-bundle "${configs[@]}"
+            attempts=3
+            for attempt in $(seq "$attempts"); do
+              if cargo tauri bundle --verbose --bundles nsis "${configs[@]}"; then
+                break
+              fi
+              if [ "$attempt" -eq "$attempts" ]; then
+                echo "Bundling the installer failed $attempts times" >&2
+                exit 1
+              fi
+              echo "Bundling the installer failed (attempt $attempt of $attempts); retrying" >&2
+              sleep $((attempt * 30))
+            done
+          )
+
+          version=$(cat windows-input/version)
+          shopt -s nullglob
+          installers=(apps/web/tauri/target/release/bundle/nsis/*-setup.exe)
+          if [ "${#installers[@]}" -ne 1 ]; then
+            echo "Expected one NSIS installer, found ${#installers[@]}" >&2
+            find apps/web/tauri/target/release/bundle -maxdepth 2 >&2 || true
+            exit 1
+          fi
+
+          rm -rf artifacts
+          mkdir -p artifacts
+          cp "${installers[0]}" "artifacts/Macro-$version-x86_64-windows-setup.exe"
+          cp "apps/web/tauri/target/release/Macro.exe" "artifacts/Macro.exe"
+          cp "target/$target/release/macrod.exe" "artifacts/macrod.exe"
+          cp windows-input/desktop-release.json "artifacts/windows-x86_64.release.json"
+          (cd artifacts && sha256sum -- "Macro-$version-x86_64-windows-setup.exe" Macro.exe macrod.exe > macro-windows-SHA256SUMS)
+
+      - name: Upload windows-installer-${{ needs.build-windows-frontend.outputs.safe_tag }} artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-${{ needs.build-windows-frontend.outputs.safe_tag }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+
+  launch-windows:
+    needs:
+      - build-windows-frontend
+      - build-windows
+    name: Smoke test Windows installer
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Download installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-${{ needs.build-windows-frontend.outputs.safe_tag }}
+          path: artifacts
+
+      - name: Silent install, verify, launch WebView2, and silent uninstall
+        shell: pwsh
+        env:
+          INSTALLER: artifacts/*-windows-setup.exe
+          APP_ID: com.macro.app.prod
+          TOAST_ACTIVATOR_CLSID: '{C7ABC977-B71E-4CDD-A731-C11732A64F4C}'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+
+          $installers = @(Get-Item -Path $env:INSTALLER -ErrorAction SilentlyContinue)
+          if ($installers.Count -ne 1) { throw "Expected one installer at $env:INSTALLER, found $($installers.Count)" }
+          $installer = $installers[0].FullName
+
+          # Silent per-user install
+          $install = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer exited with $($install.ExitCode)" }
+
+          # Verify macro:// protocol registration
+          $commandKey = 'HKCU:\Software\Classes\macro\shell\open\command'
+          if (-not (Test-Path $commandKey)) { throw 'The installer did not register the macro:// scheme' }
+          $command = (Get-ItemProperty -Path $commandKey).'(default)'
+          if ($command -notmatch '^"([^"]+\.exe)"\s+"%1"$') { throw "Unexpected macro:// command: $command" }
+          $app = $Matches[1]
+          $installDir = Split-Path $app
+          Write-Output "Installed $app"
+
+          # Verify Macro.exe and macrod.exe exist in install directory
+          foreach ($file in @($app, (Join-Path $installDir 'macrod.exe'))) {
+            if (-not (Test-Path $file)) { throw "Missing installed file $file" }
+          }
+
+          # Verify Start Menu shortcut and AppUserModelID / ToastActivatorCLSID
+          $programs = [Environment]::GetFolderPath('Programs')
+          $wsh = New-Object -ComObject WScript.Shell
+          $shortcuts = @(Get-ChildItem -Path $programs -Filter '*.lnk' -Recurse |
+              Where-Object { $wsh.CreateShortcut($_.FullName).TargetPath -eq $app })
+          if ($shortcuts.Count -eq 0) { throw "No Start menu shortcut opens $app" }
+          $shortcut = $shortcuts[0]
+          $shortcutItem = (New-Object -ComObject Shell.Application).Namespace($shortcut.DirectoryName).ParseName($shortcut.Name)
+          $appId = $shortcutItem.ExtendedProperty('System.AppUserModel.ID')
+          if ($appId -ne $env:APP_ID) { throw "Start menu shortcut AppUserModelID '$appId' != $($env:APP_ID)" }
+          $activator = $shortcutItem.ExtendedProperty('System.AppUserModel.ToastActivatorCLSID')
+          if ("$activator".Trim('{}') -ne $env:TOAST_ACTIVATOR_CLSID.Trim('{}')) { throw "Start menu shortcut ToastActivatorCLSID '$activator' != $($env:TOAST_ACTIVATOR_CLSID)" }
+          Write-Output "Verified Start menu shortcut: $($shortcut.FullName)"
+
+          # Launch Macro.exe and verify WebView2 starts and stays alive
+          $env:RUST_BACKTRACE = '1'
+          $stdout = Join-Path $env:RUNNER_TEMP 'macro-stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'macro-stderr.log'
+          $process = Start-Process -FilePath $app -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $exeName = Split-Path $app -Leaf
+
+          try {
+            $browser = $null
+            $deadline = (Get-Date).AddSeconds(120)
+            while (-not $browser -and (Get-Date) -lt $deadline) {
+              if ($process.HasExited) { throw "Macro exited with $($process.ExitCode) before WebView2 started" }
+              Start-Sleep -Seconds 2
+              $browser = Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" |
+                Where-Object { $_.CommandLine -like "*--webview-exe-name=$exeName *" -and $_.CommandLine -notmatch '--type=' } |
+                Select-Object -First 1
+            }
+            if (-not $browser) { throw 'WebView2 did not start for Macro within 120 seconds' }
+            Write-Output "WebView2 started: $($browser.CommandLine)"
+
+            $until = (Get-Date).AddSeconds(30)
+            while ((Get-Date) -lt $until) {
+              Start-Sleep -Seconds 2
+              if ($process.HasExited) { throw "Macro exited with $($process.ExitCode) after WebView2 started" }
+              if (-not (Get-Process -Id $browser.ProcessId -ErrorAction SilentlyContinue)) { throw 'WebView2 exited while Macro ran' }
+            }
+            Write-Output 'Macro and WebView2 stayed up for 30 seconds'
+          } catch {
+            foreach ($log in @($stdout, $stderr)) {
+              if (Test-Path $log) {
+                Write-Output "--- $log (last 200 lines)"
+                Get-Content -Path $log -Tail 200
+              }
+            }
+            throw
+          } finally {
+            Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($installDir, [StringComparison]::OrdinalIgnoreCase) } |
+              Stop-Process -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:\RUST_BACKTRACE -ErrorAction SilentlyContinue
+          }
+
+          # Silent uninstall and verify cleanup
+          Start-Process -FilePath (Join-Path $installDir 'uninstall.exe') -ArgumentList '/S' -Wait
+          $deadline = (Get-Date).AddSeconds(60)
+          while (((Test-Path $app) -or (Test-Path $commandKey)) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+          if (Test-Path $app) { throw "Uninstall left $app" }
+          if (Test-Path $commandKey) { throw 'Uninstall left the macro:// scheme registered' }
+          Write-Output 'Uninstalled cleanly'
+
+  publish-release:
+    needs:
+      - build-windows-frontend
+      - build-windows
+      - launch-windows
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    name: Publish GitHub Release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer-${{ needs.build-windows-frontend.outputs.safe_tag }}
+          path: artifacts
+
+      - name: Publish or attach to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build-windows-frontend.outputs.tag }}
+          VERSION: ${{ needs.build-windows-frontend.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          setup_exes=(artifacts/Macro-*-x86_64-windows-setup.exe)
+          if [ "${#setup_exes[@]}" -ne 1 ]; then
+            echo "Expected one NSIS installer, found ${#setup_exes[@]}" >&2
+            exit 1
+          fi
+
+          assets=(
+            "${setup_exes[0]}"
+            artifacts/macro-windows-SHA256SUMS
+            artifacts/windows-x86_64.release.json
+          )
+
+          existing_tag=""
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            existing_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+              --jq "[.[] | select(.draft == false and .target_commitish == \"$GITHUB_SHA\" and (.tag_name | endswith(\"-win\") | not))][0].tag_name // \"\"" \
+              2>/dev/null || true)
+          fi
+
+          if [ -n "$existing_tag" ]; then
+            echo "Attaching Windows installer to existing release $existing_tag"
+            gh release upload "$existing_tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" \
+              --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Macro Windows $TAG (Self-Hosted)" \
+              --notes "Self-hosted Windows desktop build ($VERSION) with official auto-updater isolated."
+          fi

@@ -16,6 +16,7 @@ import { formatEmailDate } from '@core/util/date';
 import { $generateHtmlFromNodes, $generateNodesFromDOM } from '@lexical/html';
 import { $createQuoteNode, $isQuoteNode } from '@lexical/rich-text';
 import { $dfsIterator } from '@lexical/utils';
+import { stripOwnTrackingPixelsFromHtml } from '@macro/fork-read-receipts';
 import { type ImagePolicy, sanitizeEmailHtml } from '@macro-inc/email-renderer';
 import type { DocumentMentionInfo } from '@macro-inc/lexical-core';
 import {
@@ -163,6 +164,20 @@ function $generateHeaderNodes(
 const REPLYING_TO_ID_ATTRIBUTE = 'data-replying-to-id';
 
 /**
+ * Returns quoted HTML safe to move into a live composer. Sent messages may
+ * contain Macro's own read-receipt pixel; strip it while the markup is still
+ * inert so opening a reply/forward cannot record a false recipient open.
+ */
+function getComposerQuotedBodyHtml(
+  replyingTo: EmailMessage
+): string | undefined {
+  const html = replyingTo.body_html_sanitized?.toString();
+  if (!html) return undefined;
+  // PRIVATE-HOOK: read_receipts:strip-own-pixels
+  return stripOwnTrackingPixelsFromHtml(html);
+}
+
+/**
  * The quoted message's inline parts are not sent along, so a cid: image would
  * reach the recipient broken. Point it at the image's public static-file copy.
  */
@@ -197,7 +212,7 @@ const $appendPreviousEmail = (
   const headerNodes = $generateHeaderNodes(replyingTo, replyType);
   headerNodes.forEach((n) => wrapper.append(n));
 
-  const replyingToBodyHTML = replyingTo.body_html_sanitized;
+  const replyingToBodyHTML = getComposerQuotedBodyHtml(replyingTo);
   if (!replyingToBodyHTML) {
     // Plain text email
     const textNode = $createTextNode(replyingTo.body_text ?? '');
@@ -408,7 +423,7 @@ function getAppendedReplyElement(
   }
 
   const quote = document.createElement('blockquote');
-  const replyingToBodyHTML = replyingTo.body_html_sanitized;
+  const replyingToBodyHTML = getComposerQuotedBodyHtml(replyingTo);
   if (!replyingToBodyHTML) {
     quote.textContent = replyingTo.body_text ?? '';
   } else {
@@ -427,6 +442,41 @@ function getAppendedReplyElement(
 
   wrapper.appendChild(quote);
   return wrapper;
+}
+
+function normalizeEmailImages(container: Element) {
+  const images = container.querySelectorAll<HTMLImageElement>('img');
+  const baseOrigin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : typeof globalThis !== 'undefined' && globalThis.location?.origin
+        ? globalThis.location.origin
+        : '';
+
+  images.forEach((img) => {
+    let src = img.getAttribute('src') || '';
+    const dataId =
+      img.getAttribute('data-image-id') || img.getAttribute('data-id');
+
+    // If src is a relative path to static-file, prepend origin
+    if (src.startsWith('/static-file/file/')) {
+      if (baseOrigin) {
+        src = `${baseOrigin}${src}`;
+        img.setAttribute('src', src);
+      }
+    } else if (
+      (src.startsWith('blob:') || !src || src.trim() === '') &&
+      dataId
+    ) {
+      // If image upload already registered an ID but src wasn't updated yet or is still blob
+      if (baseOrigin) {
+        src = `${baseOrigin}/static-file/file/${dataId}`;
+        img.setAttribute('src', src);
+      } else {
+        img.setAttribute('src', `/static-file/file/${dataId}`);
+      }
+    }
+  });
 }
 
 function applyMediaScale(container: Element) {
@@ -487,6 +537,9 @@ export function prepareEmailBodyFromHtml(
   const parsed = new DOMParser().parseFromString(generatedHtml, 'text/html');
 
   flattenConsecutiveParagraphs(parsed.body);
+
+  // Normalize image URLs (convert relative /static-file/file/ to absolute origin URLs and recover data-image-id)
+  normalizeEmailImages(parsed.body);
 
   // Apply image scale to width/height attributes so the recipient sees the resized dimensions
   applyMediaScale(parsed.body);
@@ -562,7 +615,9 @@ export function hasDraftContent(
   hasBody: boolean,
   subject: string | undefined,
   attachmentCount: number,
-  recipientCount?: number
+  recipientCount?: number,
+  // PRIVATE-HOOK: email_reply_subject:draft-content-param
+  subjectModified?: boolean
 ): boolean {
   const hasAttachments = attachmentCount > 0;
   const hasRecipients = (recipientCount ?? 0) > 0;
@@ -573,6 +628,8 @@ export function hasDraftContent(
     hasBody ||
     hasAttachments ||
     hasRecipients ||
+    // PRIVATE-HOOK: email_reply_subject:draft-content-check
+    !!subjectModified ||
     (hasSubject && !subjectIsAutoFilled)
   );
 }

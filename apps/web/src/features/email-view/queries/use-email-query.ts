@@ -182,6 +182,10 @@ type AdmittedEmails = {
   items: EmailEntity[];
 };
 
+type EmailIdentityListEntity = EmailEntity & {
+  emailIdentityViewMode: 'sent' | 'default';
+};
+
 type RetainedEmailPublication = AdmittedEmails & {
   resolved: Map<string, EmailEntity | undefined>;
 };
@@ -324,7 +328,12 @@ export function useEmailDataSource(
         if (showsFavorites() && entity.isFavorited === false) continue;
       }
 
-      selected.push(entity);
+      // PRIVATE-HOOK: email_identity:list-view
+      const emailWithIdentityView: EmailIdentityListEntity = {
+        ...entity,
+        emailIdentityViewMode: tab === 'sent' ? 'sent' : 'default',
+      };
+      selected.push(emailWithIdentityView);
     }
     return selected;
   };

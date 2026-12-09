@@ -1,11 +1,12 @@
 import { PillTabs } from '@components/app/mobile/PillTabs';
+import { t } from '@macro/i18n';
 import { useHomeView } from '../home-view-context';
 import type { HomeTab } from '../types';
 import { HomeFilterDrawer } from './HomeFilters';
 
-const HOME_TABS: { value: HomeTab; label: string }[] = [
-  { value: 'signal', label: 'Signal' },
-  { value: 'noise', label: 'Noise' },
+const HOME_TABS = (): { value: HomeTab; label: string }[] => [
+  { value: 'signal', label: t('Signal') },
+  { value: 'noise', label: t('Noise') },
 ];
 
 /**
@@ -16,7 +17,7 @@ export function HomeTabs() {
   const { state, setTab } = useHomeView();
 
   const handleTabChange = (value: string) => {
-    const tab = HOME_TABS.find((item) => item.value === value);
+    const tab = HOME_TABS().find((item) => item.value === value);
     if (!tab) return;
 
     setTab(tab.value);
@@ -28,7 +29,7 @@ export function HomeTabs() {
         scrollable
         class="-ml-(--mobile-chrome-gutter) min-w-0 flex-1"
         contentClass="px-(--mobile-chrome-gutter)"
-        items={HOME_TABS}
+        items={HOME_TABS()}
         value={state.tab}
         onChange={handleTabChange}
       />

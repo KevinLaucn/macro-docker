@@ -281,6 +281,11 @@ async fn connection_providers(
             }
         },
         async {
+            // PRIVATE-HOOK: self_host_health:imap-connections-env
+            if std::env::var("ENABLE_IMAP_CONNECTIONS").is_ok_and(|v| v.eq_ignore_ascii_case("true"))
+            {
+                return true;
+            }
             match flags {
                 Some(flags) => flags
                     .load(user)

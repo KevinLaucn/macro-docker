@@ -1,0 +1,1470 @@
+---
+version: 2
+upstream_sha: 4837daa935e2f3c23e26fec13accd582e54e8967
+diffs:
+- file: ".github/actions/setup-nix/action.yml"
+  owners:
+  - FORK-CI-001
+  hooks: []
+  override: false
+- file: ".github/scripts/build-cloud-storage-lambdas-nix.sh"
+  owners:
+  - FORK-CI-001
+  hooks: []
+  override: false
+- file: ".github/scripts/build-cloud-storage-lambdas.sh"
+  owners:
+  - FORK-CI-001
+  hooks: []
+  override: false
+- file: ".github/workspace-dep-closures.json"
+  owners:
+  - SELFHOST-SEARCH-UPLOAD-001
+  hooks: []
+  override: false
+- file: Cargo.lock
+  owners:
+  - SELFHOST-SEARCH-UPLOAD-001
+  hooks: []
+  override: false
+- file: Cargo.toml
+  owners:
+  - SELFHOST-SEARCH-UPLOAD-001
+  hooks:
+  - search_upload_worker_workspace_member
+  override: false
+- file: apps/web/scripts/keep-import-meta-dev.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_self_host_build_mode
+  override: false
+- file: apps/web/src/components/app/FirstRunSetup.ts
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks:
+  - email_selfhost_root_init_user_id
+  override: false
+- file: apps/web/src/components/app/Layout.tsx
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_prompt
+  - self_host_health_prompt_import
+  override: false
+- file: apps/web/src/components/app/split-layout/components/SplitPanel.tsx
+  owners:
+  - BROWSER-RUNTIME-COMPAT-001
+  hooks:
+  - browser_runtime_split_keyless_event
+  override: false
+- file: apps/web/src/features/auth/primitives/session.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_token_cleanup
+  override: false
+- file: apps/web/src/features/block-email/browser-test/sent-reply.browser.e2e.ts
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/block-email/browser-test/sent-reply.tsx
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/block-email/component/useEmailThreadTools.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_draft_reply_condition
+  override: false
+- file: apps/web/src/features/block-email/util/emailHotkeys.ts
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_register_thread_shortcut
+  override: false
+- file: apps/web/src/features/block-pdf/util/pdf-file-actions.ts
+  owners:
+  - ADOBE-ATTACHMENT-PREVIEW-001
+  hooks:
+  - adobe_preview_pdf_download_original
+  - adobe_preview_pdf_download_original_import
+  override: false
+- file: apps/web/src/features/block-spreadsheet/core/toolbar-types.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/block-unknown/component/Block.tsx
+  owners:
+  - ADOBE-ATTACHMENT-PREVIEW-001
+  hooks:
+  - adobe_preview_fallback_preview
+  override: false
+- file: apps/web/src/features/channel/Channel/channel-tabs.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/connector-import/connector-import.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-compose/browser-test/recipient-hotkeys-fixture.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-compose/compose-adapter.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks:
+  - selfhost_runtime_default_compose_sender
+  override: false
+- file: apps/web/src/features/email-compose/context/compose-capabilities.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_send_progress_failed_reason
+  override: false
+- file: apps/web/src/features/email-compose/primitives/email-composer.test.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-compose/primitives/email-composer.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks:
+  - selfhost_runtime_preferred_compose_inbox
+  override: false
+- file: apps/web/src/features/email-compose/primitives/email-send-schedule.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-compose/primitives/prepare-email-body.test.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-compose/primitives/prepare-email-body.ts
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_strip_own_pixels
+  - email_reply_subject_draft_content_check
+  - email_reply_subject_draft_content_param
+  override: false
+- file: apps/web/src/features/email-compose/primitives/queued-send-notice.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_queued_send_notice_failed_detail
+  override: false
+- file: apps/web/src/features/email-compose/primitives/reply-composer.ts
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_composer_option
+  - email_reply_subject_draft_content_arg
+  override: false
+- file: apps/web/src/features/email-compose/queries/send-progress.test.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-compose/queries/send-progress.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_send_progress_failed_reason_extract
+  override: false
+- file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_desktop_button
+  - email_reply_subject_desktop_row
+  - email_reply_subject_envelope_imports
+  - email_reply_subject_envelope_props
+  - email_reply_subject_mobile_button
+  - email_reply_subject_mobile_row
+  override: false
+- file: apps/web/src/features/email-compose/views/reply-input.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_dialog_expanded_envelope
+  - email_reply_dialog_layout
+  - email_reply_subject_composer_arg
+  - email_reply_subject_envelope_props_pass
+  - email_reply_subject_input_imports
+  - email_reply_subject_state
+  override: false
+- file: apps/web/src/features/email-message/attachment-action-adapter.ts
+  owners:
+  - ADOBE-ATTACHMENT-PREVIEW-001
+  - EMAIL-SELFHOST-001
+  hooks:
+  - adobe_preview_open_action
+  override: false
+- file: apps/web/src/features/email-message/browser-test/invitation.browser.e2e.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-message/browser-test/vite.config.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-message/components/attachment-pill.tsx
+  owners:
+  - ADOBE-ATTACHMENT-PREVIEW-001
+  - EMAIL-SELFHOST-001
+  hooks:
+  - adobe_preview_pill_badge
+  override: false
+- file: apps/web/src/features/email-message/components/collapsed-message.tsx
+  owners:
+  - EMAIL-SELFHOST-001
+  - EMAIL-TRANSLATION-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_sent_status_collapsed
+  - email_translation_collapsed_snippet
+  override: false
+- file: apps/web/src/features/email-message/components/email-message-top-bar.tsx
+  owners:
+  - EMAIL-SELFHOST-001
+  - EMAIL-TRANSLATION-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_sent_status_topbar
+  - email_translation_message
+  override: false
+- file: apps/web/src/features/email-message/components/email-user-tooltip.tsx
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  - EMAIL-SELFHOST-001
+  hooks:
+  - email_identity_tooltip_photo
+  override: false
+- file: apps/web/src/features/email-message/core/email-message.ts
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-message/core/format-email-date.ts
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-message/primitives/email-message-body.ts
+  owners:
+  - EMAIL-SELFHOST-001
+  - EMAIL-TRANSLATION-001
+  - INLINE-CID-IMAGES-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_strip_sent_render_pixel
+  - email_read_receipts_strip_sent_render_pixel_import
+  - email_translation_body_props
+  - email_translation_body_render_source
+  - inline_cid_images_shadow_host_message_id
+  override: false
+- file: apps/web/src/features/email-message/rendering-adapter.ts
+  owners:
+  - EMAIL-SELFHOST-001
+  - INLINE-CID-IMAGES-001
+  - SELFHOST-MEDIA-001
+  hooks:
+  - inline_cid_images_repair_fallback
+  - inline_cid_images_repair_fallback_import
+  - inline_cid_images_repair_preserve
+  - self_host_media_bypass_image_proxy
+  override: false
+- file: apps/web/src/features/email-message/views/email-message-body.tsx
+  owners:
+  - EMAIL-SELFHOST-001
+  - EMAIL-TRANSLATION-001
+  - INLINE-CID-IMAGES-001
+  hooks:
+  - email_translation_body_markdown
+  - email_translation_body_state
+  - inline_cid_images_email_body_context
+  override: false
+- file: apps/web/src/features/email-message/views/email-message.tsx
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/core/thread-keyboard.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/email-thread.tsx
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/primitives/email-thread-state.test.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/primitives/email-thread-state.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_target
+  override: false
+- file: apps/web/src/features/email-thread/primitives/reply-actions.test.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/primitives/reply-actions.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_open
+  override: false
+- file: apps/web/src/features/email-thread/primitives/thread-navigation.test.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/primitives/thread-navigation.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_thread_keyboard
+  override: false
+- file: apps/web/src/features/email-thread/primitives/thread-reply-area.test.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/primitives/thread-reply-area.ts
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/queries/thread-source.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_map_is_sent
+  override: false
+- file: apps/web/src/features/email-thread/read-receipts.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_official_delivery_refresh
+  override: false
+- file: apps/web/src/features/email-thread/views/bottom-reply-buttons.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-thread/views/email-thread.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_reply_dialog_mount
+  - email_reply_dialog_restore
+  - email_translation_thread
+  - email_translation_thread_title
+  override: false
+- file: apps/web/src/features/email-thread/views/message-container.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_draft_preview
+  override: false
+- file: apps/web/src/features/email-thread/views/message-list.tsx
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_mobile_thread_title
+  override: false
+- file: apps/web/src/features/email-thread/views/mobile-email-compose.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks:
+  - email_reply_dialog_shell
+  override: false
+- file: apps/web/src/features/email-thread/views/thread-reply-input.tsx
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/email-view/components/EmailControls.tsx
+  owners:
+  - EMAIL-TRANSLATION-001
+  - I18N-ZH-CN-001
+  hooks:
+  - email_translation_email_list_toolbar
+  override: false
+- file: apps/web/src/features/email-view/components/EmailList.tsx
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_email_list_keyboard
+  override: false
+- file: apps/web/src/features/email-view/email-view.tsx
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_view_provider
+  override: false
+- file: apps/web/src/features/email-view/queries/use-email-query.ts
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/entity/composed/list-entity/email.tsx
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_list_row
+  - email_translation_list_row_auto
+  override: false
+- file: apps/web/src/features/entity/extractors/entity-email-participants.tsx
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks:
+  - email_identity_participants
+  override: false
+- file: apps/web/src/features/entity/extractors/entity-icon.tsx
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_list_envelope
+  override: false
+- file: apps/web/src/features/entity/queries/email.ts
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/entity/types/entity.ts
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/home/components/HomeTabs.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/next-soup/soup-view/use-soup-view-hotkeys.ts
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_list_keyboard
+  override: false
+- file: apps/web/src/features/notifications/notification-event-catalog.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/notifications/notification-platform.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/notifications/tests/notification-source.test.ts
+  owners:
+  - EMAIL-REALTIME-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/property/utils/errorHandling.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/property/utils/formatting.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/settings/Email.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/settings/SettingsTabContent.tsx
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_settings_import
+  - self_host_health_settings_tab
+  override: false
+- file: apps/web/src/features/settings/Shortcuts.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/settings/SignatureEditor.css
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/settings/SignatureEditor.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/settings/email-settings.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/slack-import/components/conversation-picker.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/slack-import/components/import-progress.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/slack-import/components/import-ui.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/slack-import/components/slack-connect-card.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/slack-import/components/slack-import-card.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/slack-import/slack-import-sidebar.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/features/slack-import/views/import-dialog.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/index.css
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/analytics/analytics.ts
+  owners:
+  - TELEMETRY-PRIVACY-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/analytics/posthog.tsx
+  owners:
+  - TELEMETRY-PRIVACY-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/core/component/AI/component/tool/email/DraftComposer.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MarkdownImage.tsx
+  owners:
+  - INLINE-CID-IMAGES-001
+  hooks:
+  - inline_cid_images_markdown_image_props
+  override: false
+- file: apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MediaButtons.tsx
+  owners:
+  - INLINE-CID-IMAGES-001
+  hooks:
+  - inline_cid_images_media_buttons_slot
+  override: false
+- file: apps/web/src/lib/core/component/TopBar/linkShare.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/core/component/UserIcon.tsx
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks:
+  - email_identity_avatar_priority
+  override: false
+- file: apps/web/src/lib/core/constant/PaywallState.tsx
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/core/constant/SettingsState.tsx
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_settings_tab_type
+  override: false
+- file: apps/web/src/lib/core/constant/featureFlags.ts
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  - SELFHOST-RUNTIME-001
+  hooks:
+  - email_reply_subject_feature_flag
+  - selfhost_runtime_capabilities
+  - selfhost_runtime_direct_attachment_flag
+  - selfhost_runtime_feature_flag_overrides
+  override: false
+- file: apps/web/src/lib/core/constant/servers.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_server_hosts
+  - windows_desktop_sync_service_host
+  override: false
+- file: apps/web/src/lib/core/constant/settingsTabsConfig.tsx
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_settings_icon
+  - self_host_health_settings_item
+  - self_host_health_settings_slug
+  override: false
+- file: apps/web/src/lib/core/hotkey/utils.test.ts
+  owners:
+  - BROWSER-RUNTIME-COMPAT-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/core/hotkey/utils.ts
+  owners:
+  - BROWSER-RUNTIME-COMPAT-001
+  hooks:
+  - browser_runtime_keyless_event
+  override: false
+- file: apps/web/src/lib/core/util/webOrigin.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_web_origin_override
+  override: false
+- file: apps/web/src/lib/i18n/i18n.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks:
+  - i18n_sync_restore_legacy_locale
+  - i18n_sync_sync_fork_locale
+  override: false
+- file: apps/web/src/lib/i18n/locales/translated-from.json
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/i18n/locales/zh-Hans.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/i18n/locales/zh-Hant.ts
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/queries/agent-session/warm.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks:
+  - selfhost_runtime_agent_warm_gate
+  override: false
+- file: apps/web/src/lib/queries/agents/capabilities.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks:
+  - selfhost_runtime_agent_capabilities_gate
+  override: false
+- file: apps/web/src/lib/queries/agents/models.test.tsx
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/queries/agents/models.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks:
+  - selfhost_runtime_agent_models_capability_gate
+  - selfhost_runtime_single_agent_models_gate
+  override: false
+- file: apps/web/src/lib/queries/auth/codex.ts
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/queries/email/email-send-dispatcher.ts
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_send_failure_diagnostic
+  override: false
+- file: apps/web/src/lib/queries/email/graphql/optimistic-thread.ts
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_optimistic_all_preview
+  override: false
+- file: apps/web/src/lib/queries/email/graphql/thread.test.ts
+  owners:
+  - EMAIL-REALTIME-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/queries/email/graphql/thread.ts
+  owners:
+  - EMAIL-REALTIME-001
+  hooks:
+  - email_realtime_reader
+  - email_realtime_reader_import
+  override: false
+- file: apps/web/src/lib/queries/email/read-receipts.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_official_poll_fallback
+  override: false
+- file: apps/web/src/lib/queries/email/thread.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_send_completion
+  - email_read_receipts_send_completion_import
+  override: false
+- file: apps/web/src/lib/queries/sync/use-query-sync.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_realtime_event
+  override: false
+- file: apps/web/src/lib/service-clients/service-auth/client.ts
+  owners:
+  - AUTH-SELFHOST-001
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_client_method
+  - self_host_health_client_type_import
+  - self_host_health_repair_method
+  override: false
+- file: apps/web/src/lib/service-clients/service-email/client.ts
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/service-clients/service-email/generated/client.ts
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.test.ts
+  owners:
+  - EMAIL-REALTIME-001
+  hooks: []
+  override: false
+- file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+  owners:
+  - EMAIL-REALTIME-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_delivery_events
+  - email_read_receipts_delivery_events_import
+  - email_read_receipts_reconnect
+  - email_realtime_events_import
+  - email_realtime_lists_import
+  - email_realtime_patch
+  - email_realtime_reconnect
+  - email_realtime_subscriptions
+  override: false
+- file: apps/web/src/routes/Root.tsx
+  owners:
+  - AUTH-SELFHOST-001
+  hooks:
+  - auth_selfhost_root_user_id
+  override: false
+- file: apps/web/tauri/graphql_cache_plugin/src/commands.rs
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_cache_dir
+  override: false
+- file: apps/web/tauri/src-tauri/build.rs
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_app_env
+  override: false
+- file: apps/web/tauri/src-tauri/capabilities/default.json
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks: []
+  override: false
+- file: apps/web/tauri/src-tauri/src/lib.rs
+  owners:
+  - WINDOWS-DESKTOP-EXPERIMENT-001
+  hooks:
+  - windows_desktop_origin_forwarding
+  - windows_desktop_web_origin
+  override: false
+- file: apps/web/tsconfig.json
+  owners:
+  - ADOBE-ATTACHMENT-PREVIEW-001
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  - INLINE-CID-IMAGES-001
+  hooks: []
+  override: false
+- file: apps/web/vite.base.ts
+  owners:
+  - ADOBE-ATTACHMENT-PREVIEW-001
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: apps/web/vitest.config.ts
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: bun.lock
+  owners:
+  - FORK-PACKAGES-001
+  hooks: []
+  override: false
+- file: crates/ai/code_mode/code_execution/outbound/src/deno.rs
+  owners:
+  - BROWSER-RUNTIME-COMPAT-001
+  hooks: []
+  override: false
+- file: crates/ai/primitives/agent_loop/src/model/router.rs
+  owners:
+  - BROWSER-RUNTIME-COMPAT-001
+  hooks:
+  - browser_runtime_optional_model_providers
+  - model_router_openrouter_provider
+  override: false
+- file: crates/ai/primitives/agent_loop/src/test/test_router.rs
+  owners:
+  - BROWSER-RUNTIME-COMPAT-001
+  hooks: []
+  override: false
+- file: crates/aws/sqs_client/src/email.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks: []
+  override: false
+- file: crates/aws/sqs_client/src/gmail.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks: []
+  override: false
+- file: crates/aws/sqs_client/src/queue.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks: []
+  override: false
+- file: crates/email/email/core/src/read_receipts.rs
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_counted_open
+  override: false
+- file: crates/email/email/core/src/read_receipts/test.rs
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: crates/email/email/core/src/service/send.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/dynamic/query.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_dynamic_preview_non_draft_first
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/message.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/draft.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/important.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/new_inbox.sql
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/other_inbox.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/starred.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/preview_views/user_label.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/send_attempt.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/test/preview.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email/outbound/src/email_pg_repo/thread.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_all_preview_non_draft_first
+  override: false
+- file: crates/email/email/outbound/src/mailbox_pg/drafts.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_draft_bind_alias
+  override: false
+- file: crates/email/email/outbound/src/mailbox_pg/ingest.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_ingest_resolve_alias_or_headers
+  override: false
+- file: crates/email/email/outbound/src/scheduled_delivery_pg.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_scheduled_delivery_alias
+  override: false
+- file: crates/email/email_db_client/Cargo.toml
+  owners:
+  - READ-RECEIPTS-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/attachments/provider/upload_filters.rs
+  owners:
+  - INLINE-CID-IMAGES-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/attachments/provider/upload_filters/test.rs
+  owners:
+  - INLINE-CID-IMAGES-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/contacts/get.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/lib.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_db_module
+  override: false
+- file: crates/email/email_db_client/src/links/get.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/links/get/test.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/messages/get.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/messages/mod.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/messages/scheduled/delivery.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_reply_parent_subject
+  override: false
+- file: crates/email/email_db_client/src/parse/db_to_service.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: crates/email/email_db_client/src/settings.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_legacy_settings_api
+  override: false
+- file: crates/email/email_db_client/src/threads/get.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_get_threads_with_aliases
+  override: false
+- file: crates/email/email_db_client/src/threads/insert.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_insert_thread_canonical_check
+  - email_reply_subject_insert_thread_reply_header_alias
+  override: false
+- file: crates/email/email_db_client/src/threads/provider_identity.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  hooks:
+  - email_reply_subject_canonical_thread_alias
+  - email_reply_subject_extract_reply_message_ids
+  - email_reply_subject_normalize_subject
+  - email_reply_subject_record_alias
+  - email_reply_subject_resolve_by_reply_headers
+  override: false
+- file: crates/email/email_utils/src/lib.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_utils_module
+  override: false
+- file: crates/macro_db/macro_db_migrator/Cargo.toml
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: crates/search/soup/soup/outbound/src/pg_soup_repo/candidate_gates.rs
+  owners:
+  - AUTH-SELFHOST-001
+  hooks: []
+  override: false
+- file: crates/types/models/email_types/src/email/service/contact.rs
+  owners:
+  - EMAIL-PARTICIPANT-IDENTITY-001
+  hooks: []
+  override: false
+- file: docker/docker-compose-databases.yml
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: docker/sync-service.Dockerfile
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: docker/websocket-service.Dockerfile
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: docs/agent-guide/email.md
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  - EMAIL-TRANSLATION-001
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: docs/architecture/email.md
+  owners:
+  - EMAIL-REPLY-DIALOG-001
+  hooks: []
+  override: false
+- file: nix-support/node_modules-hashes.json
+  owners:
+  - FORK-PACKAGES-001
+  hooks: []
+  override: false
+- file: nix/cloud-storage.nix
+  owners:
+  - INLINE-CID-IMAGES-001
+  - SELFHOST-RUNTIME-001
+  - SELFHOST-SEARCH-UPLOAD-001
+  hooks: []
+  override: false
+- file: package.json
+  owners:
+  - FORK-PACKAGES-001
+  hooks: []
+  override: false
+- file: packages/email-renderer/src/core/resource-policy.ts
+  owners:
+  - SELFHOST-MEDIA-001
+  hooks: []
+  override: false
+- file: services/agent_harness_service/Cargo.toml
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks: []
+  override: false
+- file: services/agent_harness_service/src/cognition/api.rs
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_cognition_router
+  override: false
+- file: services/agent_harness_service/src/cognition/mod.rs
+  owners:
+  - EMAIL-TRANSLATION-001
+  hooks:
+  - email_translation_cognition_module
+  override: false
+- file: services/agent_harness_service/src/cognition/service/chat_renamer.rs
+  owners:
+  - AI-MODEL-POLICY-001
+  hooks:
+  - ai_model_policy_chat_renamer
+  override: false
+- file: services/analytics_proxy_service/src/index.ts
+  owners:
+  - TELEMETRY-PRIVACY-001
+  hooks: []
+  override: false
+- file: services/analytics_proxy_service/wrangler.jsonc
+  owners:
+  - TELEMETRY-PRIVACY-001
+  hooks: []
+  override: false
+- file: services/authentication_service/Cargo.toml
+  owners:
+  - AUTH-SELFHOST-001
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_auth_sqs_gmail_feature
+  override: false
+- file: services/authentication_service/src/api.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_admin_route
+  - self_host_health_permissions_extractor
+  override: false
+- file: services/authentication_service/src/api/link/gmail.rs
+  owners:
+  - AUTH-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/authentication_service/src/api/link/outlook.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_imap_connections_env
+  override: false
+- file: services/authentication_service/src/api/login/sso.rs
+  owners:
+  - AUTH-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/authentication_service/src/api/utils.rs
+  owners:
+  - AUTH-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/authentication_service/src/lib.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_features
+  override: false
+- file: services/authentication_service/src/server.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_gmail_queue_probe_wiring
+  override: false
+- file: services/document_storage_service/src/api/internal.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_dss_internal_storage_probe
+  override: false
+- file: services/document_storage_service/src/db_pools.rs
+  owners:
+  - DSS-POOL-IDLE-001
+  hooks: []
+  override: false
+- file: services/document_storage_service/src/db_pools/test.rs
+  owners:
+  - DSS-POOL-IDLE-001
+  hooks: []
+  override: false
+- file: services/document_storage_service/src/server.rs
+  owners:
+  - DSS-POOL-IDLE-001
+  hooks: []
+  override: false
+- file: services/document_storage_service/src/service/s3.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_dss_s3_storage_probe
+  override: false
+- file: services/email_service/Cargo.toml
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/api/email/attachments.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/api/email/attachments/get.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/api/email/attachments/get_document_id.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks:
+  - self_host_resilience_verify_attachment_s3_presence
+  override: false
+- file: services/email_service/src/api/email/links.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/api/email/links/health_check.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_health_email_probe
+  override: false
+- file: services/email_service/src/api/email/messages.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  - INLINE-CID-IMAGES-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_messages_router
+  - inline_cid_images_messages_router
+  override: false
+- file: services/email_service/src/api/email/settings.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_settings_router
+  override: false
+- file: services/email_service/src/api/read_receipts.rs
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_official_open_notification
+  override: false
+- file: services/email_service/src/api/swagger.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/bin/pubsub_workers/pubsub_workers.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks:
+  - email_selfhost_local_poller_gate
+  override: false
+- file: services/email_service/src/composition.rs
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_public_pixel_base
+  override: false
+- file: services/email_service/src/config.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/lib.rs
+  owners:
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_features
+  override: false
+- file: services/email_service/src/outbound/attachment_access.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/outbound/imap_connection.rs
+  owners:
+  - SELFHOST-HEALTH-001
+  hooks:
+  - self_host_imap_enrollment_env
+  override: false
+- file: services/email_service/src/outbound/inbox_lifecycle/inbox_sync/import_effects.rs
+  owners:
+  - INLINE-CID-IMAGES-001
+  hooks: []
+  override: false
+- file: services/email_service/src/outbound/scheduled_delivery.rs
+  owners:
+  - EMAIL-REPLY-SUBJECT-001
+  - INLINE-CID-IMAGES-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_send_call
+  - email_reply_subject_gmail_thread_id_on_subject_change
+  - inline_cid_images_schedule_call
+  override: false
+- file: services/email_service/src/pubsub/mod.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/util/gmail/send.rs
+  owners:
+  - INLINE-CID-IMAGES-001
+  - READ-RECEIPTS-001
+  hooks:
+  - email_read_receipts_send
+  - email_read_receipts_send_module
+  - inline_cid_images_registration
+  override: false
+- file: services/email_service/src/util/sync_contacts.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/util/sync_contacts/test.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  hooks: []
+  override: false
+- file: services/email_service/src/util/upload_attachment.rs
+  owners:
+  - EMAIL-SELFHOST-001
+  - INLINE-CID-IMAGES-001
+  hooks: []
+  override: false
+- file: services/notification_service/Cargo.toml
+  owners:
+  - NOTIFICATION-SMTP-001
+  hooks: []
+  override: false
+- file: services/notification_service/src/main.rs
+  owners:
+  - NOTIFICATION-SMTP-001
+  hooks:
+  - notification_smtp_module
+  - notification_smtp_sender
+  - notification_smtp_transport
+  override: false
+- file: sgconfig.yml
+  owners:
+  - I18N-ZH-CN-001
+  hooks: []
+  override: false
+- file: tooling/just/check.just
+  owners:
+  - FORK-GOVERNANCE-001
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/just/ci.just
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/just/database.just
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/just/local_stack.just
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/xtask/crates/xtask_local/Cargo.toml
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/xtask/crates/xtask_local/src/local/cli/test.rs
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/xtask/crates/xtask_local/src/local/instance/test.rs
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/xtask/crates/xtask_local/src/local/kickstart/test.rs
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/xtask/crates/xtask_local/src/local/local_env/test.rs
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/xtask/crates/xtask_local/src/local/localstack.rs
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/xtask/crates/xtask_local/src/local/sandbox_image.rs
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/xtask/crates/xtask_local/src/local/sandbox_image/test.rs
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false
+- file: tooling/xtask/crates/xtask_local/src/local/test.rs
+  owners:
+  - SELFHOST-RUNTIME-001
+  hooks: []
+  override: false

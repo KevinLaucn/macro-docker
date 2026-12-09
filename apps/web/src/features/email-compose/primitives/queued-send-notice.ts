@@ -157,8 +157,13 @@ export function announceQueuedSend(options: {
         undoDeadline = setTimeout(closeUndo, remaining);
       })
       .with({ state: 'sent' }, () => finish('success', 'Email sent'))
-      .with({ state: 'failed' }, () => {
-        finish('failure', 'Email failed to send', {
+      // PRIVATE-HOOK: windows_desktop:queued-send-notice-failed-detail
+      .with({ state: 'failed' }, (progress) => {
+        const reason =
+          'reason' in progress && progress.reason
+            ? ` (${progress.reason})`
+            : '';
+        finish('failure', `Email failed to send${reason}`, {
           // Keep the failure visible until the reader can act on it.
           subtext: 'Open its conversation or Drafts to recover the draft.',
           persistent: true,

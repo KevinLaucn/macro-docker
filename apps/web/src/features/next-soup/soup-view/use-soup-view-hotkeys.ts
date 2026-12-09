@@ -21,6 +21,7 @@ import {
   isWithNotification,
   type SearchLocation,
 } from '@entity';
+import { createEmailListTranslationHotkey } from '@macro/email-translation';
 import { Telemetry } from '@macro-inc/observability';
 import { openSingleStackNotification } from '@notifications';
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
@@ -159,6 +160,33 @@ export const useSoupViewHotkeys = (options: UseSoupViewHotkeysOptions) => {
   registerSplitEscapeHotkey(scopeId, soup.selection, splitHandle);
 
   const group = createHotkeyGroup();
+
+  const emailItems = () =>
+    soup.items
+      .rows()
+      .map((row) => row.original)
+      .filter(isEmailEntity)
+      .map((email) => ({
+        id: email.id,
+        name: email.name,
+        snippet: email.snippet,
+      }));
+
+  // PRIVATE-HOOK: email_translation:list-keyboard
+  const emailListTranslationHotkey = createEmailListTranslationHotkey({
+    currentView,
+    emailItems,
+  });
+
+  registerHotkey({
+    hotkey: 'q',
+    scopeId,
+    hotkeyToken: ((TOKENS.email as any).translateList ??
+      'email.translateList') as any,
+    description: 'Translate email list',
+    condition: emailListTranslationHotkey.condition,
+    keyDownHandler: emailListTranslationHotkey.keyDownHandler,
+  }).withGroup(group);
 
   // home, cmd+arrowup - Jump to top of list
   registerHotkey({

@@ -551,6 +551,8 @@ export function runCommand(
 
 export function normalizeEventKeyPress(e: KeyboardEvent): string {
   const key = e.key;
+  // PRIVATE-HOOK: browser_runtime:keyless-event
+  if (typeof key !== 'string') return '';
   if (key === ' ') return 'space';
   // WebKitGTK (the Linux desktop app) reports Shift+Tab, which X maps to the
   // ISO_Left_Tab keysym, as key 'Unidentified'; only its code says Tab.

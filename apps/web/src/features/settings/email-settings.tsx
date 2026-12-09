@@ -4,7 +4,7 @@ import {
   setEmailRowStyle,
 } from '@app/features/email-view/primitives/email-row-style';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
-import { t } from '@app/lib/i18n';
+import { t as tApp } from '@app/lib/i18n';
 import {
   markEmailReadOnOpen,
   setMarkEmailReadOnOpen,
@@ -26,6 +26,7 @@ import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { useUserId } from '@core/context/user';
 import { useEmailLinks } from '@core/email-link';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { t } from '@macro/i18n';
 import {
   useDraftReplySettingsQuery,
   useSaveDraftReplySettingsMutation,
@@ -59,17 +60,23 @@ export function EmailSettings(props: { displayOptions: boolean }) {
   const isAvailable = useSettingsTabAvailable();
   return (
     <SettingsPage
-      title="Email"
-      description="Manage your inboxes and the signature you send with each account."
+      title={t('Email', 'email')}
+      description={t(
+        'Manage your inboxes and the signature you send with each account.',
+        'email'
+      )}
     >
       <SettingsSection
-        title="Accounts"
-        description="Connect email accounts and manage their sync with Macro."
+        title={t('Accounts', 'email')}
+        description={t(
+          'Connect email accounts and manage their sync with Macro.',
+          'email'
+        )}
       >
         <Suspense
           fallback={
             <SettingsRowsSkeleton
-              label="Loading accounts"
+              label={t('Loading accounts', 'email')}
               count={2}
               leading="icon"
             />
@@ -80,32 +87,35 @@ export function EmailSettings(props: { displayOptions: boolean }) {
       </SettingsSection>
       <Show when={props.displayOptions}>
         <SettingsSection
-          title={t('settingsEmail.displayOptions')}
+          title={tApp('settingsEmail.displayOptions')}
           target="Display options"
-          description={t('settingsEmail.displayOptionsDescription')}
+          description={tApp('settingsEmail.displayOptionsDescription')}
         >
           <EmailDisplayOptions />
         </SettingsSection>
       </Show>
-      <SettingsSection title={t('settingsEmail.behavior')} target="Behavior">
+      <SettingsSection title={tApp('settingsEmail.behavior')} target="Behavior">
         <EmailBehaviorOptions />
       </SettingsSection>
       <SettingsSection
-        title="Signatures"
-        description="Create a signature for each email account and preview it before sending."
+        title={t('Signatures', 'email')}
+        description={t(
+          'Create a signature for each email account and preview it before sending.',
+          'email'
+        )}
       >
         <Suspense fallback={<SignatureSkeleton />}>
           <EmailSignatures />
         </Suspense>
       </SettingsSection>
       <SettingsSection
-        title="Read receipts"
-        description="See when recipients open messages you send."
+        title={t('Read receipts')}
+        description={t('See when recipients open messages you send.')}
       >
         <Suspense
           fallback={
             <SettingsRowsSkeleton
-              label="Loading accounts"
+              label={t('Loading accounts', 'email')}
               count={2}
               leading="icon"
             />
@@ -115,35 +125,41 @@ export function EmailSettings(props: { displayOptions: boolean }) {
         </Suspense>
       </SettingsSection>
       <Show when={isAvailable('Notifications') || isAvailable('Calendar')}>
-        <SettingsSection title="Related settings">
+        <SettingsSection title={t('Related settings', 'email')}>
           <SettingsCard>
             <Show when={isAvailable('Notifications')}>
               <SettingsRow
                 stackOnNarrow
-                label="Email notifications"
-                description="Choose your email alerts and digest delivery."
+                label={t('Email notifications', 'email')}
+                description={t(
+                  'Choose your email alerts and digest delivery.',
+                  'email'
+                )}
               >
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => openSettings('Notifications')}
                 >
-                  Manage notifications
+                  {t('Manage notifications', 'email')}
                 </Button>
               </SettingsRow>
             </Show>
             <Show when={isAvailable('Calendar')}>
               <SettingsRow
                 stackOnNarrow
-                label="Calendars"
-                description="Manage the calendars connected to your email accounts."
+                label={t('Calendars', 'email')}
+                description={t(
+                  'Manage the calendars connected to your email accounts.',
+                  'email'
+                )}
               >
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => openSettings('Calendar')}
                 >
-                  Manage calendars
+                  {t('Manage calendars', 'email')}
                 </Button>
               </SettingsRow>
             </Show>
@@ -160,14 +176,14 @@ export function EmailDisplayOptions() {
     <SettingsCard>
       {/* One card child, so the card draws no divider above the sample. */}
       <div>
-        <SettingsRow stackOnNarrow label={t('settingsEmail.rowStyle')}>
+        <SettingsRow stackOnNarrow label={tApp('settingsEmail.rowStyle')}>
           <Tabs
-            aria-label={t('settingsEmail.rowStyle')}
+            aria-label={tApp('settingsEmail.rowStyle')}
             touch="segmented"
             size="sm"
             options={[
-              { value: 'minimalist', label: t('settingsEmail.minimalist') },
-              { value: 'classic', label: t('settingsEmail.classic') },
+              { value: 'minimalist', label: tApp('settingsEmail.minimalist') },
+              { value: 'classic', label: tApp('settingsEmail.classic') },
             ]}
             value={chosenEmailRowStyle()}
             onChange={setEmailRowStyle}
@@ -177,7 +193,7 @@ export function EmailDisplayOptions() {
           rowStyle={chosenEmailRowStyle()}
           class="mx-4 mb-4"
         />
-        <p class="sr-only">{t('settingsEmail.rowStyleDescription')}</p>
+        <p class="sr-only">{tApp('settingsEmail.rowStyleDescription')}</p>
       </div>
     </SettingsCard>
   );
@@ -186,10 +202,10 @@ export function EmailDisplayOptions() {
 function EmailBehaviorOptions() {
   return (
     <SettingsCard>
-      <SettingsRow label={t('settingsEmail.markReadOnOpen')}>
+      <SettingsRow label={tApp('settingsEmail.markReadOnOpen')}>
         <ToggleSwitch
           size="md"
-          label={t('settingsEmail.markReadOnOpen')}
+          label={tApp('settingsEmail.markReadOnOpen')}
           labelClass="sr-only"
           checked={markEmailReadOnOpen()}
           onChange={setMarkEmailReadOnOpen}
@@ -216,7 +232,7 @@ function DraftReplySettingsRows() {
   const save = useSaveDraftReplySettingsMutation();
   const current = () => (queryReadyGate(settings) ? settings.data : undefined);
   const modelOptions = createMemo(() => [
-    { id: FREE_MODEL_OPTION, name: t('settingsEmail.freeModel') },
+    { id: FREE_MODEL_OPTION, name: tApp('settingsEmail.freeModel') },
     ...PAID_MODELS.filter((model) => model !== FREE_DEFAULT_MODEL).map(
       (model) => ({ id: model, name: MODEL_PRETTYNAME[model] })
     ),
@@ -234,7 +250,7 @@ function DraftReplySettingsRows() {
     if (!base) return;
     save.mutate(
       { ...base, ...change },
-      { onError: () => toast.failure(t('settingsEmail.draftSettingsFailed')) }
+      { onError: () => toast.failure(tApp('settingsEmail.draftSettingsFailed')) }
     );
   };
 
@@ -245,10 +261,10 @@ function DraftReplySettingsRows() {
           <Show when={paid()}>
             <SettingsRow
               stackOnNarrow
-              label={t('settingsEmail.draftReplyModel')}
+              label={tApp('settingsEmail.draftReplyModel')}
             >
               <SettingsSelect
-                label={t('settingsEmail.draftReplyModel')}
+                label={tApp('settingsEmail.draftReplyModel')}
                 class="w-full @[460px]:w-auto @[460px]:min-w-64 @[460px]:max-w-[22rem]"
                 options={modelOptions()}
                 value={shownModel(value().click_model)}
@@ -257,10 +273,10 @@ function DraftReplySettingsRows() {
             </SettingsRow>
           </Show>
           <Show when={focus().enabled}>
-            <SettingsRow label={t('settingsEmail.draftFocusAhead')}>
+            <SettingsRow label={tApp('settingsEmail.draftFocusAhead')}>
               <ToggleSwitch
                 size="md"
-                label={t('settingsEmail.draftFocusAhead')}
+                label={tApp('settingsEmail.draftFocusAhead')}
                 labelClass="sr-only"
                 checked={value().ahead_enabled}
                 onChange={(on) => update({ ahead_enabled: on })}
@@ -269,10 +285,10 @@ function DraftReplySettingsRows() {
             <Show when={paid() && value().ahead_enabled}>
               <SettingsRow
                 stackOnNarrow
-                label={t('settingsEmail.aheadDraftModel')}
+                label={tApp('settingsEmail.aheadDraftModel')}
               >
                 <SettingsSelect
-                  label={t('settingsEmail.aheadDraftModel')}
+                  label={tApp('settingsEmail.aheadDraftModel')}
                   class="w-full @[460px]:w-auto @[460px]:min-w-64 @[460px]:max-w-[22rem]"
                   options={modelOptions()}
                   value={shownModel(value().ahead_model)}
@@ -296,12 +312,12 @@ function EmailSignatures() {
       when={!query.isError}
       fallback={
         <SettingsCard>
-          <SettingsRow label="Couldn't load signatures">
+          <SettingsRow label={t("Couldn't load signatures", 'email')}>
             <Button
               variant="secondary"
               onClick={() => fireAndForget(query.refetch(), 'email-settings')}
             >
-              Try again
+              {t('Try again', 'email')}
             </Button>
           </SettingsRow>
         </SettingsCard>
@@ -312,7 +328,12 @@ function EmailSignatures() {
           each={links()}
           fallback={
             <SettingsCard>
-              <SettingsRow label="Connect an email account above to add a signature." />
+              <SettingsRow
+                label={t(
+                  'Connect an email account above to add a signature.',
+                  'email'
+                )}
+              />
             </SettingsCard>
           }
         >
@@ -334,28 +355,30 @@ function EmailReadReceipts() {
   const userId = useUserId();
   const { query } = useEmailLinks();
   const links = () =>
-    (query.data?.links ?? []).filter((link) => link.macro_id === userId());
+    (query.isSuccess ? query.data.links : []).filter(
+      (link) => link.macro_id === userId()
+    );
   return (
     <Show
       when={!query.isPending}
       fallback={
         <SettingsRowsSkeleton
-          label="Loading accounts"
+          label={t('Loading accounts', 'email')}
           count={2}
           control="toggle"
         />
       }
     >
       <Show
-        when={query.data}
+        when={query.isSuccess}
         fallback={
           <SettingsCard>
-            <SettingsRow label="Couldn't load accounts">
+            <SettingsRow label={t("Couldn't load accounts")}>
               <Button
                 variant="outline"
                 onClick={() => fireAndForget(query.refetch(), 'email-settings')}
               >
-                Try again
+                {t('Try again', 'email')}
               </Button>
             </SettingsRow>
           </SettingsCard>
@@ -365,7 +388,11 @@ function EmailReadReceipts() {
           <For
             each={links()}
             fallback={
-              <SettingsRow label="Connect an email account above to use read receipts." />
+              <SettingsRow
+                label={t(
+                  'Connect an email account above to use read receipts.'
+                )}
+              />
             }
           >
             {(link) => <ReadReceiptsRow link={link} />}
@@ -382,7 +409,9 @@ function ReadReceiptsRow(props: { link: EmailLink }) {
     <SettingsRow label={props.link.email_address}>
       <ToggleSwitch
         size="md"
-        label={`Read receipts for ${props.link.email_address}`}
+        label={t('Read receipts for {email_address}', {
+          email_address: props.link.email_address,
+        })}
         labelClass="sr-only"
         checked={props.link.settings.read_receipts_enabled ?? true}
         disabled={updateSettings.isPending}
@@ -392,7 +421,10 @@ function ReadReceiptsRow(props: { link: EmailLink }) {
               linkId: props.link.id,
               settings: { read_receipts_enabled: checked },
             },
-            { onError: () => toast.failure('Failed to update read receipts.') }
+            {
+              onError: () =>
+                toast.failure(t('Failed to update read receipts.')),
+            }
           )
         }
       />

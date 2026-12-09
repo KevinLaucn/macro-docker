@@ -2,7 +2,8 @@
 use crate::outbound::email_api::GmailApi;
 use crate::util::gmail::send::{
     attachment_snapshot::prepare_delivery_attachments, cleanup_draft_attachments,
-    generate_email_threading_headers, threading_headers,
+    generate_email_threading_headers, inline_sfs_images_for_send, strip_quoted_tracking_pixels,
+    threading_headers,
 };
 use anyhow::Context;
 use chrono::Utc;
@@ -537,6 +538,14 @@ impl ScheduledDeliveryAdapter {
         );
         // Only the provider copy carries the pixel; sync brings it back later.
         let mut outgoing = message.clone();
+        // PRIVATE-HOOK: inline_cid_images:schedule-call
+        inline_sfs_images_for_send(&mut outgoing)
+            .await
+            .map_err(|err| anyhow::anyhow!("failed to inline SFS images for send: {err}"))?;
+        // Clean quoted tracking pixels before creating this delivery's official
+        // pixel; the legacy cleanup also removes official /opens/ pixels.
+        // PRIVATE-HOOK: read_receipts:schedule-call
+        strip_quoted_tracking_pixels(&mut outgoing);
         outgoing.body_html = self
             .read_receipts
             .tracked_html(
@@ -547,6 +556,7 @@ impl ScheduledDeliveryAdapter {
             .await;
         tracing::Span::current().record("phase", "mime_and_credentials");
         let started = Instant::now();
+
         let request = SendRequest {
             message: outgoing,
             from: sender_contact,
@@ -612,10 +622,22 @@ impl ScheduledDeliveryAdapter {
         ) {
             return Ok(None);
         }
-        let (parent_provider_id, parent_thread_id) = parent
-            .map(|parent| (parent.provider_id, parent.provider_thread_id))
+        let (parent_provider_id, parent_thread_id, parent_subject) = parent
+            .map(|parent| (parent.provider_id, parent.provider_thread_id, parent.subject))
             .unwrap_or_default();
-        let provider_thread_id = message.provider_thread_id.clone().or(parent_thread_id);
+        // PRIVATE-HOOK: email_reply_subject:gmail-thread-id-on-subject-change
+        let subject_changed = parent_subject.as_deref().is_some_and(|parent_subj| {
+            email_db_client::threads::provider_identity::normalize_subject_for_threading(
+                Some(message.subject.as_str()),
+            ) != email_db_client::threads::provider_identity::normalize_subject_for_threading(
+                Some(parent_subj),
+            )
+        });
+        let provider_thread_id = if subject_changed {
+            None
+        } else {
+            parent_thread_id.or_else(|| message.provider_thread_id.clone())
+        };
         let (parent_message_id, references) =
             generate_email_threading_headers(&self.db, Some(parent_id)).await;
         if parent_message_id.is_some() {

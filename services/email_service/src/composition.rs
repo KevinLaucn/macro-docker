@@ -151,7 +151,11 @@ pub fn read_receipts(
     db: sqlx::PgPool,
     environment: macro_env::Environment,
 ) -> anyhow::Result<ReadReceipts> {
-    let base = service_urls::EmailServiceUrl::new_for_environment(environment)?;
+    // PRIVATE-HOOK: read_receipts:public-pixel-base
+    let base = match macro_env_var::maybe_read_env("EMAIL_SERVICE_PUBLIC_URL") {
+        Some(public) => public,
+        None => service_urls::EmailServiceUrl::new_for_environment(environment)?.to_string(),
+    };
     Ok(email_core::read_receipts::ReadReceiptService::new(
         email_outbound::read_receipts_pg::ReadReceiptPgRepository(db),
         email_core::read_receipts::PixelUrlPrefix::new(base.as_str()),

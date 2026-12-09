@@ -11,6 +11,8 @@ use email_service::util::redis::RedisClient;
 use email_types::email::service::pubsub::LinkManagerLane;
 use macro_entrypoint::{MacroEntrypoint, shutdown_signal};
 use macro_env::Environment;
+#[cfg(not(feature = "event_broker"))]
+use macro_event_broker_core::NoopMacroEventBroker;
 use notification_core::service::SqsNotificationIngress;
 use notification_outbound::queue::SqsQueue;
 use service_urls::StaticFileServiceUrl;
@@ -19,8 +21,10 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use static_file_service_client::StaticFileServiceClient;
 use std::sync::Arc;
+#[cfg(feature = "event_broker")]
 use std::time::Duration;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
+#[cfg(feature = "event_broker")]
 use {
     macro_event_broker_core::MacroEventBrokerService,
     macro_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
@@ -30,6 +34,7 @@ use {
     system_properties_outbound::pgpool::PgSystemPropertiesRepository,
 };
 
+#[cfg(feature = "event_broker")]
 const EVENT_BROKER_DRAIN_TIMEOUT: Duration = email_service::shutdown::EVENT_BROKER_DRAIN;
 
 fn compose_email_api(
@@ -130,6 +135,7 @@ async fn main() -> anyhow::Result<()> {
 
     let worker_cancellation_token = CancellationToken::new();
     let worker_tracker = TaskTracker::new();
+    #[cfg(feature = "event_broker")]
     let event_broker_tracker = TaskTracker::new();
 
     worker_tracker.spawn(email_service::backfill_outbox::run(
@@ -137,11 +143,14 @@ async fn main() -> anyhow::Result<()> {
         sqs_client.clone(),
         worker_cancellation_token.clone(),
     ));
+    #[cfg(feature = "event_broker")]
     let macro_event_broker = MacroEventBrokerService::new(
         KafkaEventPublisher::new(config.kafka_brokers.as_ref())
             .context("failed to create kafka event publisher")?,
         macro_event_broker_outbound::spawner::TrackedSpawner::new(event_broker_tracker.clone()),
     );
+    #[cfg(not(feature = "event_broker"))]
+    let macro_event_broker = NoopMacroEventBroker;
 
     let contacts_ingress = Arc::new(email_service::composition::contacts_producer(
         aws_sdk_sqs::Client::new(&gmail_queue_aws_config),
@@ -444,7 +453,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let dss_client = DocumentStorageServiceClient::new(
-        config.internal_api_key.to_string(),
+        config.document_storage_service_auth_key.to_string(),
         DocumentStorageServiceUrl::new()?.to_string(),
     );
 
@@ -940,7 +949,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let db_scheduled = db.clone();
-    let email_api_scheduled = email_api_live;
+    let email_api_scheduled = email_api_live.clone();
     let s3_client_scheduled = s3_client.clone();
     let attachment_bucket_scheduled = config.attachment_bucket.to_string();
     let macro_event_broker_scheduled = macro_event_broker.clone();
@@ -964,6 +973,24 @@ async fn main() -> anyhow::Result<()> {
         )
         .await;
     });
+
+    // PRIVATE-HOOK: email_selfhost:local-poller-gate
+    if config.local_gmail_poller_enabled {
+        let db_poller = db.clone();
+        let email_api_poller = email_api_live;
+        let sqs_client_poller = sqs_client.clone();
+        let cancellation_token = worker_cancellation_token.clone();
+        worker_tracker.spawn(async move {
+            email_service::pubsub::local_poller::run_local_poller(
+                db_poller,
+                email_api_poller,
+                sqs_client_poller,
+                cancellation_token,
+            )
+            .await;
+        });
+        tracing::info!("Local Gmail poller spawned");
+    }
 
     #[cfg(feature = "sfs_map")]
     {
@@ -1025,15 +1052,18 @@ async fn main() -> anyhow::Result<()> {
         ),
     }
 
-    event_broker_tracker.close();
-    tracing::info!("Waiting for event broker publishes to drain");
-    match tokio::time::timeout(EVENT_BROKER_DRAIN_TIMEOUT, event_broker_tracker.wait()).await {
-        Ok(()) => tracing::info!("Event broker publishes drained"),
-        Err(error) => tracing::warn!(
-            error = ?error,
-            timeout_seconds = EVENT_BROKER_DRAIN_TIMEOUT.as_secs(),
-            "Timed out waiting for event broker publishes to drain"
-        ),
+    #[cfg(feature = "event_broker")]
+    {
+        event_broker_tracker.close();
+        tracing::info!("Waiting for event broker publishes to drain");
+        match tokio::time::timeout(EVENT_BROKER_DRAIN_TIMEOUT, event_broker_tracker.wait()).await {
+            Ok(()) => tracing::info!("Event broker publishes drained"),
+            Err(error) => tracing::warn!(
+                error = ?error,
+                timeout_seconds = EVENT_BROKER_DRAIN_TIMEOUT.as_secs(),
+                "Timed out waiting for event broker publishes to drain"
+            ),
+        }
     }
 
     tracing::info!("Shutdown signal received, exiting gracefully...");

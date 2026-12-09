@@ -1,10 +1,13 @@
+// PRIVATE-HOOK: self_host_health:settings_import
 import type { SettingsTab } from '@core/constant/SettingsState';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { lazyNamed } from '@core/util/lazyNamed';
+import { SelfHostHealth } from '@macro/self-host-health';
 import { Show, Suspense } from 'solid-js';
 import { CalendarSettings } from '../calendar/calendar-settings';
 import { CallSettings } from '../call-settings/call-settings';
 import { CrmSettings as Crm } from '../crm/crm-settings';
+import { Extensions } from '../extensions/Extensions';
 import { Usage } from '../usage/usage';
 import { Account } from './Account';
 import { AccountManagers } from './AccountManagers';
@@ -116,6 +119,13 @@ export function SettingsTabContent(props: {
       </Show>
       <Show when={isCurrentTab('Admin')}>
         <Admin />
+      </Show>
+      {/* PRIVATE-HOOK: self_host_health:settings_tab */}
+      <Show when={isCurrentTab('SelfHostHealth')}>
+        <SelfHostHealth />
+      </Show>
+      <Show when={isCurrentTab('Extensions')}>
+        <Extensions />
       </Show>
     </Suspense>
   );

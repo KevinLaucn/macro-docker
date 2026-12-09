@@ -95,17 +95,25 @@ function resolveProxyOrigin(configured: string | undefined) {
   if (!configured || typeof window === 'undefined') return configured;
   try {
     const url = new URL(configured);
-    url.hostname = window.location.hostname;
-    return url.origin;
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+      url.hostname = window.location.hostname;
+      return url.origin;
+    }
+    return configured;
   } catch {
     return configured;
   }
 }
 
+// PRIVATE-HOOK: windows_desktop:server-hosts
 export const SERVER_HOSTS: Servers =
   import.meta.env.MODE === 'development'
     ? selectLocalServers()
-    : serverHostRemote;
+    : (import.meta.env.VITE_LOCAL_SERVERS === 'ALL' &&
+        rawLocalBackendOrigin &&
+        rawLocalBackendOrigin !== 'same-origin' &&
+        proxyServers()) ||
+      serverHostRemote;
 
 /**
  * The app talks to a self-contained local stack (`run_local`, `just stack`)
@@ -123,7 +131,9 @@ function proxyServers(): Servers | undefined {
   if (!proxyOrigin || !wsProxyOrigin) return undefined;
   return {
     'auth-service': `${proxyOrigin}/auth`,
-    'auth-logout': serverHostLocal['auth-logout'],
+    'auth-logout': proxyOrigin.includes('localhost')
+      ? serverHostLocal['auth-logout']
+      : `${proxyOrigin}/login`,
     'pdf-service': serverHostLocal['pdf-service'], // no local container
     'document-storage-service': `${proxyOrigin}/dss`,
     'websocket-service': `${wsProxyOrigin}/websocket`,
@@ -213,6 +223,16 @@ function selectSyncServiceHost():
       worker: `https://${overrideHost}`,
       ws: `wss://${overrideHost}`,
     };
+  }
+  // PRIVATE-HOOK: windows_desktop:sync-service-host
+  if (
+    proxyOrigin &&
+    wsProxyOrigin &&
+    import.meta.env.VITE_LOCAL_SERVERS === 'ALL' &&
+    rawLocalBackendOrigin &&
+    rawLocalBackendOrigin !== 'same-origin'
+  ) {
+    return { worker: `${proxyOrigin}/sync`, ws: `${wsProxyOrigin}/sync` };
   }
   if (import.meta.env.MODE !== 'development') {
     return syncServiceHostRemote;

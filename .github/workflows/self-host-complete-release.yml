@@ -1,0 +1,187 @@
+# Complete a previously built release after packaging-only fixes. Never reuse
+# images across application/build-input changes: the allowlist below fails closed.
+# This fork-owned workflow publishes artifacts only; it never deploys production.
+name: Complete verified self-host release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact application commit of the verified images
+        type: string
+        required: true
+      version:
+        description: Existing immutable image tag to complete
+        type: string
+        required: true
+      bundle_run_id:
+        description: Successful run that produced the existing six-image bundle
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
+
+concurrency:
+  group: complete-self-host-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  complete:
+    name: Verify six images, build Lexical, and complete bundle
+    runs-on: ubuntu-latest
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      RELEASE_VERSION: ${{ inputs.version }}
+      BUNDLE_RUN_ID: ${{ inputs.bundle_run_id }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify immutable source and packaging-only changes
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$ ]]
+          [[ "$BUNDLE_RUN_ID" =~ ^[0-9]+$ ]]
+          git merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA"
+          git diff --name-only "$SOURCE_SHA" "$GITHUB_SHA" > /tmp/release-changed-paths
+          python3 - <<'PY'
+          from pathlib import Path
+          allowed = {
+              '.github/workflows/self-host-images.yml',
+              '.github/workflows/self-host-complete-release.yml',
+              'self-host/README.md',
+              'self-host/scripts/verify-release.py',
+          }
+          changed = set(Path('/tmp/release-changed-paths').read_text().splitlines())
+          assert changed <= allowed, f'Application/build inputs changed: {sorted(changed - allowed)}'
+          PY
+          gh run view "$BUNDLE_RUN_ID" --json conclusion --jq '.conclusion' | grep -qx success
+          gh run download "$BUNDLE_RUN_ID" --name "macro-deployment-bundle-$RELEASE_VERSION" --dir release-bundle
+          cp self-host/scripts/verify-release.py /tmp/release-verifier.py
+          git checkout --detach "$SOURCE_SHA"
+          cp self-host/.env.example release-bundle/.env.example
+          cp /tmp/release-verifier.py release-bundle/scripts/verify-release.py
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          release = json.loads(Path('release-bundle/release.json').read_text())
+          build = json.loads(Path('release-bundle/build-info.json').read_text())
+          assert release['git_sha'] == build['git_sha'] == os.environ['SOURCE_SHA']
+          assert release['registry_tag'] == os.environ['RELEASE_VERSION']
+          for path, field in [('Cargo.lock', 'cargo_lock_sha256'), ('flake.lock', 'flake_lock_sha256')]:
+              assert hashlib.sha256(Path(path).read_bytes()).hexdigest() == build[field], path
+          PY
+          mv release-bundle "$RUNNER_TEMP/verified-release-bundle"
+      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify all six existing artifacts before publishing anything
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          release = json.loads((Path(os.environ['RUNNER_TEMP']) / 'verified-release-bundle/release.json').read_text())
+          names = {'macro-services-email', 'macro-init-email', 'macro-web', 'macro-caddy',
+                   'macro-websocket-service', 'macro-sync-service'}
+          assert set(release['images']) == names
+          namespace = os.environ['GITHUB_REPOSITORY_OWNER'].lower()
+          for name in sorted(names):
+              image = f"ghcr.io/{namespace}/{name}:{os.environ['RELEASE_VERSION']}"
+              subprocess.run(['docker', 'pull', '--quiet', image], check=True)
+              info = json.loads(subprocess.check_output(['docker', 'image', 'inspect', image]))[0]
+              assert info['Config']['Labels']['org.opencontainers.image.revision'] == os.environ['SOURCE_SHA'], name
+              assert info['Os'] == 'linux' and info['Architecture'] == 'amd64', name
+              digest = release['images'][name]['digest']
+              assert release['images'][name]['image'] == image, name
+              assert f'ghcr.io/{namespace}/{name}@{digest}' in info['RepoDigests'], name
+          PY
+      - name: Build and smoke-test Lexical from the exact application commit
+        run: |
+          set -euo pipefail
+          ns="${GITHUB_REPOSITORY_OWNER,,}"
+          image="ghcr.io/$ns/macro-lexical-service:$RELEASE_VERSION"
+          needs_push=false
+          if docker pull "$image" > /tmp/lexical-pull.log 2>&1; then
+            [[ "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$SOURCE_SHA" ]]
+            [[ "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" == "$RELEASE_VERSION" ]]
+          else
+            cat /tmp/lexical-pull.log
+            pull_error="$(cat /tmp/lexical-pull.log)"
+            case "$pull_error" in
+              *"manifest unknown"*|*"manifest for $image not found"*|*"failed to resolve reference \"$image\": $image: not found"*) ;;
+              *) exit 1 ;;
+            esac
+            docker build -f docker/lexical-service.Dockerfile \
+              --label org.opencontainers.image.revision="$SOURCE_SHA" \
+              --label org.opencontainers.image.version="$RELEASE_VERSION" \
+              --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+              -t "$image" .
+            needs_push=true
+          fi
+          docker run -d --name lexical-release-smoke \
+            -e PORT=8096 -e INTERNAL_AUTH_KEY=release-smoke \
+            -e SYNC_SERVICE_AUTH_KEY=release-smoke -e SYNC_SERVICE_URL=http://127.0.0.1:8787 "$image"
+          trap 'docker logs lexical-release-smoke; docker rm -f lexical-release-smoke' EXIT
+          ready=false
+          for attempt in {1..30}; do
+            if docker exec lexical-release-smoke bun -e "fetch('http://127.0.0.1:8096/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
+          if [[ "$needs_push" == true ]]; then
+            for attempt in {1..3}; do
+              if docker push "$image"; then break; fi
+              [[ "$attempt" -lt 3 ]]
+              sleep 5
+            done
+          fi
+      - name: Strictly verify every image and complete the standalone bundle
+        run: |
+          set -euo pipefail
+          mv "$RUNNER_TEMP/verified-release-bundle" release-bundle
+          python3 - <<'PY'
+          import datetime, json, os, subprocess
+          from pathlib import Path
+          manifest_path = Path('release-bundle/release.json')
+          release = json.loads(manifest_path.read_text())
+          names = ['macro-services-email', 'macro-init-email', 'macro-web', 'macro-caddy',
+                   'macro-websocket-service', 'macro-sync-service', 'macro-lexical-service']
+          namespace = os.environ['GITHUB_REPOSITORY_OWNER'].lower()
+          for name in names:
+              image = f"ghcr.io/{namespace}/{name}:{os.environ['RELEASE_VERSION']}"
+              subprocess.run(['docker', 'pull', '--quiet', image], check=True)
+              info = json.loads(subprocess.check_output(['docker', 'image', 'inspect', image]))[0]
+              assert info['Config']['Labels']['org.opencontainers.image.revision'] == os.environ['SOURCE_SHA'], name
+              assert info['Os'] == 'linux' and info['Architecture'] == 'amd64', name
+              digests = [ref.split('@', 1)[1] for ref in info['RepoDigests'] if ref.startswith(f'ghcr.io/{namespace}/{name}@')]
+              assert len(set(digests)) == 1, (name, digests)
+              digest = digests[0]
+              if name in release['images']:
+                  assert release['images'][name] == {'image': image, 'digest': digest}, name
+              else:
+                  assert name == 'macro-lexical-service', name
+                  release['images'][name] = {'image': image, 'digest': digest}
+          release['packaging_git_sha'] = os.environ['GITHUB_SHA']
+          release['completed_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+          manifest_path.write_text(json.dumps(release, indent=2) + '\n')
+          PY
+          python3 release-bundle/scripts/verify-release.py --bundle-dir release-bundle
+          tar -czf "macro-release-$RELEASE_VERSION.tar.gz" -C release-bundle .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: macro-deployment-bundle-${{ inputs.version }}
+          path: release-bundle/
+          include-hidden-files: true
+          retention-days: 14

@@ -1,5 +1,6 @@
 import { IS_MAC } from '@core/constant/isMac';
 import { isDesktopPlatform } from '@core/util/platform';
+import { t } from '@macro/i18n';
 import { cn, Hotkey } from '@ui';
 import { createMemo, createSignal, For, Index, type JSX, Show } from 'solid-js';
 import { SettingsPage, SettingsSection, SettingsSurface } from './primitives';
@@ -880,55 +881,88 @@ function Keyboard(props: { keys?: string[] }): JSX.Element {
 
 const shortcutSections: ShortcutSection[] = [
   {
-    title: 'Core',
+    get title() {
+      return t('Core');
+    },
     items: [
       {
         keys: [`${cmdOrCtrl}+k`],
         codes: [CmdOrCtrl, 'KeyK'],
-        description: 'Open the command menu',
+        get description() {
+          return t('Open the command menu');
+        },
       },
       {
         keys: [`${cmdOrCtrl}+f`],
         codes: [CmdOrCtrl, 'KeyF'],
-        description: 'Search in current view',
+        get description() {
+          return t('Search in current view');
+        },
       },
-      { keys: ['c'], codes: ['KeyC'], description: 'Open the create menu' },
+      {
+        keys: ['c'],
+        codes: ['KeyC'],
+        get description() {
+          return t('Open the create menu');
+        },
+      },
       {
         keys: [`${cmdOrCtrl}+;`],
         codes: [CmdOrCtrl, 'Semicolon'],
-        description: 'Open settings panel',
+        get description() {
+          return t('Open settings panel');
+        },
       },
-      { keys: ['/'], codes: ['Slash'], description: 'Go to search view' },
+      {
+        keys: ['/'],
+        codes: ['Slash'],
+        get description() {
+          return t('Go to search view');
+        },
+      },
       {
         keys: [`${cmdOrCtrl}+j`],
         codes: [CmdOrCtrl, 'KeyJ'],
-        description: 'Focus AI chat',
+        get description() {
+          return t('Focus AI chat');
+        },
       },
       {
         keys: ['g'],
         codes: ['KeyG'],
-        description:
-          'Go to a view: then h Home, i Notifications (Home without them), a Agents, e Email (Signal), s Sent, f Files, d Documents, t Tasks, r Calendar, c Channels, o Customers; ? lists every letter, including those behind flags',
+        get description() {
+          return t(
+            'Go to a view: then h Home, i Notifications (Home without them), a Agents, e Email (Signal), s Sent, f Files, d Documents, t Tasks, r Calendar, c Channels, o Customers; ? lists every letter, including those behind flags'
+          );
+        },
       },
       {
         keys: ['?'],
         codes: ['ShiftLeft', 'Slash'],
-        description: 'Show shortcuts for the current view',
+        get description() {
+          return t('Show shortcuts for the current view');
+        },
       },
     ],
   },
   {
-    title: 'Splits',
+    get title() {
+      return t('Splits');
+    },
     items: [
       {
         keys: ['opt+['],
         codes: ['AltLeft', 'BracketLeft'],
-        description: 'Go back in current split',
+        get description() {
+          return t('Go back in current split');
+        },
       },
       {
         keys: ['opt+]'],
         codes: ['AltLeft', 'BracketRight'],
-        description: 'Go forward in current split',
+        get description() {
+          return t('Go forward in current split');
+        },
       },
       ...(isDesktopPlatform() && IS_MAC
         ? [
@@ -947,131 +981,225 @@ const shortcutSections: ShortcutSection[] = [
       {
         keys: ['shift+arrowleft'],
         codes: ['ShiftLeft', 'ArrowLeft'],
-        description: 'Focus split to the left',
+        get description() {
+          return t('Focus split to the left');
+        },
       },
       {
         keys: ['shift+arrowright'],
         codes: ['ShiftLeft', 'ArrowRight'],
-        description: 'Focus split to the right',
+        get description() {
+          return t('Focus split to the right');
+        },
       },
       {
         keys: ['shift+arrowup'],
         codes: ['ShiftLeft', 'ArrowUp'],
-        description: 'Focus split above',
+        get description() {
+          return t('Focus split above');
+        },
       },
       {
         keys: ['shift+arrowdown'],
         codes: ['ShiftLeft', 'ArrowDown'],
-        description: 'Focus split below',
+        get description() {
+          return t('Focus split below');
+        },
       },
       {
         keys: ['cmd+escape'],
         codes: ['MetaLeft', 'Escape'],
-        description: 'Back to list / close split',
+        get description() {
+          return t('Back to list / close split');
+        },
       },
       {
         keys: ['shift+escape'],
         codes: ['ShiftLeft', 'Escape'],
-        description: 'Spotlight split',
+        get description() {
+          return t('Spotlight split');
+        },
       },
-      { keys: ['\\'], codes: ['Backslash'], description: 'Create a split' },
+      {
+        keys: ['\\'],
+        codes: ['Backslash'],
+        get description() {
+          return t('Create a split');
+        },
+      },
       {
         keys: ['|'],
         codes: ['ShiftLeft', 'Backslash'],
-        description: 'Create a split below',
+        get description() {
+          return t('Create a split below');
+        },
       },
     ],
   },
   {
-    title: 'Tabs',
+    get title() {
+      return t('Tabs');
+    },
     items: [
       {
         keys: ['tab'],
         codes: ['Tab'],
-        description:
-          'Next tab at the top of the pane you are in. In a field, an editor or on a button, Tab moves focus as usual',
+        get description() {
+          return t(
+            'Next tab at the top of the pane you are in. In a field, an editor or on a button, Tab moves focus as usual'
+          );
+        },
       },
       {
         keys: ['shift+tab'],
         codes: ['ShiftLeft', 'Tab'],
-        description: 'Previous tab at the top of the pane',
+        get description() {
+          return t('Previous tab at the top of the pane');
+        },
       },
       {
         keys: ['1'],
         codes: ['Digit1'],
-        description:
-          'Go to a tab at the top of the pane by its position, 1 to 9',
+        get description() {
+          return t('Go to a tab at the top of the pane by its position, 1 to 9');
+        },
       },
       ...(IS_MAC
         ? [
             {
               keys: ['ctrl+tab'],
               codes: ['ControlLeft', 'Tab'],
-              description: 'Next window tab (Mac app)',
+              get description() {
+                return t('Next window tab (Mac app)');
+              },
             },
             {
               keys: ['opt+cmd+arrowright'],
               codes: ['AltLeft', 'MetaLeft', 'ArrowRight'],
-              description: 'Next window tab (Mac app)',
+              get description() {
+                return t('Next window tab (Mac app)');
+              },
             },
             {
               keys: ['opt+cmd+arrowleft'],
               codes: ['AltLeft', 'MetaLeft', 'ArrowLeft'],
-              description: 'Previous window tab (Mac app)',
+              get description() {
+                return t('Previous window tab (Mac app)');
+              },
             },
             {
               keys: ['cmd+1'],
               codes: ['MetaLeft', 'Digit1'],
-              description: 'Go to a window tab by its position (Mac app)',
+              get description() {
+                return t('Go to a window tab by its position (Mac app)');
+              },
             },
           ]
         : []),
     ],
   },
   {
-    title: 'Unified List',
+    get title() {
+      return t('Unified List');
+    },
     items: [
       {
         keys: ['enter'],
         codes: ['Enter'],
-        description: 'Open item in current split',
+        get description() {
+          return t('Open item in current split');
+        },
       },
       {
         keys: ['shift+enter'],
         codes: ['ShiftLeft', 'Enter'],
-        description: 'Open item in a new split',
+        get description() {
+          return t('Open item in a new split');
+        },
       },
-      { keys: ['arrowup'], codes: ['ArrowUp'], description: 'Move up' },
-      { keys: ['arrowdown'], codes: ['ArrowDown'], description: 'Move down' },
+      {
+        keys: ['arrowup'],
+        codes: ['ArrowUp'],
+        get description() {
+          return t('Move up');
+        },
+      },
+      {
+        keys: ['arrowdown'],
+        codes: ['ArrowDown'],
+        get description() {
+          return t('Move down');
+        },
+      },
       {
         keys: ['shift+arrowup'],
         codes: ['ShiftLeft', 'ArrowUp'],
-        description: 'Select up',
+        get description() {
+          return t('Select up');
+        },
       },
       {
         keys: ['shift+arrowdown'],
         codes: ['ShiftLeft', 'ArrowDown'],
-        description: 'Select down',
+        get description() {
+          return t('Select down');
+        },
       },
       {
         keys: ['arrowleft'],
         codes: ['ArrowLeft'],
-        description: 'Collapse item',
+        get description() {
+          return t('Collapse item');
+        },
       },
       {
         keys: ['arrowright'],
         codes: ['ArrowRight'],
-        description: 'Expand item',
+        get description() {
+          return t('Expand item');
+        },
       },
-      { keys: ['space'], codes: ['Space'], description: 'Preview item' },
-      { keys: ['f'], codes: ['KeyF'], description: 'Open filter menu' },
-      { keys: ['x'], codes: ['KeyX'], description: 'Select items' },
-      { keys: ['e'], codes: ['KeyE'], description: 'Mark done' },
-      { keys: ['u'], codes: ['KeyU'], description: 'Mark unread' },
+      {
+        keys: ['space'],
+        codes: ['Space'],
+        get description() {
+          return t('Preview item');
+        },
+      },
+      {
+        keys: ['f'],
+        codes: ['KeyF'],
+        get description() {
+          return t('Open filter menu');
+        },
+      },
+      {
+        keys: ['x'],
+        codes: ['KeyX'],
+        get description() {
+          return t('Select items');
+        },
+      },
+      {
+        keys: ['e'],
+        codes: ['KeyE'],
+        get description() {
+          return t('Mark done');
+        },
+      },
+      {
+        keys: ['u'],
+        codes: ['KeyU'],
+        get description() {
+          return t('Mark unread');
+        },
+      },
       {
         keys: ['shift+u'],
         codes: ['ShiftLeft', 'KeyU'],
-        description: 'Mark read',
+        get description() {
+          return t('Mark read');
+        },
       },
       {
         keys: ['#'],
@@ -1225,7 +1353,7 @@ function ShortcutSectionComponent(props: { section: ShortcutSection }) {
     <SettingsSection title={props.section.title}>
       <div class="divide-y divide-ink/5">
         <For each={props.section.items}>
-          {(item) => <ShortcutRow item={item} spacer="or" />}
+          {(item) => <ShortcutRow item={item} spacer={t('or')} />}
         </For>
       </div>
     </SettingsSection>

@@ -1,3 +1,4 @@
+import { getAppCapabilities } from '@core/constant/featureFlags';
 import { useUserId } from '@core/context/user';
 import { throwOnErr } from '@core/util/result';
 import { agentHarnessServiceClient } from '@service-agent-harness/client';
@@ -56,6 +57,8 @@ export function agentModelsQueryOptions(
       target.harness,
       target.harnessId ?? null,
     ] as const,
+    // PRIVATE-HOOK: selfhost_runtime:agent-models-capability-gate
+    enabled: getAppCapabilities().agents,
     queryFn: async ({
       signal,
     }: {
@@ -78,7 +81,7 @@ export function useAgentModelsQueries(
   return useQueries(() => ({
     queries: targets().map((target) => ({
       ...agentModelsQueryOptions(target, userId()),
-      enabled: Boolean(userId()),
+      enabled: getAppCapabilities().agents && Boolean(userId()),
     })),
   }));
 }
@@ -91,6 +94,7 @@ export function useAgentModelsQuery(
   const userId = useUserId();
   return useQuery(() => ({
     ...agentModelsQueryOptions(target(), userId()),
-    enabled: Boolean(userId()) && enabled(),
+    // PRIVATE-HOOK: selfhost_runtime:single-agent-models-gate
+    enabled: getAppCapabilities().agents && Boolean(userId()) && enabled(),
   }));
 }

@@ -3,6 +3,7 @@ import { FloatRegions } from '@components/app/mobile/float-regions/float-region-
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { getTranslatedThreadTitle } from '@macro/email-translation';
 import { MessageReadVisibilityProvider } from '@notifications/components/MessageReadVisibility';
 import {
   markNotificationsForEntityAsReadInBackground,
@@ -183,7 +184,8 @@ export function MessageList(props: MessageListProps) {
             <div class="macro-message-width macro-message-padding w-full pt-6 pb-3">
               <EmailThreadTitle
                 onCopy={viewContext.copySubject}
-                title={title()}
+                // PRIVATE-HOOK: email_translation:mobile-thread-title
+                title={getTranslatedThreadTitle(context.thread()?.db_id, title()) ?? ''}
                 copyReveal="always"
                 class="text-xl pt-1 pb-0"
               />

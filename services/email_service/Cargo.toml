@@ -79,19 +79,33 @@ test = false
 
 [features]
 attachment_upload = []
+calendar = []
 connection_gateway = []
 contacts_sync = []
 default = [
   "attachment_upload",
+  "calendar",
   "connection_gateway",
   "contacts_sync",
+  "event_broker",
   "gmail_webhook_auth",
   "sfs_map",
   "sfs_delete",
 ]
+event_broker = []
 gmail_webhook_auth = []
 local_auth = ["macro_authorization_inbound/local_auth"]
 local_queue = []
+self-host-email = [
+  "attachment_upload",
+  "calendar",
+  "connection_gateway",
+  "contacts_sync",
+  "event_broker",
+  "gmail_webhook_auth",
+  "sfs_map",
+  "sfs_delete",
+]
 sfs_map = []
 sfs_delete = []
 

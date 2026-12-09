@@ -64,6 +64,23 @@ impl PgMailboxSync {
                 AND t.provider_id IS NULL
                 AND NOT EXISTS (SELECT 1 FROM email_threads other WHERE other.link_id = $2 AND other.provider_id = $3 AND other.id <> t.id)
         "#,lease.message_id,lease.mailbox.link_id,draft.conversation_id.as_str()).execute(&mut **tx).await.map_err(db_error)?;
+        // PRIVATE-HOOK: email_reply_subject:draft-bind-alias
+        let bound_thread_id = sqlx::query_scalar!(
+            "SELECT thread_id FROM email_messages WHERE id = $1 AND link_id = $2",
+            lease.message_id,
+            lease.mailbox.link_id
+        )
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(db_error)?;
+        email_db_client::threads::provider_identity::record_provider_thread_alias(
+            &mut **tx,
+            lease.mailbox.link_id,
+            draft.conversation_id.as_str(),
+            bound_thread_id,
+        )
+        .await
+        .map_err(|_| MailboxError::Persistence)?;
         sqlx::query!(
             "UPDATE email_mailbox_drafts SET provider_id = $2 WHERE message_id = $1",
             lease.message_id,

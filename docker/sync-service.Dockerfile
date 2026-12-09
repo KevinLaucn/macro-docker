@@ -58,6 +58,7 @@ RUN --mount=type=cache,id=macro-sync-cargo-registry,target=/usr/local/cargo/regi
     --mount=type=cache,id=macro-sync-worker-build-tools,target=/root/.cache/worker-build,sharing=locked \
     <<'EOF'
 set -eu
+sed -i '/search-upload-worker/d' /app/Cargo.toml
 arch="$(uname -m)"
 case "$arch" in
   x86_64) esbuild=linux-x64 ;;
@@ -88,8 +89,18 @@ EOF
 
 # Runtime: wrangler dev serving the prebuilt worker. Needs node + the
 # production npm deps (wrangler brings miniflare/workerd along), the built
-# worker, the wrangler config, and the D1 migrations — nothing else.
+# worker, the wrangler config, and the D1 migrations — nothing else. Keep this
+# image independently publishable for the self-host worker.
 FROM node:22-bookworm-slim
+
+ARG MACRO_VERSION=dev
+ARG GIT_SHA=unknown
+
+LABEL org.opencontainers.image.title="Macro sync service" \
+      org.opencontainers.image.source="https://github.com/KevinLaucn/macro-docker" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.version="${MACRO_VERSION}" \
+      org.opencontainers.image.revision="${GIT_SHA}"
 
 WORKDIR /app
 
@@ -104,4 +115,4 @@ EXPOSE 8787
 
 # Generate .dev.vars from environment variables so wrangler can resolve secret bindings,
 # apply local D1 migrations, then start.
-CMD ["sh", "-c", "printf \"LOCAL_API_KEY=%s\\nDOCUMENT_PERMISSIONS_SECRET=%s\\nSPS_API_SECRET_KEY=%s\\nDSS_INTERNAL_AUTH_KEY=%s\\nLEXICAL_SERVICE_AUTH_KEY=%s\\n\" \"$INTERNAL_API_SECRET_KEY\" \"$DOCUMENT_PERMISSIONS_SECRET\" \"$INTERNAL_API_SECRET_KEY\" \"$DSS_INTERNAL_AUTH_KEY\" \"$INTERNAL_API_SECRET_KEY\" > .dev.vars && CI=true npx wrangler d1 migrations apply USER_PEER_MAPPING --local --config wrangler.docker.toml && exec npx wrangler dev --local --ip 0.0.0.0 --port 8787 --config wrangler.docker.toml --var \"OTEL_EXPORTER_OTLP_ENDPOINT:${OTEL_EXPORTER_OTLP_ENDPOINT:-}\""]
+CMD ["sh", "-c", "printf \"LOCAL_API_KEY=%s\\nDOCUMENT_PERMISSIONS_SECRET=%s\\nSPS_API_SECRET_KEY=%s\\nDSS_INTERNAL_AUTH_KEY=%s\\nLEXICAL_SERVICE_AUTH_KEY=%s\\nMACRO_DOMAIN=%s\\n\" \"$INTERNAL_API_SECRET_KEY\" \"$DOCUMENT_PERMISSIONS_SECRET\" \"$INTERNAL_API_SECRET_KEY\" \"$DSS_INTERNAL_AUTH_KEY\" \"$INTERNAL_API_SECRET_KEY\" \"$MACRO_DOMAIN\" > .dev.vars && CI=true npx wrangler d1 migrations apply USER_PEER_MAPPING --local --config wrangler.docker.toml && exec npx wrangler dev --local --ip 0.0.0.0 --port 8787 --config wrangler.docker.toml --var \"OTEL_EXPORTER_OTLP_ENDPOINT:${OTEL_EXPORTER_OTLP_ENDPOINT:-}\""]

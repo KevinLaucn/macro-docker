@@ -93,51 +93,86 @@ export type ShareStatus = {
   tooltip: string;
 };
 
+import { t } from '@macro/i18n';
+
 const LINK_SHARE_SCOPE_COPY: Record<LinkShareScope, LinkShareScopeCopy> = {
   NONE: {
-    label: 'Only people with access',
-    title: 'Only people with access',
-    description: 'The link only works for people who already have access.',
+    get label() {
+      return t('Only people with access');
+    },
+    get title() {
+      return t('Only people with access');
+    },
+    get description() {
+      return t('The link only works for people who already have access.');
+    },
   },
   PUBLIC: {
-    label: 'Anyone with the link',
-    title: 'Anyone with the link',
-    description: 'Anyone with the link can access this item.',
+    get label() {
+      return t('Anyone with the link');
+    },
+    get title() {
+      return t('Anyone with the link');
+    },
+    get description() {
+      return t('Anyone with the link can access this item.');
+    },
   },
   TEAM: {
-    label: 'Team members with the link',
-    title: 'Team members with the link',
-    description:
-      "Members of the owner's team can open this link. Others need to be added separately.",
+    get label() {
+      return t('Team members with the link');
+    },
+    get title() {
+      return t('Team members with the link');
+    },
+    get description() {
+      return t(
+        "Members of the owner's team can open this link. Others need to be added separately."
+      );
+    },
   },
 };
 
 const TEAM_SHARE_COPY: Record<TeamShareScope, string> = {
-  NONE: 'No team access',
-  view: 'Can view',
-  comment: 'Can comment',
-  edit: 'Can edit',
+  get NONE() {
+    return t('No team access');
+  },
+  get view() {
+    return t('Can view');
+  },
+  get comment() {
+    return t('Can comment');
+  },
+  get edit() {
+    return t('Can edit');
+  },
 };
 
 export const LINK_SHARE_SCOPE_OPTIONS = (
   ['NONE', 'PUBLIC', 'TEAM'] as const
 ).map((scope) => ({
   value: scope,
-  label: LINK_SHARE_SCOPE_COPY[scope].label,
+  get label() {
+    return LINK_SHARE_SCOPE_COPY[scope].label;
+  },
 }));
 
 export const TEAM_SHARE_SCOPE_OPTIONS = (
   ['NONE', 'view', 'comment', 'edit'] as const
 ).map((scope) => ({
   value: scope,
-  label: TEAM_SHARE_COPY[scope],
+  get label() {
+    return TEAM_SHARE_COPY[scope];
+  },
 }));
 
 export const CALL_TEAM_SHARE_SCOPE_OPTIONS = (
   ['NONE', 'view'] as const satisfies readonly CallTeamShareScope[]
 ).map((scope) => ({
   value: scope,
-  label: TEAM_SHARE_COPY[scope],
+  get label() {
+    return TEAM_SHARE_COPY[scope];
+  },
 }));
 
 export function teamShareScopeOptionsForItem(itemType: ShareItemType) {

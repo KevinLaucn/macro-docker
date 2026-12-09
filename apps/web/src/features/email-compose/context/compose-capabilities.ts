@@ -255,7 +255,8 @@ export type EmailSendProgress =
   | { state: 'pending' }
   | { state: 'accepted'; undoUntil: string }
   | { state: 'sent' }
-  | { state: 'failed' }
+  // PRIVATE-HOOK: windows_desktop:send-progress-failed-reason
+  | { state: 'failed'; reason?: string }
   | { state: 'cancelled' }
   | { state: 'unconfirmed' }
   | { state: 'untracked' };
@@ -410,6 +411,8 @@ export interface EmailComposeAccounts {
   loading: Accessor<boolean>;
   failed: Accessor<boolean>;
   primaryId: Accessor<string | undefined>;
+  /** New-message preference; never changes the primary inbox's transport identity. */
+  defaultComposeId?: Accessor<string | undefined>;
 }
 
 /** View wiring; controllers do not receive these presentation capabilities. */

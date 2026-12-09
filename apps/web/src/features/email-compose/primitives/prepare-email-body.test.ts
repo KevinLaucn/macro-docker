@@ -255,6 +255,26 @@ describe('prepareEmailBodyFromHtml', () => {
     expect(quotes[0].textContent).toContain('already quoted');
   });
 
+  it('normalizes relative static-file image src to absolute url with window origin', () => {
+    const prepared = prepareEmailBodyFromHtml(
+      '<p>Look at this:</p><img src="/static-file/file/test-uuid-123" width="500" height="200" alt="img">'
+    );
+    const decoded = decodeBase64Utf8(prepared.bodyHtml);
+    expect(decoded).toContain(
+      `src="${window.location.origin}/static-file/file/test-uuid-123"`
+    );
+  });
+
+  it('restores image src from data-image-id if src is empty or blob', () => {
+    const prepared = prepareEmailBodyFromHtml(
+      '<p>Uploading:</p><img src="blob:http://localhost/abc" data-image-id="restored-uuid-456" width="300" height="150" alt="pasted">'
+    );
+    const decoded = decodeBase64Utf8(prepared.bodyHtml);
+    expect(decoded).toContain(
+      `src="${window.location.origin}/static-file/file/restored-uuid-456"`
+    );
+  });
+
   it('converts booking link mentions to clickable anchor tags', () => {
     const prepared = prepareEmailBodyFromHtml(
       '<p>Book a meeting: <span data-booking-link-mention="true" data-booking-profile-id="abc123" data-booking-slug="30min" data-booking-label="30 Minute Meeting" data-booking-url="https://macro.com/app/book/abc123/30min">30 Minute Meeting</span></p>'

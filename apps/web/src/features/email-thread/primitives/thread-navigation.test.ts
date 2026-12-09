@@ -28,7 +28,7 @@ it('replies to the latest or selected message, and Enter replies all to the late
     state.context.messages.setFocused('first');
     expect(handlers?.replyToFocusedMessage()).toBe(true);
     expect(state.context.replyRequest.messageId()).toBe('first');
-    expect(state.context.messages.replyingToMessageId()).toBe('first');
+    expect(state.context.mobileReplyComposer.messageId()).toBe('first');
     state.setSnapshot(thread([]));
     expect(handlers?.replyToFocusedMessage()).toBe(false);
   } finally {
@@ -191,6 +191,7 @@ it('stops arrows at a reply under its own card after newer mail arrives', () => 
 
     expect(handlers?.navigateToNextMessage(key('ArrowDown'))).toBe(true);
     expect(state.context.messages.focusedId()).toBe('c');
+    expect(document.activeElement).not.toBe(editor);
 
     expect(handlers?.navigateToPreviousMessage(key('ArrowUp'))).toBe(true);
     expect(document.activeElement).toBe(editor);

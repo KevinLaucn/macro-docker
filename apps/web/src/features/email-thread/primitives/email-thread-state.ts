@@ -1,6 +1,12 @@
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { Accessor } from 'solid-js';
-import { createEffect, createMemo, createSignal, on } from 'solid-js';
+import {
+  createComputed,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+} from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { EmailRecipient } from '../../email-compose/core/email-recipient';
 import type { ReplyType } from '../../email-compose/core/reply-type';
@@ -98,21 +104,12 @@ export type EmailThreadState = {
     expandedBodyIds: Record<string, boolean>;
     setExpandedBodyId: (id: string, expanded: boolean) => void;
     isBodyExpanded: (id: string) => boolean;
-    replyingToMessageId: Accessor<string | undefined>;
-    setReplyingToMessageId: (id: string | undefined) => void;
-    bottomReplyOpen: Accessor<boolean>;
-    setBottomReplyOpen: (open: boolean) => void;
-    /** A reply opened at the bottom of a message stays open on it after
-     *  newer mail arrives, until it is sent or closed. */
-    bottomReplyOpenOn: (messageId: string) => boolean;
-    closeBottomReplyOn: (messageId: string) => void;
     // Sender emails (lowercased) with a CATEGORY_PERSONAL message in the thread
     personalSenders: Accessor<Set<string>>;
   };
   mobileReplyComposer: {
     open: Accessor<boolean>;
     messageId: Accessor<string | undefined>;
-    setOpen: (open: boolean) => void;
     openForMessage: (id: string) => void;
     close: () => void;
   };
@@ -345,50 +342,19 @@ export function createEmailThreadState(
   });
   const [hiddenChipFocused, setHiddenChipFocused] = createSignal(false);
   const [hoveredStop, setHoveredStop] = createSignal<HoveredThreadStop>();
-  const [replyingToMessageId, setReplyingToMessageId] = createSignal<string>();
-  const [bottomReplies, setBottomReplies] = createSignal<{
+  // PRIVATE-HOOK: email_reply_dialog:target
+  const [replyTarget, setReplyTarget] = createSignal<{
     threadId: string;
-    messageIds: readonly string[];
+    messageId: string;
   }>();
-  // An open reply belongs to the message it was opened on, even when sending
-  // or new mail adds a newer last message to the thread.
-  const bottomReplyOpenOn = (messageId: string) => {
-    const replies = bottomReplies();
-    return (
-      !!replies &&
-      replies.threadId === selected()?.db_id &&
-      replies.messageIds.some((id) => sameMessage(id, messageId))
-    );
+  const replyThreadId = createMemo(threadContext.source.id);
+  const replyTargetId = () => {
+    const target = replyTarget();
+    return target?.threadId === replyThreadId() ? target?.messageId : undefined;
   };
-  const bottomReplyOpen = () => {
-    const messageId = selected()?.filtered.at(-1)?.db_id;
-    return !!messageId && bottomReplyOpenOn(messageId);
-  };
-  // Replies are kept for one thread: a write for another thread, or a close
-  // while none is shown, drops the rest.
-  const setBottomReplyOn = (messageId: string, open: boolean) => {
-    const threadId = selected()?.db_id;
-    if (!threadId) {
-      setBottomReplies(undefined);
-      return;
-    }
-    setBottomReplies((replies) => {
-      const kept =
-        replies?.threadId === threadId
-          ? replies.messageIds.filter((id) => !sameMessage(id, messageId))
-          : [];
-      return { threadId, messageIds: open ? [...kept, messageId] : kept };
-    });
-  };
-  const setBottomReplyOpen = (open: boolean) => {
-    const messageId = selected()?.filtered.at(-1)?.db_id;
-    if (messageId) setBottomReplyOn(messageId, open);
-    else if (!open) setBottomReplies(undefined);
-  };
-  const [mobileReplyComposerOpen, setMobileReplyComposerOpen] =
-    createSignal(false);
-  const [mobileReplyComposerMessageId, setMobileReplyComposerMessageId] =
-    createSignal<string>();
+  createComputed(
+    on(replyThreadId, () => setReplyTarget(undefined), { defer: true })
+  );
   const [replyRequest, setReplyRequest] = createSignal<{
     messageId: string;
     replyType: ReplyType;
@@ -589,25 +555,15 @@ export function createEmailThreadState(
       expandedBodyIds: expandedMessageBodyIds,
       setExpandedBodyId: setExpandedMessageBodyIds,
       isBodyExpanded: (id: string) => expandedMessageBodyIds[id] ?? false,
-      replyingToMessageId,
-      setReplyingToMessageId,
-      bottomReplyOpen,
-      setBottomReplyOpen,
-      bottomReplyOpenOn,
-      closeBottomReplyOn: (messageId) => setBottomReplyOn(messageId, false),
     },
     mobileReplyComposer: {
-      open: mobileReplyComposerOpen,
-      messageId: mobileReplyComposerMessageId,
-      setOpen: setMobileReplyComposerOpen,
-      openForMessage: (id: string) => {
-        setMobileReplyComposerMessageId(id);
-        setMobileReplyComposerOpen(true);
+      open: () => replyTargetId() !== undefined,
+      messageId: replyTargetId,
+      openForMessage: (messageId) => {
+        const threadId = selected()?.db_id;
+        if (threadId) setReplyTarget({ threadId, messageId });
       },
-      close: () => {
-        setMobileReplyComposerOpen(false);
-        setMobileReplyComposerMessageId(undefined);
-      },
+      close: () => setReplyTarget(undefined),
     },
     replyRequest: {
       messageId: () => replyRequest()?.messageId,

@@ -34,6 +34,18 @@ fn openai_provider_routes_to_responses() {
 }
 
 #[test]
+fn unavailable_optional_providers_do_not_block_openai() {
+    let router = test_router();
+    for model in ["fireworks/kimi-k3", "cerebras/llama", "google/gemini"] {
+        assert!(router.route(model).is_err());
+    }
+    assert!(matches!(
+        router.route("openai/gpt-5.5").unwrap(),
+        RoutedModel::OpenAiResponses(_)
+    ));
+}
+
+#[test]
 fn unroutable_ids_fall_back_to_the_smart_model() {
     let router = test_router();
 
@@ -91,6 +103,39 @@ fn fireworks_provider_routes_to_chat_completions() {
     assert!(matches!(routed, RoutedModel::OpenAiChatCompletions(_)));
     assert_eq!(routed.provider(), "fireworks");
     assert_eq!(routed.model_name(), "kimi-k3");
+}
+
+#[test]
+fn openrouter_provider_routes_to_chat_completions() {
+    let router = test_router().with_openai_client(
+        "openrouter",
+        openai::CompletionsClient::builder()
+            .api_key("test-openrouter-key")
+            .base_url("https://openrouter.ai/api/v1")
+            .build()
+            .unwrap(),
+    );
+
+    let routed = router
+        .route("openrouter/anthropic/claude-sonnet-4.6")
+        .unwrap();
+    assert!(matches!(routed, RoutedModel::OpenAiChatCompletions(_)));
+    assert_eq!(routed.provider(), "openrouter");
+    assert_eq!(routed.model_name(), "anthropic/claude-sonnet-4.6");
+
+    let overridden = router.clone().with_runtime_overrides(
+        false,
+        true,
+        Some("openai/gpt-5.6".to_owned()),
+        Some("openai/gpt-5-mini".to_owned()),
+    );
+    let smart_routed = overridden.route("anthropic/claude-opus-4-8").unwrap();
+    assert_eq!(smart_routed.provider(), "openrouter");
+    assert_eq!(smart_routed.model_name(), "openai/gpt-5-mini");
+
+    let fast_routed = overridden.route("openai/gpt-5.6-mini").unwrap();
+    assert_eq!(fast_routed.provider(), "openrouter");
+    assert_eq!(fast_routed.model_name(), "openai/gpt-5-mini");
 }
 
 #[test]

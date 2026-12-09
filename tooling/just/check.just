@@ -13,6 +13,45 @@
 # Override the diff base with CHECK_BASE=<ref> (useful in shallow clones,
 # where no origin/main merge-base exists and the scope silently narrows to
 # uncommitted work only).
+private-hook-check:
+    ruby .github/scripts/check-private-hooks.rb
+
+fork-gate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base="${CHECK_BASE:-$(ruby -e 'require "yaml"; puts YAML.safe_load(File.read(".fork/upstream.yml"), permitted_classes: [], aliases: false).fetch("last_merged_upstream_sha")')}"
+    echo "fork-gate upstream base: $base"
+    ruby .github/scripts/check-private-hooks.rb
+    ruby .github/scripts/check-fork-overrides.rb --check
+    ruby .github/scripts/check-fork-retirements.rb --upstream "$base"
+    ruby .github/scripts/check-zero-cloud.rb --base "$base" --head HEAD
+    ruby .github/scripts/check-telemetry-privacy.rb --base "$base" --head HEAD
+    ruby .github/scripts/check-upstream-overlap.rb --base "$base" --head HEAD
+    bun run --cwd packages/fork/read-receipts test
+    just test-email-attachment-recovery
+    ruby .github/scripts/check-core-drift.rb --upstream "$base"
+    ruby .github/scripts/check-fork-i18n.rb
+    python3 self-host/scripts/check-drift.py
+    python3 self-host/scripts/verify-release.py
+    just --justfile apps/web/justfile build-cache-wasm
+    node self-host/scripts/verify-cache-wasm.mjs apps/web/src/lib/graphql-cache/wasm
+    just test-browser-runtime
+    just test-mail-realtime
+
+test-mail-realtime:
+    bun run --cwd packages/fork/email-realtime test
+    bunx vitest run --config packages/fork/email-realtime/vitest.integration.config.ts
+    \cd apps/web && bunx vitest run --config src/lib/queries/vitest.config.ts src/lib/queries/email/graphql/thread.test.ts
+    \cd apps/web && bunx vitest run --config src/lib/core/vitest.config.ts src/lib/service-clients/service-storage/graphql-soup-websocket.test.ts src/features/notifications/tests/notification-source.test.ts
+
+test-browser-runtime:
+    python3 -m unittest discover -s self-host/scripts -p 'test_web_assets.py'
+    \cd apps/web && bunx vitest run --config src/lib/queries/vitest.config.ts src/lib/queries/agents/models.test.tsx src/lib/queries/agent-session/warm.test.tsx
+    \cd apps/web && bunx vitest run --config src/lib/core/vitest.config.ts src/lib/core/hotkey/utils.test.ts
+
+test-email-attachment-recovery:
+    ruby .github/scripts/check-email-attachment-contract.rb
+
 check *ARGS:
     #!/usr/bin/env bash
     set -uo pipefail

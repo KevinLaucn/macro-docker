@@ -35,32 +35,43 @@ export const [PosthogProvider, usePosthog] = createAssertedContextProvider(
     // leave featureFlags empty, but destructive flag-off fallbacks (e.g.
     // RedirectSplit) must not fire before the answer arrives. Set even on
     // errorsLoading so a PostHog outage degrades to flags-off, not a hang.
+    const isPosthogConfigured =
+      posthogStarted && !!import.meta.env.VITE_POSTHOG_API_KEY;
     const [flagsLoaded, setFlagsLoaded] = createSignal(
-      !posthogStarted || cachedFlags.length > 0
+      !isPosthogConfigured || cachedFlags.length > 0
     );
     // Whether the last fetch got no answer at all (blocked, offline, PostHog
     // down), as opposed to an answer that says a flag is off.
     const [flagsUnreachable, setFlagsUnreachable] = createSignal(
-      !posthogStarted
+      !isPosthogConfigured
     );
 
-    const unsub = analytics.posthog.onFeatureFlags((flags, _, ctx) => {
-      // Flags usually arrive after first paint and swap flagged subtrees,
-      // often to lazy views. A transition keeps the painted UI until the new
-      // one is ready instead of flashing Suspense fallbacks in between.
-      startTransition(() => {
-        // Order matters: signals propagate synchronously, so flagsLoaded must
-        // only flip after the flag values are in place — the other way around,
-        // flag-off fallbacks fire against the still-empty flag list.
-        if (!ctx?.errorsLoading) {
-          setFeatureFlags(flags);
-        }
-        setFlagsUnreachable(ctx?.errorsLoading === true);
-        setFlagsLoaded(true);
-      }).catch((error) => Telemetry.error(error, { surface: 'feature-flags' }));
-    });
+    if (isPosthogConfigured) {
+      const unsub = analytics.posthog.onFeatureFlags((flags, _, ctx) => {
+        // Flags usually arrive after first paint and swap flagged subtrees,
+        // often to lazy views. A transition keeps the painted UI until the new
+        // one is ready instead of flashing Suspense fallbacks in between.
+        startTransition(() => {
+          // Order matters: signals propagate synchronously, so flagsLoaded must
+          // only flip after the flag values are in place — the other way around,
+          // flag-off fallbacks fire against the still-empty flag list.
+          if (!ctx?.errorsLoading) {
+            setFeatureFlags(flags);
+          }
+          setFlagsUnreachable(ctx?.errorsLoading === true);
+          setFlagsLoaded(true);
+        }).catch((error) => Telemetry.error(error, { surface: 'feature-flags' }));
+      });
 
-    onCleanup(unsub);
+      const timeout = setTimeout(() => {
+        setFlagsLoaded(true);
+      }, 3000);
+
+      onCleanup(() => {
+        unsub();
+        clearTimeout(timeout);
+      });
+    }
 
     return {
       instance: analytics.posthog,

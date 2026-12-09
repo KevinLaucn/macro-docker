@@ -1,0 +1,404 @@
+# Self-host deployment artifact.
+# Kept in sync with the Macro local service inventory using:
+#   python3 self-host/scripts/check-drift.py
+#
+# Source of truth:
+# tooling/xtask/crates/xtask_local/src/local/inventory.rs
+#
+# Two sites:
+#   {$MACRO_DOMAIN}  the app and every API, on one origin. The frontend bundle
+#                    is built with VITE_LOCAL_BACKEND_ORIGIN=same-origin, so it
+#                    calls these paths relatively and needs no rebuild to move
+#                    between hostnames.
+#   {$S3_DOMAIN}     object storage. Presigned URLs are signed for this exact
+#                    host, so this site must not rewrite the Host header
+#                    (Caddy passes it through by default — do not add
+#                    `header_up Host`).
+{
+	email {$ACME_EMAIL}
+	# Point at a private ACME server (e.g. step-ca) for an internal install.
+	# Leave unset for Let's Encrypt. For a LAN-only install with no public DNS,
+	# replace the `{$MACRO_DOMAIN} {` line below with `{$MACRO_DOMAIN} {
+	# tls internal` instead.
+	acme_ca {$ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+	admin off
+}
+
+{$MACRO_DOMAIN} {
+	log {
+		output stdout
+		format json
+	}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Proxy liveness, distinct from any service's /health.
+	handle /_healthz {
+		respond "ok" 200
+	}
+
+	# --- generated service routes -------------------------------------------
+	handle_path /auth/* {
+		reverse_proxy authentication-service:8080
+	}
+	@connection_gateway path /connection-gateway /connection-gateway/*
+	handle @connection_gateway {
+		uri strip_prefix /connection-gateway
+		reverse_proxy connection-gateway:8080
+	}
+	handle_path /contacts/* {
+		reverse_proxy contacts-service:8080
+	}
+	handle_path /calendar/* {
+		reverse_proxy calendar-service:8080
+	}
+	@cognition path /cognition /cognition/*
+	handle @cognition {
+		reverse_proxy agent-harness-service:8080 {
+			flush_interval -1
+			lb_try_duration 4s
+			lb_try_interval 250ms
+		}
+	}
+	handle_path /dss/* {
+		# Keepalive prevents idle connection race conditions between Caddy and upstream Axum/Hyper
+		# Only safe read requests (GET/HEAD) are eligible for transient dial retries;
+		# mutations (POST/PUT/PATCH/DELETE) never retry to avoid non-idempotent duplication risks.
+		@dss_safe method GET HEAD
+		reverse_proxy @dss_safe document-storage-service:8080 {
+			transport http {
+				keepalive 30s
+				keepalive_idle_conns 100
+			}
+			lb_try_duration 4s
+			lb_try_interval 250ms
+		}
+		reverse_proxy document-storage-service:8080 {
+			transport http {
+				keepalive 30s
+				keepalive_idle_conns 100
+			}
+		}
+	}
+	handle /email/* {
+		reverse_proxy email-service:8080
+	}
+	handle /opens/* {
+		reverse_proxy email-service:8080
+	}
+	handle_path /notification/* {
+		reverse_proxy notification-service:8080
+	}
+	@scheduled_action path /scheduled-action /scheduled-action/*
+	handle @scheduled_action {
+		reverse_proxy agent-harness-service:8080
+	}
+	@preview path /preview /preview/*
+	handle @preview {
+		reverse_proxy agent-harness-service:8080
+	}
+	@mcp path /mcp /mcp/*
+	handle @mcp {
+		reverse_proxy agent-harness-service:8080 {
+			flush_interval -1
+		}
+	}
+	handle_path /unfurl/* {
+		reverse_proxy unfurl-service:8080
+	}
+	handle_path /image-proxy/* {
+		reverse_proxy image-proxy-service:8080
+	}
+	handle_path /agent-harness/* {
+		reverse_proxy agent-harness-service:8080
+	}
+	@agent_git path /agent-git /agent-git/*
+	handle @agent_git {
+		reverse_proxy agent-harness-service:8080
+	}
+	# --- end generated service routes ---------------------------------------
+
+	# Non-inventory services: their own ports, so they can't be generated.
+	@websocket path /websocket /websocket/*
+	handle @websocket {
+		uri strip_prefix /websocket
+		reverse_proxy websocket-service:6969
+	}
+	@sync path /sync /sync/*
+	handle @sync {
+		uri strip_prefix /sync
+		reverse_proxy sync-service:8787 {
+			header_up Origin http://localhost:3000
+		}
+	}
+	handle_path /lexical/* {
+		reverse_proxy lexical-service:8096
+	}
+	handle_path /ai-editing/* {
+		reverse_proxy ai-editing-worker:8933
+	}
+	# Telemetry proxy. Only reachable when the `analytics` profile is up; the
+	# app degrades silently when it isn't. The worker routes on the /i/ prefix
+	# itself, so no strip.
+	handle /i/* {
+		reverse_proxy analytics-proxy:8098 {
+			header_up CF-Connecting-IP {http.request.remote.host}
+		}
+	}
+
+	# The CDN fan-out CloudFront serves in the hosted product: API and internal
+	# paths to the service, everything else straight out of the bucket.
+	@static_file_api path /static-file/api/* /static-file/internal/*
+	handle @static_file_api {
+		uri strip_prefix /static-file
+		reverse_proxy static-file-service:8080
+	}
+
+	# Match upstream's same-origin object-storage endpoint.
+	handle_path /local-storage/* {
+		@cdn_signed query Key-Pair-Id=*
+		uri @cdn_signed query {
+			-Signature
+			-Expires
+			-Key-Pair-Id
+		}
+		reverse_proxy localstack:4566
+	}
+
+	handle_path /static-file/* {
+		@static_cdn_signed query Key-Pair-Id=*
+		uri @static_cdn_signed query {
+			-Signature
+			-Expires
+			-Key-Pair-Id
+		}
+		rewrite * /static-file-storage{path}
+		reverse_proxy localstack:4566
+	}
+
+	# Root static assets fallback (PWA manifest, favicons, dev logos)
+	handle /manifest.json {
+		root * /srv/frontend
+		header Cache-Control "no-cache, no-store, must-revalidate"
+		file_server
+	}
+	handle /favicon.ico {
+		root * /srv/frontend
+		file_server
+	}
+	handle /dev/* {
+		root * /srv/frontend
+		file_server
+	}
+	handle /wasm/* {
+		root * /srv/frontend
+		header Cache-Control "no-cache, no-store, must-revalidate"
+		@js path *.js
+		header @js Content-Type "application/javascript; charset=utf-8"
+		@wasm path *.wasm
+		header @wasm Content-Type "application/wasm"
+		file_server
+	}
+
+	# The app bundle. Built with base `/app`, so the URL space maps onto the
+	# dist root once the prefix is stripped; unknown paths fall back to
+	# index.html for client-side routing.
+	redir / "/app/?{query}" 302
+	redir /app /app/ 308
+	@legacy_cache_recovery query cache-wasm-recovery=*
+	redir @legacy_cache_recovery /app/cache-recovery 303
+	# Clear cached artifacts in a separate navigation before starting any workers.
+	handle /app/cache-recovery {
+		header Clear-Site-Data "\"cache\""
+		header Cache-Control "no-store"
+		redir * /app/ 303
+	}
+	handle_path /app/* {
+		root * /srv/frontend
+
+		# Cache control: HTML, entrypoint scripts, manifests and runtime configs must never be cached across updates
+		@no_cache path / /index.html /app /app/ /env-config.js /manifest.json /semver.txt
+		header @no_cache Cache-Control "no-cache, no-store, must-revalidate"
+
+		# Static content-hashed bundles (*-*.js, *-*.css, *-*.wasm) and assets/ can be cached immutably
+		# env-config.js does not contain a hyphen hash and is explicitly excluded by @no_cache
+		@immutable_assets {
+			not path / /index.html /env-config.js /manifest.json /semver.txt
+			path /assets/* *-*.js *-*.css *-*.wasm *-*.png *-*.jpg *-*.jpeg *-*.svg *-*.woff *-*.woff2 *-*.ico
+		}
+		header @immutable_assets Cache-Control "public, max-age=31536000, immutable"
+
+		# Static assets & WASM must never fall back to index.html (which causes invalid MIME script rejection)
+		@static_assets path *.js *.mjs *.wasm *.css *.json *.map *.png *.jpg *.jpeg *.svg *.woff *.woff2 *.ico *.webp /wasm/* /assets/*
+		handle @static_assets {
+			@app_js path *.js
+			header @app_js Content-Type "application/javascript; charset=utf-8"
+			@app_wasm path *.wasm
+			header @app_wasm Content-Type "application/wasm"
+			file_server
+		}
+
+		# SPA navigation fallback: only for non-static page navigation routes
+		handle {
+			try_files {path} /index.html
+			file_server
+		}
+	}
+
+	handle_errors {
+		@cognition_error `{err.status_code} in [502, 503] && {http.request.orig_uri}.startsWith('/cognition')`
+		header @cognition_error Content-Type "application/json; charset=utf-8"
+		header @cognition_error Retry-After "3"
+		respond @cognition_error `{"code":"COGNITION_WARMING_UP","message":"AI 认知微服务正在启动初始化中，请稍候重试..."}` 503
+	}
+
+	handle /privacy {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-cache"
+		respond <<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy · Macro</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f7f4ec; color: #1c1917; line-height: 1.65; }
+    main { max-width: 720px; margin: 48px auto; padding: 36px 28px; background: #fffdf8; border: 1px solid #e7e2d5; border-radius: 16px; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    h2 { font-size: 18px; margin: 28px 0 8px; }
+    p, li { color: #44403c; font-size: 15px; }
+    .meta { color: #78716c; font-size: 13px; margin-bottom: 24px; }
+    a { color: #1c1917; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Macro Privacy Policy</h1>
+    <p class="meta">Last updated: December 8, 2026 · Service: {$MACRO_DOMAIN}</p>
+    <h2>1. Overview</h2>
+    <p>This Privacy Policy describes how Macro ("we", "our", or "us") collects, uses, and protects your information when you use the Macro workspace available at https://{$MACRO_DOMAIN} (the "Services").</p>
+    <h2>2. Information We Collect</h2>
+    <ul>
+      <li><strong>Account Information:</strong> Name, email address, and profile picture provided during sign-in (including via Google, Microsoft, or email verification).</li>
+      <li><strong>User Content &amp; Connected Accounts:</strong> Documents, messages, calendar events, and emails you create, upload, or authorize Macro to access on your behalf.</li>
+      <li><strong>Technical Logs:</strong> Basic diagnostic and security logs required to operate and protect the Services.</li>
+    </ul>
+    <h2>3. How We Use Information</h2>
+    <p>We use your information solely to provide, maintain, and secure the Services, including syncing connected mailboxes, delivering messages, and responding to support inquiries. We do not sell your personal information.</p>
+    <h2>4. Google API Services User Data Policy</h2>
+    <p>Macro's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is used strictly to provide user-facing workspace, email, and calendar features and is never used for advertising or sold to third parties.</p>
+    <h2>5. Data Security &amp; Deletion</h2>
+    <p>We apply encryption in transit and access controls to safeguard your data. You may revoke third-party OAuth access at any time or request account and data deletion by contacting us.</p>
+    <h2>6. Contact Us</h2>
+    <p>If you have questions about this Privacy Policy, please contact us at <a href="mailto:{$ADMIN_EMAIL:admin@example.com}">{$ADMIN_EMAIL:admin@example.com}</a>. See also our <a href="/terms">Terms of Service</a>.</p>
+  </main>
+</body>
+</html>
+HTML 200
+	}
+
+	handle /terms {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-cache"
+		respond <<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Terms of Service · Macro</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f7f4ec; color: #1c1917; line-height: 1.65; }
+    main { max-width: 720px; margin: 48px auto; padding: 36px 28px; background: #fffdf8; border: 1px solid #e7e2d5; border-radius: 16px; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    h2 { font-size: 18px; margin: 28px 0 8px; }
+    p, li { color: #44403c; font-size: 15px; }
+    .meta { color: #78716c; font-size: 13px; margin-bottom: 24px; }
+    a { color: #1c1917; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Macro Terms of Service</h1>
+    <p class="meta">Last updated: December 8, 2026 · Service: {$MACRO_DOMAIN}</p>
+    <h2>1. Acceptance of Terms</h2>
+    <p>By accessing or using Macro at https://{$MACRO_DOMAIN} (the "Services"), you agree to be bound by these Terms of Service and our <a href="/privacy">Privacy Policy</a>.</p>
+    <h2>2. Accounts &amp; Acceptable Use</h2>
+    <p>You are responsible for maintaining the security of your account and connected third-party credentials. You agree not to misuse the Services, interfere with their operation, or use them for unlawful activities.</p>
+    <h2>3. User Content</h2>
+    <p>You retain all ownership rights to the documents, emails, and materials you create or upload to the Services. You grant Macro only the limited permission necessary to host, process, and display your content to provide the Services to you.</p>
+    <h2>4. Third-Party Services</h2>
+    <p>The Services may integrate with third-party providers such as Google and Microsoft. Your use of those integrations is also subject to the applicable third-party terms and policies.</p>
+    <h2>5. Disclaimer &amp; Limitation of Liability</h2>
+    <p>The Services are provided on an "as is" and "as available" basis without warranties of any kind. To the maximum extent permitted by law, Macro shall not be liable for any indirect, incidental, or consequential damages arising from your use of the Services.</p>
+    <h2>6. Termination &amp; Contact</h2>
+    <p>We may suspend or terminate access to the Services if these Terms are violated. You may stop using the Services or request account cancellation at any time by emailing <a href="mailto:{$ADMIN_EMAIL:admin@example.com}">{$ADMIN_EMAIL:admin@example.com}</a>.</p>
+  </main>
+</body>
+</html>
+HTML 200
+	}
+
+	respond "macro" 200
+}
+
+# FusionAuth's own pages. Only Google/GitHub SSO sends a browser here —
+# passwordless email login never leaves the app origin. FusionAuth builds
+# absolute URLs from the host it is reached on, so it gets its own name rather
+# than a path prefix on the app origin.
+{$FUSIONAUTH_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	reverse_proxy fusionauth:9011 {
+		header_up X-Forwarded-Proto "https"
+		header_up X-Forwarded-Port "443"
+	}
+}
+
+{$S3_DOMAIN} {
+	log {
+		output stdout
+		format json
+	}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	# Compatibility rewrite: map legacy /macro-email-attachments to active bucket /macro-email-attach
+	handle_path /macro-email-attachments/* {
+		rewrite * /macro-email-attach{path}
+		reverse_proxy localstack:4566
+	}
+
+	# Host header passes through unchanged, which is what makes the SigV4
+	# presigned signature verify at the origin.
+	reverse_proxy localstack:4566
+}
+
+# Internal PostHog-compatible feature flag endpoint for backend services.
+# Only enables the two recommendation flags; all other remote flags remain off.
+http://:8089 {
+	@evaluation {
+		method POST
+		path /flags /flags/
+	}
+	handle @evaluation {
+		header Content-Type application/json
+		respond `{"flags":{"enable-suggestions":{"key":"enable-suggestions","enabled":true},"enable-routine-suggestions":{"key":"enable-routine-suggestions","enabled":true}},"errorsWhileComputingFlags":false}` 200
+	}
+	respond 404
+}

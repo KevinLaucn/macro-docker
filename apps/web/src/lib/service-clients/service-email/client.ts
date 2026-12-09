@@ -8,6 +8,7 @@ import type { ObjectLike, ResultError } from '@core/util/result';
 import type { SafeFetchInit } from '@core/util/safeFetch';
 import { sleep } from '@core/util/sleep';
 import { type Span, Telemetry } from '@macro-inc/observability';
+import { getMacroApiToken } from '@service-auth/fetch';
 import type {
   CalendarEvent,
   CalendarEventProviderUrl,
@@ -859,13 +860,44 @@ export const emailClient = {
       })
     ).map((result) => result);
   },
-  async getOrCreateAttachmentDocumentId(args: { id: string }) {
+  getAttachmentDownloadUrl(id: string): string {
+    return `${emailHost}/email/attachments/${id}/download`;
+  },
+  async downloadAttachment(id: string, filename?: string) {
+    const downloadUrl = this.getAttachmentDownloadUrl(id);
+    let token: string | null = null;
+    try {
+      token = await getMacroApiToken();
+    } catch {}
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const res = await fetch(downloadUrl, {
+      headers,
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to download attachment: HTTP ${res.status}`);
+    }
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = blobUrl;
+    anchor.download = filename || 'attachment';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+  },
+  async getOrCreateAttachmentDocumentId(args: { id: string }, linkId?: string) {
     const { id } = args;
     return (
       await emailFetch<GetAttachmentDocumentIDResponse>(
         `/email/attachments/${id}/document_id`,
         {
           method: 'GET',
+          headers: emailLinkHeaders(linkId),
         }
       )
     ).map((result) => result);
@@ -924,7 +956,32 @@ export const emailClient = {
           headers: emailLinkHeaders(linkId),
         }
       )
-    ).map((result) => result);
+    ).map((result) => {
+      // Self-heal: in self-host topology, email_service may return an internal
+      // docker endpoint (http://localstack:4566 or localhost:4566). Transform it
+      // to the public S3 host or current window origin so browser uploads succeed.
+      if (
+        result.upload_url &&
+        (result.upload_url.includes('localstack:4566') ||
+          result.upload_url.includes('localhost:4566') ||
+          result.upload_url.includes('127.0.0.1:4566'))
+      ) {
+        if (typeof window !== 'undefined' && window.location) {
+          const macroEnv = (
+            window as unknown as { __MACRO_ENV__?: { S3_PUBLIC_URL?: string } }
+          ).__MACRO_ENV__;
+          const s3Domain =
+            macroEnv?.S3_PUBLIC_URL ||
+            `${window.location.protocol}//s3.${window.location.host}`;
+          const normalized = result.upload_url.replace(
+            /^https?:\/\/[^/]+(:4566)?/,
+            s3Domain
+          );
+          return { ...result, upload_url: normalized };
+        }
+      }
+      return result;
+    });
   },
   async completeDraftAttachment(
     args: { draftID: string; attachmentID: string; draftGeneration?: number },

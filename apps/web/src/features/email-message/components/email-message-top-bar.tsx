@@ -1,7 +1,9 @@
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
 import { deepEqual } from '@core/util/compareUtils';
 import CaretRight from '@icon/system/regular/caret-right.svg';
-import Checks from '@icon/system/regular/checks.svg';
+import { EmailMessageTranslateButton } from '@macro/email-translation';
+import { OfficialReadReceiptStatus } from '@macro/fork-read-receipts';
+import { t } from '@macro/i18n';
 import { Button, cn, Tooltip } from '@ui';
 import {
   type Accessor,
@@ -17,11 +19,7 @@ import {
   getSenderDisplayName,
 } from '../core/email-user';
 import { formatFullDate, formatShortDate } from '../core/format-email-date';
-import {
-  type ReadReceipt,
-  readReceiptDetail,
-  readReceiptLabel,
-} from '../core/read-receipt';
+import { type ReadReceipt, readReceiptDetail } from '../core/read-receipt';
 
 import { EmailUserTooltip } from './email-user-tooltip';
 import { type EmailMessageAction, MessageActions } from './message-actions';
@@ -71,7 +69,7 @@ function DetailRow(props: {
   return (
     <Show when={props.recipients.length > 0}>
       <div class="flex flex-row gap-3 text-xs items-center">
-        <div class="text-ink-extra-muted flex items-center shrink-0 w-10 pt-0.5">
+        <div class="text-ink-extra-muted flex items-center shrink-0 min-w-10 pt-0.5">
           {props.label}
         </div>
         <div class="flex flex-row flex-wrap gap-y-1 select-text cursor-text min-w-0">
@@ -109,10 +107,10 @@ function ExpandedDetails(props: {
 
   return (
     <div class="mt-2.5 py-3 border-y border-ink-muted/8 flex flex-col gap-1.5 text-xs">
-      <DetailRow label="From" recipients={fromRecipients()} />
-      <DetailRow label="To" recipients={to()} />
-      <DetailRow label="Cc" recipients={cc()} />
-      <DetailRow label="Bcc" recipients={bcc()} />
+      <DetailRow label={t('From')} recipients={fromRecipients()} />
+      <DetailRow label={t('To')} recipients={to()} />
+      <DetailRow label={t('Cc')} recipients={cc()} />
+      <DetailRow label={t('Bcc')} recipients={bcc()} />
       <Show when={props.message.internal_date_ts}>
         <div class="text-xs text-ink-extra-muted tabular-nums mt-1.5 select-text cursor-text">
           {formatFullDate(props.message.internal_date_ts!)}
@@ -127,23 +125,6 @@ function ExpandedDetails(props: {
         )}
       </Show>
     </div>
-  );
-}
-
-function ReadReceiptStatus(props: { receipt: ReadReceipt }): JSX.Element {
-  const opened = () => props.receipt.openCount > 0;
-  return (
-    <Tooltip as="span" label={readReceiptDetail(props.receipt)}>
-      <span
-        class={cn(
-          'flex items-center gap-1 shrink-0 text-xs whitespace-nowrap',
-          opened() ? 'text-accent' : 'text-ink-extra-muted/60'
-        )}
-      >
-        <Checks class="size-3.5" aria-hidden="true" />
-        {readReceiptLabel(props.receipt)}
-      </span>
-    </Tooltip>
   );
 }
 
@@ -198,7 +179,7 @@ function HeaderTopRow(props: {
           <span class="text-ink font-medium">{props.senderName}</span>
         </EmailUserTooltip>
         <span class="text-ink-extra-muted/60 truncate">
-          to{' '}
+          {t('to', { context: 'email' })}{' '}
           <CollapsedRecipientList
             recipients={allRecipients()}
             currentUserEmail={props.currentUserEmail}
@@ -213,8 +194,8 @@ function HeaderTopRow(props: {
           <Tooltip
             label={
               props.isExpanded
-                ? 'Collapse Message Header'
-                : 'Expand Message Header'
+                ? t('Collapse Message Header')
+                : t('Expand Message Header')
             }
           >
             <Button
@@ -235,7 +216,9 @@ function HeaderTopRow(props: {
           </Tooltip>
         </div>
       </div>
-      <div class="flex flex-row items-center shrink-0">
+      <div class="flex flex-row items-center shrink-0 gap-1">
+        {/* PRIVATE-HOOK: email_translation:message */}
+        <EmailMessageTranslateButton message={props.message} />
         <MessageActions
           message={props.message}
           showActions={true}
@@ -244,7 +227,8 @@ function HeaderTopRow(props: {
         />
       </div>
       <Show when={props.readReceipt}>
-        {(receipt) => <ReadReceiptStatus receipt={receipt()} />}
+        {/* PRIVATE-HOOK: read_receipts:sent-status */}
+        {(receipt) => <OfficialReadReceiptStatus receipt={receipt()} />}
       </Show>
       <Show when={props.message.internal_date_ts}>
         <Tooltip

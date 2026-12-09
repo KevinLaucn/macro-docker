@@ -420,6 +420,9 @@ export function MarkdownImage(props: ImageDecoratorProps) {
                     }
                   : undefined
               }
+              // PRIVATE-HOOK: inline_cid_images:markdown-image-props
+              imageUrl={imageUrl()}
+              shownUrl={shownUrl()}
               containerRef={containerRef}
             />
           </Layer>

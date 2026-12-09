@@ -65,8 +65,9 @@ export function useFirstRunSetup() {
       navigate('/agent-setup', { replace: true });
       return;
     }
-    if (emailInitForUserId !== data.id) {
-      emailInitForUserId = data.id;
+    const uid = data.id ?? data.userId; // PRIVATE-HOOK: email_selfhost:init-user-id-fallback
+    if (emailInitForUserId !== uid) {
+      emailInitForUserId = uid;
       startFirstRunEmailSync();
     }
     if (isNativeMobilePlatform()) return;

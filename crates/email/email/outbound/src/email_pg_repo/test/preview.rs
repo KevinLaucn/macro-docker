@@ -465,3 +465,87 @@ async fn inbox_pages_through_tied_threads_across_links(pool: Pool<Postgres>) -> 
     );
     Ok(())
 }
+
+#[sqlx::test(
+    migrator = "MACRO_DB_MIGRATIONS",
+    fixtures(path = "../../../../fixtures", scripts("email_message"))
+)]
+async fn test_contacts_by_thread_ids_photo_fallback_cases(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    let repo = EmailPgRepo::new(
+        pool.clone(),
+        std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(pool.clone())),
+    );
+    let link_id = Uuid::parse_str("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")?;
+    let thread_id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO email_threads (id, link_id, inbox_visible, is_read, has_received_mail)
+         VALUES ($1, $2, true, false, true)",
+    )
+    .bind(thread_id)
+    .bind(link_id)
+    .execute(&pool)
+    .await?;
+
+    let cases = [
+        ("orig-only@example.com", Some("https://lh3.googleusercontent.com/orig"), None),
+        ("sfs-only@example.com", None, Some("https://sfs.example.com/sfs.jpg")),
+        (
+            "both@example.com",
+            Some("https://lh3.googleusercontent.com/both-orig"),
+            Some("https://sfs.example.com/both-sfs.jpg"),
+        ),
+        ("none@example.com", None, None),
+    ];
+
+    for (idx, (email, orig, sfs)) in cases.iter().enumerate() {
+        let contact_id = Uuid::new_v4();
+        let message_id = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO email_contacts (id, link_id, email_address, original_photo_url, sfs_photo_url)
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(contact_id)
+        .bind(link_id)
+        .bind(*email)
+        .bind(*orig)
+        .bind(*sfs)
+        .execute(&pool)
+        .await?;
+
+        sqlx::query(
+            "INSERT INTO email_messages (id, thread_id, link_id, from_contact_id, is_read, is_sent, is_draft, created_at)
+             VALUES ($1, $2, $3, $4, false, false, false, now() + ($5 || ' seconds')::interval)",
+        )
+        .bind(message_id)
+        .bind(thread_id)
+        .bind(link_id)
+        .bind(contact_id)
+        .bind(idx.to_string())
+        .execute(&pool)
+        .await?;
+    }
+
+    let contacts = repo.contacts_by_thread_ids(&[thread_id]).await?;
+    let by_email: std::collections::HashMap<String, Option<String>> = contacts
+        .into_iter()
+        .filter_map(|c| c.email_address.map(|e| (e, c.sfs_photo_url)))
+        .collect();
+
+    assert_eq!(
+        by_email.get("orig-only@example.com").and_then(|v| v.as_deref()),
+        Some("https://lh3.googleusercontent.com/orig")
+    );
+    assert_eq!(
+        by_email.get("sfs-only@example.com").and_then(|v| v.as_deref()),
+        Some("https://sfs.example.com/sfs.jpg")
+    );
+    assert_eq!(
+        by_email.get("both@example.com").and_then(|v| v.as_deref()),
+        Some("https://sfs.example.com/both-sfs.jpg")
+    );
+    assert_eq!(by_email.get("none@example.com").and_then(|v| v.as_deref()), None);
+
+    Ok(())
+}

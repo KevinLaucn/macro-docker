@@ -126,7 +126,10 @@ async fn generate_chat_name(
     let usage_ctx = ai_usage_core::UsageContext::new(ai_usage_core::AiFeature::ChatRename, user_id)
         .with_entity(macro_uuid::string_to_uuid(chat_id).ok());
     let response = agent_loop::complete(
-        PredefinedModel::Fast,
+        // Chat Rename must use the same OpenAI provider configured for the
+        // self-hosted production deployment; Fast maps to Anthropic.
+        // PRIVATE-HOOK: ai_model_policy:chat-renamer
+        PredefinedModel::Gpt5Mini,
         CHAT_RENAME_SYSTEM_PROMPT,
         &rename_request,
         recorder,

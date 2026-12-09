@@ -30,6 +30,7 @@ import { triggerFocusInput } from '@core/directive/focusInput';
 import { useAndroidBackNavigation } from '@core/mobile/androidBack';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { ListEntityMetadataQueryProvider } from '@entity';
+import { EmailListTranslationProvider } from '@macro/email-translation';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
 import { Button } from '@ui';
 import {
@@ -571,18 +572,21 @@ function EmailViewRoot() {
 export function EmailView(props: EmailViewProps) {
   const viewerId = useUserId();
   return (
-    <ListEntityMetadataQueryProvider>
-      <EmailViewProvider
-        initialState={props.initialState}
-        savedViewsSource={() =>
-          useSavedViews({ viewerId, kind: EMAIL_SAVED_VIEW_KIND })
-        }
-        savedViewSource={(id) => useSavedView({ viewerId, id })}
-      >
-        <EmailViewBreadcrumbs>
-          <EmailViewRoot />
-        </EmailViewBreadcrumbs>
-      </EmailViewProvider>
-    </ListEntityMetadataQueryProvider>
+    <EmailListTranslationProvider>
+      {/* PRIVATE-HOOK: email_translation:view-provider */}
+      <ListEntityMetadataQueryProvider>
+        <EmailViewProvider
+          initialState={props.initialState}
+          savedViewsSource={() =>
+            useSavedViews({ viewerId, kind: EMAIL_SAVED_VIEW_KIND })
+          }
+          savedViewSource={(id) => useSavedView({ viewerId, id })}
+        >
+          <EmailViewBreadcrumbs>
+            <EmailViewRoot />
+          </EmailViewBreadcrumbs>
+        </EmailViewProvider>
+      </ListEntityMetadataQueryProvider>
+    </EmailListTranslationProvider>
   );
 }

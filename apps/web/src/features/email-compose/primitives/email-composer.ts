@@ -203,7 +203,11 @@ export function createEmailComposer(props: EmailComposerOptions) {
     if (selectedInboxId !== undefined) {
       return inboxes.find((inbox) => inbox.id === selectedInboxId);
     }
-    const targetId = props.draft?.link_id ?? primaryInboxId();
+    // PRIVATE-HOOK: selfhost_runtime:preferred-compose-inbox
+    const targetId =
+      props.draft?.link_id ??
+      props.accounts.defaultComposeId?.() ??
+      primaryInboxId();
     return inboxes.find((inbox) => inbox.id === targetId) ?? inboxes[0];
   });
 

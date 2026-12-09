@@ -171,7 +171,10 @@ pub async fn init_gmail_link_handler(
             authorization.authorization.user.macro_user_id.clone(),
             db_permissions
                 .permissions
-                .contains(&PermissionId::ReadProfessionalFeatures.to_string()),
+                .contains(&PermissionId::ReadProfessionalFeatures.to_string())
+                || db_permissions
+                    .permissions
+                    .contains(&PermissionId::WriteAdminPanel.to_string()),
             email_core::models::UserProvider::Gmail,
             reconnect_link_id,
         )
@@ -180,6 +183,12 @@ pub async fn init_gmail_link_handler(
     {
         return Err(InitGmailLinkError::PaymentRequired);
     }
+
+    let gmail_idp_id = ctx
+        .auth_client
+        .get_identity_provider_id_by_name(GMAIL_IDENTITY_PROVIDER_NAME)
+        .await
+        .map_err(|_| InitGmailLinkError::IdentityProviderNotFound)?;
 
     let authorization_scopes = gmail_authorization_scopes(ctx.calendar_scope_enabled, scopes);
     let requested_google_scopes: Vec<String> = authorization_scopes
@@ -198,12 +207,6 @@ pub async fn init_gmail_link_handler(
         }
         BeginInboxLinkError::Database(error) => InitGmailLinkError::InternalError(error.into()),
     })?;
-
-    let gmail_idp_id = ctx
-        .auth_client
-        .get_identity_provider_id_by_name(GMAIL_IDENTITY_PROVIDER_NAME)
-        .await
-        .map_err(|_| InitGmailLinkError::IdentityProviderNotFound)?;
 
     // The state is signed and bound to this user, this link, and the Google
     // callback: the callback refuses anything else, so the authorization URL

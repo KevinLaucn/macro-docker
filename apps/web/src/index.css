@@ -13,6 +13,18 @@
 @source inline("z-{popup-viewer,viewer-definition-lookup}");
 @source './lib/core/component/LexicalMarkdown/theme.ts';
 @source '../**/*.tsx';
+@source '../../../packages/fork/read-receipts/frontend/**/*.{ts,tsx}';
+@source '../../../packages/fork/email-reply-dialog/**/*.tsx';
+
+@layer utilities {
+  .reply-dialog-desktop [data-composer-scroll] {
+    @apply max-h-none overflow-visible;
+  }
+
+  .reply-dialog-desktop [data-markdown-editable] {
+    min-height: 248px;
+  }
+}
 
 @property --safe-bottom { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --safe-right  { syntax: "<length>"; inherits: true; initial-value: 0px; }

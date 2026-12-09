@@ -5,6 +5,7 @@ import { DocumentBlockContainer } from '@core/component/DocumentBlockContainer';
 import { toast } from '@core/component/Toast/Toast';
 import { useShareModal } from '@core/component/TopBar/shareModal';
 import { fileTypeToBlockName } from '@core/constant/allBlocks';
+import { enableAiEditor, isFeatureEnabled } from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { blockMetadataSignal } from '@core/signal/load';
 import { useGetPermissions } from '@core/signal/permissions';
@@ -15,6 +16,11 @@ import {
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazy } from '@core/util/lazy';
 import { downloadFile } from '@filesystem/download';
+// PRIVATE-HOOK: adobe_preview:fallback_preview
+import {
+  AdobePreviewContainer,
+  getAdobeFormatFromFileName,
+} from '@macro/adobe-preview';
 import { waitForDocumentContentReady } from '@queries/storage/document-location';
 import { fetchDocumentMetadata } from '@queries/storage/document-metadata';
 import { createCallback } from '@solid-primitives/rootless';
@@ -53,6 +59,11 @@ function BlockUnknownContent() {
   const fileName = useBlockDocumentName();
   const downloadName = useBlockDocumentDownloadName();
   const blockId = useBlockId();
+  const { openWithSplit } = useSplitLayout();
+  const canOpenAiEditor = () => isFeatureEnabled(enableAiEditor);
+  const handleOpenAiEditor = () => {
+    openWithSplit({ type: 'ai', id: blockId }, { preferNewSplit: false });
+  };
   const permissions = useGetPermissions();
   const openShare = useShareModal(() => ({
     id: blockId,
@@ -91,15 +102,30 @@ function BlockUnknownContent() {
           <Show
             when={spreadsheet()}
             fallback={
-              <UnknownFilePreview
-                file={blockMetadataSignal.get()}
-                fileName={fileName()}
-                convertingTo={convertingTo()}
-                onShare={openShare}
-                onDownload={() =>
-                  fireAndForget(downloadDocument(), 'unknown-file')
+              <Show
+                when={getAdobeFormatFromFileName(fileName())}
+                fallback={
+                  <UnknownFilePreview
+                    file={blockMetadataSignal.get()}
+                    fileName={fileName()}
+                    convertingTo={convertingTo()}
+                    onShare={openShare}
+                    onDownload={() =>
+                      fireAndForget(downloadDocument(), 'unknown-file')
+                    }
+                  />
                 }
-              />
+              >
+                {(format) => (
+                  <AdobePreviewContainer
+                    format={format()}
+                    fileName={fileName()}
+                    getBlob={getBlob}
+                    canOpenEditor={canOpenAiEditor()}
+                    onOpenEditor={handleOpenAiEditor}
+                  />
+                )}
+              </Show>
             }
           >
             <Suspense fallback={<SpreadsheetSkeleton />}>

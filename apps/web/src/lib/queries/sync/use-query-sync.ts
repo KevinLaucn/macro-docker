@@ -34,7 +34,9 @@ import {
   handleChannelPictureChanged,
   invalidateChannelPictures,
 } from '@queries/channel/picture';
+import { queryClient } from '@queries/client';
 import { handleContactsInvalidation } from '@queries/contacts/refresh';
+import { handleReadReceiptOpenedEvent } from '@queries/email/readReceipts';
 import { handleRefreshEmail } from '@queries/email/sync';
 import { invalidateFavorites } from '@queries/favorites/favorites';
 import {
@@ -238,6 +240,13 @@ export function useQuerySync(userId: Accessor<string | undefined>): void {
       })
       .with({ type: 'refresh_email' }, () => {
         withParsedWebsocketPayload(data.type, data.data, handleRefreshEmail);
+      })
+
+      // PRIVATE-HOOK: read_receipts:realtime-event
+      .with({ type: 'email_read_receipt_opened' }, () => {
+        withParsedWebsocketPayload(data.type, data.data, (payload) => {
+          handleReadReceiptOpenedEvent(payload, queryClient);
+        });
       })
       .with({ type: 'refresh_calendar' }, () => {
         withParsedWebsocketPayload(data.type, data.data, (payload) => {

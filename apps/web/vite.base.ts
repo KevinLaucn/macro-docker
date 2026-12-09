@@ -13,6 +13,7 @@ import solid from 'vite-plugin-solid';
 import solidSvg from 'vite-plugin-solid-svg';
 import wasm from 'vite-plugin-wasm';
 import tsconfigpaths from 'vite-tsconfig-paths';
+import { i18nAstPlugin } from '../../packages/fork/i18n/vite-plugin';
 // @ts-ignore
 import { browserslist, version } from './package.json';
 import { unexpectedCostlySelectors } from './scripts/costly-selectors';
@@ -81,6 +82,28 @@ function gitBranchHmrPlugin(): Plugin {
       watchFile(headPath, { interval: 100 }, emit);
       server.ws.on('connection', emit);
       server.httpServer?.once('close', () => unwatchFile(headPath));
+    },
+  };
+}
+
+function devRootRedirectPlugin(): Plugin {
+  return {
+    name: 'dev-root-redirect',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const rawUrl = req.url || '';
+        const pathname = rawUrl.split('?')[0];
+        if (pathname === '/' || pathname === '') {
+          const search = rawUrl.includes('?')
+            ? rawUrl.slice(rawUrl.indexOf('?'))
+            : '';
+          res.writeHead(302, { Location: `/app${search}` });
+          res.end();
+          return;
+        }
+        next();
+      });
     },
   };
 }
@@ -707,6 +730,24 @@ export const createAppViteConfig = (): UserConfigFn => {
         devExternalSourcemaps(),
         hostedDevProxy(),
         // solidDevtools({ autoname: true }),
+        // i18nAstPlugin transforms legacy JSX into __t(). Newly refactored or二开 modules
+        // are explicitly excluded from AST transformation to ensure zero build interference.
+        i18nAstPlugin({
+          excludePatterns: [
+            '/features/calendar/calendar-settings.tsx',
+            '/features/calendar/components/connected-calendars.tsx',
+            '/features/scheduling/views/settings-view.tsx',
+            '/features/scheduling/components/owner-badge.tsx',
+            '/features/settings/email-settings.tsx',
+            '/features/settings/Email.tsx',
+            '/features/settings/SignatureEditor.tsx',
+            '/features/auth/CalendarPermissionPrompt.tsx',
+            '/features/settings/connections/ConnectionsPage.tsx',
+            '/features/settings/connections/PipedreamAiProvider.tsx',
+            '/features/settings/connections/capability-row.ts',
+            '/features/block-agent/component/AgentMessage.tsx',
+          ],
+        }),
         pureGeneratedZodSchemas(),
         solid(),
         wasm(),
@@ -716,8 +757,16 @@ export const createAppViteConfig = (): UserConfigFn => {
         solidSvg({ defaultAsComponent: true }),
         tsconfigpaths({
           root: './',
+          projects: [
+            './tsconfig.json',
+            '../../packages/fork/email-translation/tsconfig.json',
+            '../../packages/fork/read-receipts/tsconfig.json',
+            '../../packages/fork/self-host-health/tsconfig.json',
+            '../../packages/fork/adobe-preview/tsconfig.json',
+          ],
         }),
         gitBranchHmrPlugin(),
+        devRootRedirectPlugin(),
         cloudFrontCompressionLimit(),
         posthogSourceMapLimit(),
         costlySelectorBudget(),
@@ -731,6 +780,13 @@ export const createAppViteConfig = (): UserConfigFn => {
         plugins: () => [
           tsconfigpaths({
             root: './',
+            projects: [
+              './tsconfig.json',
+              '../../packages/fork/email-translation/tsconfig.json',
+              '../../packages/fork/read-receipts/tsconfig.json',
+              '../../packages/fork/self-host-health/tsconfig.json',
+              '../../packages/fork/adobe-preview/tsconfig.json',
+            ],
           }),
           posthogSourceMapLimit(),
         ],
@@ -894,6 +950,9 @@ function defineEnv(mode: string, command: string) {
     'import.meta.env.__LOCAL_JWT__': JSON.stringify(process.env.LOCAL_JWT),
     'import.meta.env.__GIT_BRANCH__': JSON.stringify(
       command === 'serve' ? readGitBranch() : ''
+    ),
+    'import.meta.env.VITE_ADMIN_EMAIL': JSON.stringify(
+      process.env.VITE_ADMIN_EMAIL || ''
     ),
     ...(keepDev
       ? {

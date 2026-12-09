@@ -1,0 +1,1129 @@
+version: 1
+
+# Protected fork hook markers embedded in upstream-owned files.
+# Keep hooks small: marker + the expected one-line import/call/router/component
+# entry that connects upstream code to private feature modules.
+hooks:
+  - id: notification_smtp_module
+    customization: NOTIFICATION-SMTP-001
+    file: services/notification_service/src/main.rs
+    marker: "// PRIVATE-HOOK: notification_smtp:module"
+    expected: '#[path = "../../../packages/fork/notification-smtp/transport.rs"]'
+  - id: notification_smtp_transport
+    customization: NOTIFICATION-SMTP-001
+    file: services/notification_service/src/main.rs
+    marker: "// PRIVATE-HOOK: notification_smtp:transport"
+    expected: "let ses_client = notification_smtp::NotificationEmailService::from_env(ses_client)?;"
+  - id: notification_smtp_sender
+    customization: NOTIFICATION-SMTP-001
+    file: services/notification_service/src/main.rs
+    marker: "// PRIVATE-HOOK: notification_smtp:sender"
+    expected: "let sender_address = ses_client.sender_address(&crate::env::SENDER_ADDRESS);"
+  - id: email_reply_dialog_draft_reply_condition
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/block-email/component/useEmailThreadTools.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:draft-reply-condition"
+    expected: "if (emailCtx.mobileReplyComposer.open()) return false;"
+  - id: email_reply_dialog_expanded_envelope
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:expanded-envelope"
+    expected: "if (props.mobileCompose) state.recipients.setShowExpandedRecipients(true);"
+  - id: selfhost_runtime_default_compose_sender
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/features/email-compose/compose-adapter.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:default-compose-sender"
+    expected: "defaultComposeId: () =>"
+  - id: selfhost_runtime_preferred_compose_inbox
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/features/email-compose/primitives/email-composer.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:preferred-compose-inbox"
+    expected: "props.accounts.defaultComposeId?.() ??"
+  - id: email_reply_dialog_open
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/primitives/reply-actions.ts
+    marker: "// PRIVATE-HOOK: email_reply_dialog:open"
+    expected: "args.ctx.mobileReplyComposer.openForMessage(messageId);"
+  - id: email_reply_dialog_target
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/primitives/email-thread-state.ts
+    marker: "// PRIVATE-HOOK: email_reply_dialog:target"
+    expected: "const [replyTarget, setReplyTarget] = createSignal<{"
+  - id: email_reply_dialog_draft_preview
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/views/message-container.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_dialog:draft-preview */}"
+    expected: "<Show when={context.permissions().canReply && draftChild()}>"
+  - id: email_reply_dialog_restore
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/views/email-thread.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:restore"
+    expected: "const active = context.mobileReplyComposer.messageId();"
+  - id: email_reply_dialog_mount
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/views/email-thread.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_dialog:mount */}"
+    expected: "<MobileEmailCompose"
+  - id: email_reply_dialog_shell
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-thread/views/mobile-email-compose.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:shell"
+    expected: "import { ReplyDialog } from"
+  - id: email_reply_dialog_layout
+    customization: EMAIL-REPLY-DIALOG-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_dialog:layout"
+    expected: "const hasReplyDialog = () => props.mobileCompose !== undefined;"
+  - id: email_realtime_reader_import
+    customization: EMAIL-REALTIME-001
+    file: apps/web/src/lib/queries/email/graphql/thread.ts
+    marker: "// PRIVATE-HOOK: email_realtime:reader-import"
+    expected: "import { registerEmailRealtimeReader } from '@macro/email-realtime';"
+  - id: email_realtime_reader
+    customization: EMAIL-REALTIME-001
+    file: apps/web/src/lib/queries/email/graphql/thread.ts
+    marker: "// PRIVATE-HOOK: email_realtime:mounted-query"
+    expected: "onCleanup("
+  - id: email_realtime_events_import
+    customization: EMAIL-REALTIME-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: email_realtime:events-import"
+    expected: "import { refreshEmailRealtimeReaders } from '@macro/email-realtime';"
+  - id: email_realtime_lists_import
+    customization: EMAIL-REALTIME-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: email_realtime:lists-import"
+    expected: "import { refreshActiveGraphqlSoupQueries } from '../../queries/soup/graphql/active-queries';"
+  - id: email_realtime_subscriptions
+    customization: EMAIL-REALTIME-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: email_realtime:subscriptions"
+    expected: "const subscriptions = LIVE_UPDATE_SUBSCRIPTIONS;"
+  - id: email_realtime_patch
+    customization: EMAIL-REALTIME-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: email_realtime:patch"
+    expected: "const emailIds ="
+  - id: email_realtime_reconnect
+    customization: EMAIL-REALTIME-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: email_realtime:reconnect"
+    expected: "if ("
+  - id: browser_runtime_optional_model_providers
+    customization: BROWSER-RUNTIME-COMPAT-001
+    file: crates/ai/primitives/agent_loop/src/model/router.rs
+    marker: "// PRIVATE-HOOK: browser_runtime:optional-model-providers"
+    expected: "let mut router = ModelRouter::new(anthropic, openai);"
+  - id: model_router_openrouter_provider
+    customization: BROWSER-RUNTIME-COMPAT-001
+    file: crates/ai/primitives/agent_loop/src/model/router.rs
+    marker: "// PRIVATE-HOOK: model_router:openrouter-provider"
+    expected: "if let Some(key) = OpenrouterApiKey::new() {"
+  - id: browser_runtime_keyless_event
+    customization: BROWSER-RUNTIME-COMPAT-001
+    file: apps/web/src/lib/core/hotkey/utils.ts
+    marker: "// PRIVATE-HOOK: browser_runtime:keyless-event"
+    expected: "if (typeof key !== 'string') return '';"
+  - id: browser_runtime_split_keyless_event
+    customization: BROWSER-RUNTIME-COMPAT-001
+    file: apps/web/src/components/app/split-layout/components/SplitPanel.tsx
+    marker: "// PRIVATE-HOOK: browser_runtime:split-keyless-event"
+    expected: "if (typeof e.key !== 'string') return;"
+  - id: selfhost_runtime_single_agent_models_gate
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/lib/queries/agents/models.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:single-agent-models-gate"
+    expected: "enabled: getAppCapabilities().agents && Boolean(userId()) && enabled(),"
+  - id: selfhost_runtime_agent_capabilities_gate
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/lib/queries/agents/capabilities.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:agent-capabilities-gate"
+    expected: "enabled: getAppCapabilities().agents && request !== undefined,"
+  - id: selfhost_runtime_agent_warm_gate
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/lib/queries/agent-session/warm.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:agent-warm-gate"
+    expected: "enabled: getAppCapabilities().agents && !!owner,"
+  - id: email_read_receipts_send_completion_import
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/queries/email/thread.ts
+    marker: "// PRIVATE-HOOK: read_receipts:sent-import"
+    expected: "import { handleReadReceiptQueuedMessage } from '@macro/fork-read-receipts/queries';"
+    context:
+      - "export function useSendMessageMutation("
+  - id: email_read_receipts_send_completion
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/queries/email/thread.ts
+    marker: "// PRIVATE-HOOK: read_receipts:send-completion"
+    expected: "handleReadReceiptQueuedMessage(data.message, queryClient);"
+    context:
+      - "onSuccess: (data, vars) => {"
+  - id: email_identity_participants
+    customization: EMAIL-PARTICIPANT-IDENTITY-001
+    file: apps/web/src/features/entity/extractors/entity-email-participants.tsx
+    marker: "// PRIVATE-HOOK: email_identity:participants"
+    expected: "const display = () =>"
+    context:
+      - "export function EntityEmailParticipants(props: { entity: EmailEntity }) {"
+      - "buildThreadDisplay({"
+  - id: email_identity_avatar_priority
+    customization: EMAIL-PARTICIPANT-IDENTITY-001
+    file: apps/web/src/lib/core/component/UserIcon.tsx
+    marker: "// PRIVATE-HOOK: email_identity:avatar-priority"
+    expected: "const imageUrl = () =>"
+    context:
+      - "function ProfileImage(props: {"
+      - "resolveAvatarWithPriority"
+  - id: email_identity_tooltip_photo
+    customization: EMAIL-PARTICIPANT-IDENTITY-001
+    file: apps/web/src/features/email-message/components/email-user-tooltip.tsx
+    marker: "// PRIVATE-HOOK: email_identity:tooltip-photo"
+    expected: "photoUrl={resolveTooltipPhotoUrl("
+    context:
+      - "export function EmailUserTooltip(props: EmailUserTooltipProps) {"
+      - "resolveTooltipPhotoUrl"
+  - id: self_host_media_bypass_image_proxy
+    customization: SELFHOST-MEDIA-001
+    file: apps/web/src/features/email-message/rendering-adapter.ts
+    marker: "// PRIVATE-HOOK: self_host_media:bypass-proxy"
+    expected: "if (isSelfHostedStaticFileUrl(url)) return url;"
+    context:
+      - "function proxyEmailImageUrl(url: string): string {"
+
+  - id: email_read_receipts_features
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/lib.rs
+    marker: "// PRIVATE-HOOK: read_receipts:features"
+    expected: "mod features;"
+    context:
+      - "mod api;"
+  - id: email_selfhost_local_poller_gate
+    customization: EMAIL-SELFHOST-001
+    file: services/email_service/src/bin/pubsub_workers/pubsub_workers.rs
+    marker: "// PRIVATE-HOOK: email_selfhost:local-poller-gate"
+    expected: "if config.local_gmail_poller_enabled {"
+    context:
+      - "// process user inbox updates from gmail inbox_sync queue, triggered by update pubsub messages from Google"
+  - id: email_read_receipts_module
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/features/mod.rs
+    marker: "// PRIVATE-HOOK: read_receipts:module"
+    expected: "#[path = \"../../../../packages/fork/read-receipts/backend/service/mod.rs\"]"
+    context:
+      - "pub mod read_receipts;"
+  - id: email_read_receipts_send
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/util/gmail/send.rs
+    marker: "// PRIVATE-HOOK: read_receipts:send"
+    expected: "self::read_receipts_send::strip_quoted_tracking_pixels(message_to_send);"
+    context:
+      - "pub fn strip_quoted_tracking_pixels"
+  - id: email_read_receipts_send_module
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/util/gmail/send.rs
+    marker: "// PRIVATE-HOOK: read_receipts:registration"
+    expected: "#[path = \"../../../../../packages/fork/read-receipts/backend/service/send.rs\"]"
+    context:
+      - "use email_types::service::attachment::AttachmentDraft;"
+  - id: email_read_receipts_send_call
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/outbound/scheduled_delivery.rs
+    marker: "// PRIVATE-HOOK: read_receipts:schedule-call"
+    expected: "strip_quoted_tracking_pixels(&mut outgoing);"
+    context:
+      - "Clean quoted tracking pixels before creating this delivery's official"
+  - id: email_read_receipts_public_pixel_base
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/composition.rs
+    marker: "// PRIVATE-HOOK: read_receipts:public-pixel-base"
+    expected: "let base = match macro_env_var::maybe_read_env(\"EMAIL_SERVICE_PUBLIC_URL\")"
+  - id: email_read_receipts_official_open_notification
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/api/read_receipts.rs
+    marker: "// PRIVATE-HOOK: read_receipts:official-open-notification"
+    expected: "crate::features::read_receipts::tracking::notify_open(&state, &token);"
+  - id: email_read_receipts_settings_router
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/api/email/settings.rs
+    marker: "// PRIVATE-HOOK: read_receipts:settings_router"
+    expected: ".merge(crate::features::read_receipts::settings_router())"
+    context:
+      - "pub fn router(state: ApiContext) -> Router<ApiContext> {"
+  - id: email_read_receipts_messages_router
+    customization: READ-RECEIPTS-001
+    file: services/email_service/src/api/email/messages.rs
+    marker: "// PRIVATE-HOOK: read_receipts:messages_router"
+    expected: ".merge(crate::features::read_receipts::messages_router())"
+    context:
+      - "pub fn router(_state: ApiContext) -> Router<ApiContext> {"
+  - id: email_read_receipts_sent_status_topbar
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/features/email-message/components/email-message-top-bar.tsx
+    marker: "{/* PRIVATE-HOOK: read_receipts:sent-status */}"
+    expected: "<OfficialReadReceiptStatus receipt={receipt()} />"
+    context:
+      - "<MessageActions"
+  - id: email_read_receipts_sent_status_collapsed
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/features/email-message/components/collapsed-message.tsx
+    marker: "{/* PRIVATE-HOOK: read_receipts:sent-status */}"
+    expected: "<OfficialReadReceiptStatus receipt={receipt()} />"
+    context:
+      - "props.message.internal_date_ts"
+  - id: email_read_receipts_counted_open
+    customization: READ-RECEIPTS-001
+    file: crates/email/email/core/src/read_receipts.rs
+    marker: "// PRIVATE-HOOK: read_receipts:counted-open"
+    expected: "pub async fn record_open(&self, raw_token: &str) -> Result<bool, Report>"
+  - id: email_read_receipts_official_delivery_refresh
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/features/email-thread/read-receipts.ts
+    marker: "// PRIVATE-HOOK: read_receipts:official-delivery-refresh"
+    expected: "createOfficialThreadReadReceipts as createThreadReadReceipts"
+  - id: email_read_receipts_official_poll_fallback
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/queries/email/read-receipts.ts
+    marker: "// PRIVATE-HOOK: read_receipts:official-poll-fallback"
+    expected: "const REFRESH_INTERVAL = 5_000;"
+  - id: email_read_receipts_delivery_events_import
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: read_receipts:import-delivery-events"
+    expected: "import { invalidateReadReceiptThreads } from '@macro/fork-read-receipts/queries';"
+  - id: email_read_receipts_delivery_events
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: read_receipts:delivery-events"
+    expected: "invalidateReadReceiptThreads(queryClient, emailIds)"
+  - id: email_read_receipts_reconnect
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/service-clients/service-storage/graphql-soup-websocket.ts
+    marker: "// PRIVATE-HOOK: read_receipts:reconnect"
+    expected: "invalidateReadReceiptThreads(queryClient)"
+  - id: email_read_receipts_map_is_sent
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/features/email-thread/queries/thread-source.ts
+    marker: "// PRIVATE-HOOK: read_receipts:map-is-sent"
+    expected: "is_sent: message.is_sent,"
+    context:
+      - "export function toEmailThread(thread: ApiThread): EmailThread {"
+      - "is_read: message.is_read,"
+  - id: email_read_receipts_strip_own_pixels
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/features/email-compose/primitives/prepare-email-body.ts
+    marker: "// PRIVATE-HOOK: read_receipts:strip-own-pixels"
+    expected: "return stripOwnTrackingPixelsFromHtml(html);"
+    context:
+      - "function getComposerQuotedBodyHtml("
+  - id: email_read_receipts_strip_sent_render_pixel_import
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/features/email-message/primitives/email-message-body.ts
+    marker: "// PRIVATE-HOOK: read_receipts:strip-sent-import"
+    expected: "import { stripOwnTrackingPixelsFromHtml } from '@macro/fork-read-receipts';"
+    context:
+      - "import { mountEmailBody } from '@macro-inc/email-renderer/browser';"
+  - id: email_read_receipts_strip_sent_render_pixel
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/features/email-message/primitives/email-message-body.ts
+    marker: "// PRIVATE-HOOK: read_receipts:strip-sent-body-pixel"
+    expected: "html: stripOwnPixel("
+    context:
+      - "id: props.message.db_id,"
+  - id: email_read_receipts_realtime_event
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/lib/queries/sync/use-query-sync.ts
+    marker: "// PRIVATE-HOOK: read_receipts:realtime-event"
+    expected: "handleReadReceiptOpenedEvent(payload, queryClient);"
+    context:
+      - ".with({ type: 'email_read_receipt_opened' }, () => {"
+  - id: email_read_receipts_db_module
+    customization: READ-RECEIPTS-001
+    file: crates/email/email_db_client/src/lib.rs
+    marker: "// PRIVATE-HOOK: read_receipts:module"
+    expected: "#[path = \"../../../../packages/fork/read-receipts/backend/db/mod.rs\"]"
+    context:
+      - "pub mod messages;"
+  - id: email_read_receipts_legacy_settings_api
+    customization: READ-RECEIPTS-001
+    file: crates/email/email_db_client/src/settings.rs
+    marker: "// PRIVATE-HOOK: read_receipts:legacy-settings-api"
+    expected: "pub use crate::read_receipts::settings::{"
+    context:
+      - "fetch_read_receipts_enabled"
+  - id: email_read_receipts_utils_module
+    customization: READ-RECEIPTS-001
+    file: crates/email/email_utils/src/lib.rs
+    marker: "// PRIVATE-HOOK: read_receipts:module"
+    expected: "#[path = \"../../../../packages/fork/read-receipts/backend/utils/mod.rs\"]"
+    context:
+      - "pub mod sanitizer;"
+  - id: email_translation_settings
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/extensions/Extensions.tsx
+    marker: "{/* PRIVATE-HOOK: email_translation:settings */}"
+    expected: "<EmailTranslationSection />"
+    context:
+      - "<PixelBlockingSection />"
+  - id: email_translation_email_list_toolbar
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-view/components/EmailControls.tsx
+    marker: "{/* PRIVATE-HOOK: email_translation:email-list-toolbar */}"
+    expected: "<SoupListTranslateButton"
+    context:
+      - "<ListFilterDropdown"
+  - id: email_translation_email_list_keyboard
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-view/components/EmailList.tsx
+    marker: "// PRIVATE-HOOK: email_translation:email-list-keyboard"
+    expected: "createEmailListTranslationHotkey"
+    context:
+      - "hotkey: 'q'"
+  - id: email_translation_message
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-message/components/email-message-top-bar.tsx
+    marker: "{/* PRIVATE-HOOK: email_translation:message */}"
+    expected: "<EmailMessageTranslateButton message={props.message} />"
+    context:
+      - "<MessageActions"
+  - id: email_translation_body_state
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-message/views/email-message-body.tsx
+    marker: "// PRIVATE-HOOK: email_translation:body-state"
+    expected: "const translation = useEmailMessageTranslation(() => props.message);"
+    context:
+      - "createEmailMessageBody("
+  - id: email_translation_body_props
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-message/primitives/email-message-body.ts
+    marker: "// PRIVATE-HOOK: email_translation:body-props"
+    expected: "translatedHtml?: string;"
+    context:
+      - "message: EmailMessage;"
+  - id: email_translation_body_render_source
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-message/primitives/email-message-body.ts
+    marker: "// PRIVATE-HOOK: email_translation:body-render-source"
+    expected: "props.translatedHtml ?? props.message.body_html_sanitized,"
+    context:
+      - "html: stripOwnPixel("
+  - id: email_translation_body_markdown
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-message/views/email-message-body.tsx
+    marker: "{/* PRIVATE-HOOK: email_translation:body-markdown */}"
+    expected: "<Match when={translation.translatedText()}>"
+    context:
+      - "<StaticMarkdown"
+  - id: email_translation_thread_keyboard
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-thread/primitives/thread-navigation.ts
+    marker: "// PRIVATE-HOOK: email_translation:thread-keyboard"
+    expected: "translateThread: createEmailThreadTranslationHandler({"
+    context:
+      - "forwardFocusedMessage: () => openHotkeyTarget('forward'),"
+  - id: email_translation_register_thread_shortcut
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/block-email/util/emailHotkeys.ts
+    marker: "// PRIVATE-HOOK: email_translation:register-thread-shortcut"
+    expected: "registerEmailThreadTranslationHotkey(scopeId, handlers.translateThread);"
+    context:
+      - "export function registerEmailHotkeys("
+  - id: email_translation_list_row
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/entity/composed/list-entity/email.tsx
+    marker: "// PRIVATE-HOOK: email_translation:narrow-row"
+    expected: "const translation = useEmailRowTranslation(() => props.entity);"
+    context:
+      - "placement=\"body\""
+  - id: email_translation_list_row_auto
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/entity/composed/list-entity/email.tsx
+    marker: "// PRIVATE-HOOK: email_translation:wide-row"
+    expected: "const translation = useEmailRowTranslation(() => props.entity, {"
+    context:
+      - "autoTranslate: true,"
+  - id: email_translation_list_keyboard
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/next-soup/soup-view/use-soup-view-hotkeys.ts
+    marker: "// PRIVATE-HOOK: email_translation:list-keyboard"
+    expected: "const emailListTranslationHotkey = createEmailListTranslationHotkey({"
+  - id: email_translation_collapsed_snippet
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-message/components/collapsed-message.tsx
+    marker: "// PRIVATE-HOOK: email_translation:collapsed-snippet"
+    expected: "return getEmailCollapsedSnippet(props.message);"
+    context:
+      - "const snippet = createMemo(() => {"
+  - id: email_translation_cognition_module
+    customization: EMAIL-TRANSLATION-001
+    file: services/agent_harness_service/src/cognition/mod.rs
+    marker: "// PRIVATE-HOOK: email_translation:cognition-module"
+    expected: "#[path = \"../../../../packages/fork/email-translation/backend/mod.rs\"]"
+    context:
+      - "pub mod email_translation;"
+  - id: email_translation_cognition_router
+    customization: EMAIL-TRANSLATION-001
+    file: services/agent_harness_service/src/cognition/api.rs
+    marker: "// PRIVATE-HOOK: email_translation:cognition-router"
+    expected: ".nest("
+    context:
+      - "\"/email-translation\","
+      - "crate::cognition::email_translation::router(),"
+  - id: email_translation_thread_title
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-thread/views/email-thread.tsx
+    marker: "// PRIVATE-HOOK: email_translation:thread-title"
+    expected: "getTranslatedThreadTitle("
+    context:
+      - "<EmailThreadTitle"
+  - id: email_translation_thread
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-thread/views/email-thread.tsx
+    marker: "{/* PRIVATE-HOOK: email_translation:thread */}"
+    expected: "<EmailThreadTranslateButton"
+    context:
+      - "<EmailParticipants />"
+  - id: email_translation_mobile_thread_title
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-thread/views/message-list.tsx
+    marker: "// PRIVATE-HOOK: email_translation:mobile-thread-title"
+    expected: "title={getTranslatedThreadTitle(context.thread()?.db_id, title()) ?? ''}"
+    context:
+      - "<EmailThreadTitle"
+  - id: self_host_health_permissions_extractor
+    customization: SELFHOST-HEALTH-001
+    file: services/authentication_service/src/api.rs
+    marker: "// PRIVATE-HOOK: self_host_health:permissions_extractor"
+    expected: "pub(crate) mod permissions_extractor;"
+    context:
+      - "mod permissions;"
+  - id: self_host_health_admin_route
+    customization: SELFHOST-HEALTH-001
+    file: services/authentication_service/src/api.rs
+    marker: "// PRIVATE-HOOK: self_host_health:admin_route"
+    expected: "crate::features::self_host_health::router(state.clone())"
+    context:
+      - ".nest(\n            \"/admin\","
+  - id: self_host_health_features
+    customization: SELFHOST-HEALTH-001
+    file: services/authentication_service/src/lib.rs
+    marker: "// PRIVATE-HOOK: self_host_health:features"
+    expected: |-
+      #[path = "../../../packages/fork/self-host-health/backend/mod.rs"]
+      mod features;
+    context:
+      - "mod config;"
+  - id: self_host_health_gmail_queue_probe_wiring
+    customization: SELFHOST-HEALTH-001
+    file: services/authentication_service/src/server.rs
+    marker: "// PRIVATE-HOOK: self_host_health:gmail_queue_probe_wiring"
+    expected: ") = crate::features::self_host_health::gmail_probe_queues();"
+    context:
+      - "let email_backfill_queue = macro_queues::EmailBackfillQueue::new();"
+  - id: self_host_health_dss_internal_storage_probe
+    customization: SELFHOST-HEALTH-001
+    file: services/document_storage_service/src/api/internal.rs
+    marker: "// PRIVATE-HOOK: self_host_health:dss_internal_storage_probe"
+    expected: ".route(\"/health\", get(health_handler))"
+    context:
+      - "pub fn router(state: ApiContext) -> Router<ApiContext> {"
+  - id: self_host_health_dss_s3_storage_probe
+    customization: SELFHOST-HEALTH-001
+    file: services/document_storage_service/src/service/s3.rs
+    marker: "// PRIVATE-HOOK: self_host_health:dss_s3_storage_probe"
+    expected: "pub async fn health_check_document_storage_bucket(&self) -> anyhow::Result<()> {"
+    context:
+      - "impl S3Client {"
+  - id: self_host_health_settings_tab
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/features/settings/SettingsTabContent.tsx
+    marker: "{/* PRIVATE-HOOK: self_host_health:settings_tab */}"
+    expected: "<SelfHostHealth />"
+    context:
+      - "isCurrentTab('SelfHostHealth')"
+  - id: self_host_health_settings_import
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/features/settings/SettingsTabContent.tsx
+    marker: "// PRIVATE-HOOK: self_host_health:settings_import"
+    expected: "import { SelfHostHealth } from '@macro/self-host-health';"
+  - id: self_host_health_prompt_import
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/components/app/Layout.tsx
+    marker: "// PRIVATE-HOOK: self_host_health:prompt_import"
+    expected: "import { SelfHostHealthPrompt } from '@macro/self-host-health';"
+    context:
+      - "<SelfHostHealthPrompt />"
+  - id: self_host_health_client_type_import
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/lib/service-clients/service-auth/client.ts
+    marker: "// PRIVATE-HOOK: self_host_health:client_type_import"
+    expected: "import type { SelfHostHealthReport } from '@macro/self-host-health';"
+    context:
+      - "import { ENABLE_BEARER_TOKEN_AUTH } from '@core/constant/featureFlags';"
+  - id: self_host_health_settings_tab_type
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/lib/core/constant/SettingsState.tsx
+    marker: "// PRIVATE-HOOK: self_host_health:settings_tab_type"
+    expected: "| 'SelfHostHealth'"
+    context:
+      - "| 'Admin'"
+  - id: self_host_health_settings_icon
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/lib/core/constant/settingsTabsConfig.tsx
+    marker: "// PRIVATE-HOOK: self_host_health:settings_icon"
+    expected: "import HeartbeatIcon from '@phosphor/heartbeat.svg';"
+    context:
+      - "import HardDrivesIcon from '@icon/system/regular/hard-drives.svg';"
+  - id: self_host_health_settings_item
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/lib/core/constant/settingsTabsConfig.tsx
+    marker: "// PRIVATE-HOOK: self_host_health:settings_item"
+    expected: |-
+      {
+              tab: 'SelfHostHealth',
+              label: tFork('Health Check'),
+              englishLabel: 'Health Check',
+              icon: HeartbeatIcon,
+              keywords: ['health', 'self-host'],
+            },
+    context:
+      - "tabItem('tabDebug', { tab: 'Admin', icon: BugIcon, keywords: [] }),"
+  - id: self_host_health_settings_slug
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/lib/core/constant/settingsTabsConfig.tsx
+    marker: "// PRIVATE-HOOK: self_host_health:settings_slug"
+    expected: "SelfHostHealth: 'health-check',"
+    context:
+      - "Admin: 'admin',"
+  - id: self_host_health_prompt
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/components/app/Layout.tsx
+    marker: "{/* PRIVATE-HOOK: self_host_health:prompt */}"
+    expected: "<SelfHostHealthPrompt />"
+    context:
+      - "<GmailReauthenticationPrompt />"
+  - id: self_host_health_client_method
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/lib/service-clients/service-auth/client.ts
+    marker: "// PRIVATE-HOOK: self_host_health:client_method"
+    expected: "async getSelfHostHealthCheck()"
+    context:
+      - "fetchWithAuth<SelfHostHealthReport>"
+  - id: self_host_health_repair_method
+    customization: SELFHOST-HEALTH-001
+    file: apps/web/src/lib/service-clients/service-auth/client.ts
+    marker: "// PRIVATE-HOOK: self_host_health:repair_method"
+    expected: "async repairSelfHostBackfillCompletion()"
+    context:
+      - "fetchWithAuth"
+  - id: self_host_health_email_probe
+    customization: SELFHOST-HEALTH-001
+    file: services/email_service/src/api/email/links/health_check.rs
+    marker: "// PRIVATE-HOOK: self_host_health:email_probe"
+    expected: "pub async fn health_check_handler("
+    context:
+      - "ctx.inbox_health"
+  - id: self_host_resilience_verify_attachment_s3_presence
+    customization: EMAIL-SELFHOST-001
+    file: services/email_service/src/api/email/attachments/get_document_id.rs
+    marker: "// PRIVATE-HOOK: self_host_resilience:verify_attachment_s3_presence"
+    expected: "if let Some(document_id) = verify_and_get_cached_document_id(&ctx, attachment_id).await? {"
+    context:
+      - "pub async fn handler("
+  - id: adobe_preview_open_action
+    customization: ADOBE-ATTACHMENT-PREVIEW-001
+    file: apps/web/src/features/email-message/attachment-action-adapter.ts
+    marker: "// PRIVATE-HOOK: adobe_preview:open_action"
+    expected: "const blockName = await resolveAdobeAttachmentBlockName("
+    context:
+      - "const openAttachment = async (attachment: EmailAttachment) => {"
+  - id: adobe_preview_pill_badge
+    customization: ADOBE-ATTACHMENT-PREVIEW-001
+    file: apps/web/src/features/email-message/components/attachment-pill.tsx
+    marker: "{/* PRIVATE-HOOK: adobe_preview:pill_badge */}"
+    expected: "const ext = props.attachment.fileName.split('.').pop()?.toLowerCase();"
+    context:
+      - "export function EmailAttachmentPill(props: EmailAttachmentPillProps) {"
+  - id: adobe_preview_fallback_preview
+    customization: ADOBE-ATTACHMENT-PREVIEW-001
+    file: apps/web/src/features/block-unknown/component/Block.tsx
+    marker: "// PRIVATE-HOOK: adobe_preview:fallback_preview"
+    expected: |-
+      import {
+        AdobePreviewContainer,
+        getAdobeFormatFromFileName,
+      } from '@macro/adobe-preview';
+    context:
+      - "export default function BlockUnknown() {"
+  - id: adobe_preview_pdf_download_original_import
+    customization: ADOBE-ATTACHMENT-PREVIEW-001
+    file: apps/web/src/features/block-pdf/util/pdf-file-actions.ts
+    marker: "// PRIVATE-HOOK: adobe_preview:pdf_download_original_import"
+    expected: "import { downloadOriginalAdobeDocument } from '@macro/adobe-preview';"
+    context:
+      - "import { toast } from '@core/component/Toast/Toast';"
+  - id: adobe_preview_pdf_download_original
+    customization: ADOBE-ATTACHMENT-PREVIEW-001
+    file: apps/web/src/features/block-pdf/util/pdf-file-actions.ts
+    marker: "// PRIVATE-HOOK: adobe_preview:pdf_download_original_action"
+    expected: "if (await downloadOriginalAdobeDocument(auth.documentId, auth.fileName)) {"
+    context:
+      - "export async function downloadPdfDocument("
+      - "if (!requireAuth(auth)) return;"
+  - id: email_read_receipts_list_envelope
+    customization: READ-RECEIPTS-001
+    file: apps/web/src/features/entity/extractors/entity-icon.tsx
+    marker: "// PRIVATE-HOOK: read_receipts:list-envelope"
+    expected: "const envelopeHighlight = useEmailListEnvelopeHighlight(() => props.entity);"
+    context:
+      - "export function EntityIcon(props: EntityIconProps) {"
+  - id: search_upload_worker_workspace_member
+    customization: SELFHOST-SEARCH-UPLOAD-001
+    file: Cargo.toml
+    marker: "# PRIVATE-HOOK: search_upload_worker:workspace_member"
+    expected: '"packages/fork/search-upload-worker",'
+    context:
+      - "members = ["
+
+  - id: email_translation_view_provider
+    customization: EMAIL-TRANSLATION-001
+    file: apps/web/src/features/email-view/email-view.tsx
+    marker: "{/* PRIVATE-HOOK: email_translation:view-provider */}"
+    expected: "<EmailListTranslationProvider>"
+    context:
+      - "<EmailViewProvider"
+
+  - id: selfhost_runtime_feature_flag_overrides
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/lib/core/constant/featureFlags.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:feature-flag-overrides"
+    expected: "window as unknown as { __MACRO_ENV__?: Record<string, unknown> }"
+    context:
+      - "export function getFeatureFlagOverride(flagName: string): boolean | undefined {"
+
+  - id: selfhost_runtime_capabilities
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/lib/core/constant/featureFlags.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:capabilities"
+    expected: "export interface AppCapabilities"
+    context:
+      - "export function getAppCapabilities(): AppCapabilities {"
+
+  - id: selfhost_runtime_agent_models_capability_gate
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/lib/queries/agents/models.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:agent-models-capability-gate"
+    expected: "enabled: getAppCapabilities().agents,"
+    context:
+      - "export function agentModelsQueryOptions("
+
+
+  - id: self_host_health_auth_sqs_gmail_feature
+    customization: SELFHOST-HEALTH-001
+    file: services/authentication_service/Cargo.toml
+    marker: "# PRIVATE-HOOK: self_host_health:auth-sqs-gmail-feature"
+    expected: '"gmail",'
+    context:
+      - 'sqs_client = { workspace = true, features = ['
+
+  - id: selfhost_runtime_direct_attachment_flag
+    customization: SELFHOST-RUNTIME-001
+    file: apps/web/src/lib/core/constant/featureFlags.ts
+    marker: "// PRIVATE-HOOK: selfhost_runtime:direct-attachment-flag"
+    expected: "export const enableDirectAttachmentDownload = defineFlag({"
+    context:
+      - "env: 'ENABLE_DIRECT_ATTACHMENT_DOWNLOAD',"
+
+  - id: auth_selfhost_root_user_id
+    customization: AUTH-SELFHOST-001
+    file: apps/web/src/routes/Root.tsx
+    marker: "PRIVATE-HOOK: auth_selfhost:user-id-fallback"
+    expected: "const userId = user.id ?? user.userId;"
+    context:
+      - "Telemetry.config.setUser("
+      - "analytics.identify(userId, {"
+
+  - id: email_selfhost_root_init_user_id
+    customization: EMAIL-SELFHOST-001
+    file: apps/web/src/components/app/FirstRunSetup.ts
+    marker: "PRIVATE-HOOK: email_selfhost:init-user-id-fallback"
+    expected: "const uid = data.id ?? data.userId;"
+    context:
+      - "initAndStartEmailSync().match("
+
+  - id: ai_model_policy_chat_renamer
+    customization: AI-MODEL-POLICY-001
+    file: services/agent_harness_service/src/cognition/service/chat_renamer.rs
+    marker: "PRIVATE-HOOK: ai_model_policy:chat-renamer"
+    expected: "PredefinedModel::Gpt5Mini"
+    context:
+      - "Chat Rename must use the same OpenAI provider"
+
+  - id: i18n_sync_restore_legacy_locale
+    customization: I18N-ZH-CN-001
+    file: apps/web/src/lib/i18n/i18n.ts
+    marker: "// PRIVATE-HOOK: i18n_sync:restore-legacy-locale"
+    expected: "const legacy = localStorage.getItem('macro_locale');"
+    context:
+      - "restore: () => {"
+      - "if (stored.success) return stored.data;"
+
+  - id: i18n_sync_sync_fork_locale
+    customization: I18N-ZH-CN-001
+    file: apps/web/src/lib/i18n/i18n.ts
+    marker: "// PRIVATE-HOOK: i18n_sync:sync-fork-locale"
+    expected: "syncForkLocale(next);"
+    context:
+      - "export function setInterfaceLanguage(next: Language): void {"
+      - "document.documentElement.lang = interfaceLanguage();"
+
+  - id: windows_desktop_server_hosts
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/lib/core/constant/servers.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:server-hosts"
+    expected: "export const SERVER_HOSTS: Servers ="
+    context:
+      - "selectLocalServers()"
+      - "serverHostRemote"
+
+  - id: windows_desktop_app_env
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/tauri/src-tauri/build.rs
+    marker: "// PRIVATE-HOOK: windows_desktop:app-env-from-env"
+    expected: "println!(\"cargo:rerun-if-env-changed=MACRO_TAURI_APP_ENV\");"
+    context:
+      - "MACRO_BUNDLE_UPDATE_BASE_URL"
+
+  - id: windows_desktop_web_origin
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/tauri/src-tauri/src/lib.rs
+    marker: "// PRIVATE-HOOK: windows_desktop:web-origin"
+    expected: "fn web_origin(self) -> &'static str {"
+    context:
+      - "MACRO_WEB_ORIGIN"
+
+  - id: windows_desktop_origin_forwarding
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/tauri/src-tauri/src/lib.rs
+    marker: "// PRIVATE-HOOK: windows_desktop:origin-forwarding"
+    expected: "    let web_host = url::Url::parse(AppEnvironment::current().web_origin())"
+    context:
+      - "AppEnvironment::current().web_origin()"
+
+  - id: windows_desktop_self_host_build_mode
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/scripts/keep-import-meta-dev.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:self-host-build-mode"
+    expected: "  if ("
+    context:
+      - "export function keepImportMetaDev(opts: {"
+
+  - id: windows_desktop_web_origin_override
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/lib/core/util/webOrigin.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:web-origin-override"
+    expected: "  const localOrigin = import.meta.env.VITE_LOCAL_BACKEND_ORIGIN;"
+    context:
+      - "export function getWebOrigin(): string {"
+
+  - id: windows_desktop_token_cleanup
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/features/auth/primitives/session.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:token-cleanup"
+    expected: "      } else if (typeof window !== 'undefined' && window.history) {"
+    context:
+      - "export function redeemSessionToken("
+
+  - id: windows_desktop_sync_service_host
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/lib/core/constant/servers.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:sync-service-host"
+    expected: "  if ("
+    context:
+      - "function selectSyncServiceHost():"
+
+  - id: windows_desktop_send_failure_diagnostic
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/lib/queries/email/email-send-dispatcher.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:send-failure-diagnostic"
+    expected: "      if (codes.length > 0) {"
+    context:
+      - "async function dispatch(row: EmailSendIntent) {"
+
+  - id: windows_desktop_send_progress_failed_reason
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/features/email-compose/context/compose-capabilities.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:send-progress-failed-reason"
+    expected: "  | { state: 'failed'; reason?: string }"
+    context:
+      - "export type EmailSendProgress ="
+
+  - id: windows_desktop_send_progress_failed_reason_extract
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/features/email-compose/queries/send-progress.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:send-progress-failed-reason-extract"
+    expected: "  if (intent.phase === 'failed' || attempt?.status === 'FAILED')"
+    context:
+      - "function emailSendProgress(intent: EmailSendIntent): EmailSendProgress {"
+
+  - id: windows_desktop_queued_send_notice_failed_detail
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/src/features/email-compose/primitives/queued-send-notice.ts
+    marker: "// PRIVATE-HOOK: windows_desktop:queued-send-notice-failed-detail"
+    expected: "      .with({ state: 'failed' }, (progress) => {"
+    context:
+      - "export function announceQueuedSend("
+
+  - id: windows_desktop_cache_dir
+    customization: WINDOWS-DESKTOP-EXPERIMENT-001
+    file: apps/web/tauri/graphql_cache_plugin/src/commands.rs
+    marker: "// PRIVATE-HOOK: windows_desktop:cache-dir"
+    expected: "    let dir = resolve_cache_dir(&app)?;"
+    context:
+      - "pub async fn graphql_cache_init_with_schema<R: Runtime>("
+      - "let incoming = cache_core::meta::Schema::from_sdl(&schema_sdl)"
+
+
+  - id: self_host_imap_connections_env
+    customization: SELFHOST-HEALTH-001
+    file: services/authentication_service/src/api/link/outlook.rs
+    marker: "// PRIVATE-HOOK: self_host_health:imap-connections-env"
+    expected: "if std::env::var(\"ENABLE_IMAP_CONNECTIONS\").is_ok_and(|v| v.eq_ignore_ascii_case(\"true\"))"
+  - id: self_host_imap_enrollment_env
+    customization: SELFHOST-HEALTH-001
+    file: services/email_service/src/outbound/imap_connection.rs
+    marker: "// PRIVATE-HOOK: self_host_health:imap-enrollment-env"
+    expected: "if std::env::var(\"ENABLE_IMAP_CONNECTIONS\").is_ok_and(|v| v.eq_ignore_ascii_case(\"true\")) {"
+
+  - id: inline_cid_images_registration
+    customization: INLINE-CID-IMAGES-001
+    file: services/email_service/src/util/gmail/send.rs
+    marker: "// PRIVATE-HOOK: inline_cid_images:registration"
+    expected: "#[path = \"../../../../../packages/fork/inline-cid-images/backend/mod.rs\"]"
+    context:
+      - "mod read_receipts_send;"
+  - id: inline_cid_images_schedule_call
+    customization: INLINE-CID-IMAGES-001
+    file: services/email_service/src/outbound/scheduled_delivery.rs
+    marker: "// PRIVATE-HOOK: inline_cid_images:schedule-call"
+    expected: "inline_sfs_images_for_send(&mut outgoing)"
+    context:
+      - "let mut outgoing = message.clone();"
+  - id: inline_cid_images_email_body_context
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/views/email-message-body.tsx
+    marker: "// PRIVATE-HOOK: inline_cid_images:email-body-context"
+    expected: "import { EmailImageSourceProvider } from '@macro/inline-cid-images';"
+    context:
+      - "<EmailImageSourceProvider message={() => props.message}>"
+  - id: inline_cid_images_markdown_image_props
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MarkdownImage.tsx
+    marker: "// PRIVATE-HOOK: inline_cid_images:markdown-image-props"
+    expected: "imageUrl={imageUrl()}"
+    context:
+      - "shownUrl={shownUrl()}"
+  - id: inline_cid_images_media_buttons_slot
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/MediaButtons.tsx
+    marker: "// PRIVATE-HOOK: inline_cid_images:media-buttons-slot"
+    expected: "import {"
+    context:
+      - "EmailImageSourceButton,"
+      - "EmailImageSourceMenuItem,"
+  - id: inline_cid_images_module
+    customization: INLINE-CID-IMAGES-001
+    file: services/email_service/src/features/mod.rs
+    marker: "// PRIVATE-HOOK: inline_cid_images:module"
+    expected: "#[path = \"../../../../packages/fork/inline-cid-images/backend/repair.rs\"]"
+    context:
+      - "pub mod inline_cid_images;"
+  - id: inline_cid_images_messages_router
+    customization: INLINE-CID-IMAGES-001
+    file: services/email_service/src/api/email/messages.rs
+    marker: "// PRIVATE-HOOK: inline_cid_images:messages_router"
+    expected: ".merge(crate::features::inline_cid_images::messages_router())"
+    context:
+      - ".merge(crate::features::read_receipts::messages_router())"
+  - id: inline_cid_images_shadow_host_message_id
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/primitives/email-message-body.ts
+    marker: "// PRIVATE-HOOK: inline_cid_images:shadow-host-message-id"
+    expected: "if (props.message.db_id) host.dataset.messageId = props.message.db_id;"
+    context:
+      - "const host = document.createElement('div');"
+  - id: inline_cid_images_repair_fallback_import
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/rendering-adapter.ts
+    marker: "// PRIVATE-HOOK: inline_cid_images:repair-import"
+    expected: "import { attachCidRepairFallback, preserveOriginalCidAttributes } from '@macro/inline-cid-images';"
+    context:
+      - "import { fetchImagesViaPlatform, resolveCidImages } from './image-adapter';"
+  - id: inline_cid_images_repair_preserve
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/rendering-adapter.ts
+    marker: "// PRIVATE-HOOK: inline_cid_images:repair-preserve"
+    expected: "preserveOriginalCidAttributes(root);"
+    context:
+      - "resolveCidImages(root, attachments);"
+  - id: inline_cid_images_repair_fallback
+    customization: INLINE-CID-IMAGES-001
+    file: apps/web/src/features/email-message/rendering-adapter.ts
+    marker: "// PRIVATE-HOOK: inline_cid_images:repair-call"
+    expected: "attachCidRepairFallback(root, root.host instanceof HTMLElement ? root.host.dataset.messageId : undefined, attachments, blobUrls, isDisposed);"
+    context:
+      - "resolveCidImages(root, attachments);"
+  - id: email_reply_subject_feature_flag
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/lib/core/constant/featureFlags.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:feature-flag"
+    expected: "export const enableEmailReplySubject = defineFlag({"
+  - id: email_reply_subject_draft_content_param
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/primitives/prepare-email-body.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:draft-content-param"
+    expected: "subjectModified?: boolean"
+  - id: email_reply_subject_draft_content_check
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/primitives/prepare-email-body.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:draft-content-check"
+    expected: "!!subjectModified ||"
+  - id: email_reply_subject_composer_option
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/primitives/reply-composer.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:composer-option"
+    expected: "isSubjectModified?: Accessor<boolean>;"
+  - id: email_reply_subject_draft_content_arg
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/primitives/reply-composer.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:draft-content-arg"
+    expected: "props.isSubjectModified?.()"
+  - id: email_reply_subject_envelope_imports
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:envelope-imports"
+    expected: "import {"
+  - id: email_reply_subject_envelope_props
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:envelope-props"
+    expected: "replySubject?: ReplySubjectState;"
+  - id: email_reply_subject_desktop_button
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_subject:desktop-button */}"
+    expected: "<Show"
+  - id: email_reply_subject_desktop_row
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_subject:desktop-row */}"
+    expected: "<Show"
+  - id: email_reply_subject_mobile_button
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_subject:mobile-button */}"
+    expected: "<Show"
+  - id: email_reply_subject_mobile_row
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-envelope.tsx
+    marker: "{/* PRIVATE-HOOK: email_reply_subject:mobile-row */}"
+    expected: "<Show"
+  - id: email_reply_subject_input_imports
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:input-imports"
+    expected: "import { useFeatureFlag } from '@app/lib/analytics/posthog';"
+  - id: email_reply_subject_composer_arg
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:composer-arg"
+    expected: "isSubjectModified: () => replySubject?.modified() ?? false,"
+  - id: email_reply_subject_state
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:state"
+    expected: "const replySubjectFlag = useFeatureFlag(enableEmailReplySubject);"
+  - id: email_reply_subject_envelope_props_pass
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/features/email-compose/views/reply-input.tsx
+    marker: "// PRIVATE-HOOK: email_reply_subject:envelope-props-pass"
+    expected: "replySubject={replySubject}"
+  - id: email_reply_subject_optimistic_all_preview
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: apps/web/src/lib/queries/email/graphql/optimistic-thread.ts
+    marker: "// PRIVATE-HOOK: email_reply_subject:optimistic-all-preview"
+    expected: "const allPreview ="
+  - id: email_reply_subject_all_preview_non_draft_first
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/email_pg_repo/thread.rs
+    marker: "-- PRIVATE-HOOK: email_reply_subject:all-preview-non-draft-first"
+    expected: "FROM email_messages m WHERE m.thread_id = t.id AND EXISTS"
+  - id: email_reply_subject_dynamic_preview_non_draft_first
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/email_pg_repo/dynamic/query.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:dynamic-preview-non-draft-first"
+    expected: "if matches!(view, PreviewView::StandardLabel(PreviewViewStandardLabel::Drafts)) {"
+  - id: email_reply_subject_canonical_thread_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:canonical-thread-alias"
+    expected: "let aliased = sqlx::query_scalar!("
+  - id: email_reply_subject_record_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:record-alias"
+    expected: "pub async fn record_provider_thread_alias("
+  - id: email_reply_subject_extract_reply_message_ids
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:extract-reply-message-ids"
+    expected: "pub fn extract_reply_message_ids(headers_json: Option<&serde_json::Value>) -> Vec<String> {"
+  - id: email_reply_subject_resolve_by_reply_headers
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:resolve-by-reply-headers"
+    expected: "pub async fn resolve_thread_by_reply_headers("
+  - id: email_reply_subject_normalize_subject
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/provider_identity.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:normalize-subject"
+    expected: "pub fn normalize_subject_for_threading(subject: Option<&str>) -> String {"
+  - id: email_reply_subject_get_threads_with_aliases
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/get.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:get-threads-with-aliases"
+    expected: "let rows = sqlx::query!("
+  - id: email_reply_subject_insert_thread_reply_header_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/insert.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:insert-thread-reply-header-alias"
+    expected: "if let Some(provider_id) = service_thread.provider_id.as_deref() {"
+  - id: email_reply_subject_insert_thread_canonical_check
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/threads/insert.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:insert-thread-canonical-check"
+    expected: "if let Some(existing_id) ="
+  - id: email_reply_subject_ingest_resolve_alias_or_headers
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/mailbox_pg/ingest.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:ingest-resolve-alias-or-headers"
+    expected: "email_db_client::threads::provider_identity::lock_provider_thread("
+  - id: email_reply_subject_draft_bind_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/mailbox_pg/drafts.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:draft-bind-alias"
+    expected: "let bound_thread_id = sqlx::query_scalar!("
+  - id: email_reply_subject_scheduled_delivery_alias
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email/outbound/src/scheduled_delivery_pg.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:scheduled-delivery-alias"
+    expected: "email_db_client::threads::provider_identity::record_provider_thread_alias("
+  - id: email_reply_subject_reply_parent_subject
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: crates/email/email_db_client/src/messages/scheduled/delivery.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:reply-parent-subject"
+    expected: "pub subject: Option<String>,"
+  - id: email_reply_subject_gmail_thread_id_on_subject_change
+    customization: EMAIL-REPLY-SUBJECT-001
+    file: services/email_service/src/outbound/scheduled_delivery.rs
+    marker: "// PRIVATE-HOOK: email_reply_subject:gmail-thread-id-on-subject-change"
+    expected: "let subject_changed = parent_subject.as_deref().is_some_and(|parent_subj| {"

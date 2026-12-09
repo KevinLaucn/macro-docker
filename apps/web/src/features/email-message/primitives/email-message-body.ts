@@ -1,4 +1,6 @@
 import { deepEqual } from '@core/util/compareUtils';
+// PRIVATE-HOOK: read_receipts:strip-sent-import
+import { stripOwnTrackingPixelsFromHtml } from '@macro/fork-read-receipts';
 import { prepareEmailBody } from '@macro-inc/email-renderer';
 import { mountEmailBody } from '@macro-inc/email-renderer/browser';
 import {
@@ -14,6 +16,9 @@ import type { EmailMessage } from '../core/email-message';
 
 export interface EmailMessageBodyProps {
   message: EmailMessage;
+  // PRIVATE-HOOK: email_translation:body-props
+  translatedHtml?: string;
+  translatedReplylessHtml?: string;
   isPersonal: boolean;
   isBodyExpanded: Accessor<boolean>;
   setExpandedMessageBody: (id: string) => void;
@@ -23,6 +28,11 @@ export interface EmailMessageBodyProps {
   /** Load Macro read-receipt pixels, so viewing this copy counts as an open. */
   showReadReceiptPixel?: boolean;
 }
+
+const stripOwnPixel = (
+  html: string | null | undefined,
+  isSent: boolean | null | undefined
+) => (isSent && html ? stripOwnTrackingPixelsFromHtml(html) : html);
 
 /** Solid only translates reactive inputs and owns the renderer's lifetime. */
 export function createEmailMessageBody(
@@ -46,8 +56,16 @@ export function createEmailMessageBody(
   const content = createMemo(
     () => ({
       id: props.message.db_id,
-      html: props.message.body_html_sanitized,
-      replylessHtml: props.message.body_replyless,
+      // PRIVATE-HOOK: read_receipts:strip-sent-body-pixel
+      // PRIVATE-HOOK: email_translation:body-render-source
+      html: stripOwnPixel(
+        props.translatedHtml ?? props.message.body_html_sanitized,
+        props.message.is_sent || !props.showReadReceiptPixel
+      ),
+      replylessHtml: stripOwnPixel(
+        props.translatedReplylessHtml ?? props.message.body_replyless,
+        props.message.is_sent || !props.showReadReceiptPixel
+      ),
       text: props.message.body_text,
       macro: props.message.body_macro,
       attachments: props.message.attachments,
@@ -75,10 +93,16 @@ export function createEmailMessageBody(
   const rendered = createMemo(() => {
     // Preserve the app's existing Markdown paths without starting hidden HTML
     // resources behind them. Their Lexical semantics stay at the app boundary.
-    if ((!showFullHTML() && content().macro) || !content().html) return;
+    if (
+      (!showFullHTML() && content().macro && !props.translatedHtml) ||
+      !content().html
+    )
+      return;
     const body = prepared();
     const attachments = content().attachments;
     const host = document.createElement('div');
+    // PRIVATE-HOOK: inline_cid_images:shadow-host-message-id
+    if (props.message.db_id) host.dataset.messageId = props.message.db_id;
     // Keep the renderer at pane width so wide designed email scrolls within it.
     host.style.minWidth = '0';
     host.style.width = '100%';

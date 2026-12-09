@@ -48,7 +48,7 @@ pub(super) async fn senders_by_message_ids(
             m.id as message_id,
             c.email_address,
             COALESCE(m.from_name, c.name) as "name",
-            c.sfs_photo_url
+            COALESCE(c.sfs_photo_url, c.original_photo_url) as "sfs_photo_url"
         FROM email_messages m
         INNER JOIN email_contacts c ON c.id = m.from_contact_id
         WHERE m.id = ANY($1)
@@ -84,7 +84,7 @@ pub(super) async fn recipients_by_message_ids(
             mr.message_id,
             c.email_address,
             COALESCE(mr.name, c.name) as "name",
-            c.sfs_photo_url,
+            COALESCE(c.sfs_photo_url, c.original_photo_url) as "sfs_photo_url",
             mr.recipient_type as "recipient_type!: DbRecipientType"
         FROM email_messages m
         JOIN email_message_recipients mr ON m.id = mr.message_id

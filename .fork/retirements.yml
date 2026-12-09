@@ -1,0 +1,5 @@
+version: 1
+
+# A retirement entry describes the upstream evidence required before removing
+# a small fork patch. The checker reports a candidate; it never removes code.
+retirements: []

@@ -10,6 +10,8 @@ import {
   readRecordsByKeys,
   selectRecords,
 } from '@graphql-cache/exchange/record-selection';
+// PRIVATE-HOOK: email_realtime:reader-import
+import { registerEmailRealtimeReader } from '@macro/email-realtime';
 import { Telemetry } from '@macro-inc/observability';
 import type { ApiThread } from '@service-email/generated/schemas';
 import {
@@ -400,6 +402,22 @@ export function createGraphqlEmailThreadQuery<TData = GraphqlEmailThreadPages>(
   // Cached threads observe the shared email record. Without the cache, the
   // client's revalidation exchange reads this mounted query again after each
   // committed mutation; generic Soup list refreshes never reach it.
+  // PRIVATE-HOOK: email_realtime:mounted-query
+  onCleanup(
+    registerEmailRealtimeReader({
+      threadId: resolvedThreadId,
+      isEnabled: () =>
+        query.isEnabled &&
+        !graphqlCacheEnabled() &&
+        identity()?.kind === 'remote',
+      refresh: async () => {
+        await query.refetch({
+          requestPolicy: 'network-only',
+          throwOnError: true,
+        });
+      },
+    })
+  );
   return {
     query,
     resolvedThreadId,

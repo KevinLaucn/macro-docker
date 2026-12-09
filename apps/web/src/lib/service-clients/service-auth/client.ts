@@ -1,3 +1,5 @@
+// PRIVATE-HOOK: self_host_health:client_type_import
+
 import { ENABLE_BEARER_TOKEN_AUTH } from '@core/constant/featureFlags';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
@@ -9,6 +11,7 @@ import {
   safeFetch,
   statusError,
 } from '@core/util/safeFetch';
+import type { SelfHostHealthReport } from '@macro/self-host-health';
 import { Telemetry } from '@macro-inc/observability';
 import { makePersisted } from '@solid-primitives/storage';
 import { ok } from 'neverthrow';
@@ -167,6 +170,7 @@ export async function getPersonalAccessToken(): Promise<string | null> {
   }
 
   const { accessToken, refreshToken, expiresAt } = data;
+
   if (expiresAt < Date.now()) {
     // If there's already an ongoing refresh, wait for it to complete
     if (ongoingRefresh) {
@@ -429,10 +433,18 @@ export const authServiceClient = {
     });
   },
   async passwordLogin(args: PasswordRequest) {
-    return authApiFetch<UserTokensResponse>(`/login/password`, {
+    const result = await authApiFetch<UserTokensResponse>(`/login/password`, {
       method: 'POST',
       body: JSON.stringify(args),
     });
+    if (result.isOk()) {
+      setAccessTokenData({
+        accessToken: result.value.access_token,
+        refreshToken: result.value.refresh_token,
+        expiresAt: getExpiresAt(result.value.access_token),
+      });
+    }
+    return result;
   },
   async passwordlessCallback({ code, email }: { code: string; email: string }) {
     const result = await safeFetch<UserTokensResponse, 'RATE_LIMITED'>(
@@ -721,6 +733,54 @@ export const authServiceClient = {
       `${authHost}/user/legacy_user_permissions`,
       { method: 'GET' }
     );
+
+    if (result.isOk()) {
+      return result.map((data) => ({
+        id: data.userId,
+        permissions: data.permissions,
+        email: data.email,
+        name: data.name,
+        licenseStatus: data.licenseStatus,
+        tutorialComplete: data.tutorialComplete,
+        isAgent: data.isAgent,
+        group: data.group,
+        hasChromeExt: data.hasChromeExt,
+        authenticated: !!data.userId,
+        userId: data.userId,
+        hasTrialed: data.hasTrialed,
+        aiDataConsent: data.aiDataConsent,
+        referralCode: data.referralCode,
+        createdAt: data.createdAt,
+      }));
+    }
+
+    // Fallback when /user/legacy_user_permissions is disabled (non-full-saas / self-hosted)
+    const tokenData = accessTokenData();
+    if (tokenData?.accessToken) {
+      try {
+        const payload = JSON.parse(atob(tokenData.accessToken.split('.')[1]));
+        const userId = payload.macro_user_id || payload.sub || payload.user_id;
+        if (userId) {
+          return ok({
+            id: userId,
+            permissions: payload.permissions || ['*'],
+            email: payload.email || '',
+            name: payload.name || payload.email?.split('@')[0] || 'User',
+            licenseStatus: 'active',
+            tutorialComplete: true,
+            isAgent: false,
+            group: undefined,
+            hasChromeExt: false,
+            authenticated: true,
+            userId: userId,
+            hasTrialed: true,
+            aiDataConsent: true,
+            referralCode: '',
+            createdAt: new Date().toISOString(),
+          });
+        }
+      } catch {}
+    }
 
     return result.map((data) => ({
       id: data.userId,
@@ -1389,35 +1449,40 @@ export const authServiceClient = {
   },
 
   async getUserTeams() {
-    return (
-      await fetchWithAuth<Team[]>(`${authHost}/team/user`, { method: 'GET' })
-    ).map((result) => result);
+    const res = await fetchWithAuth<Team[]>(`${authHost}/team/user`, {
+      method: 'GET',
+    });
+    if (res.isErr() && res.error.some((e) => e.code === 'NOT_FOUND')) {
+      return ok([] as Team[]);
+    }
+    return res.map((result) => result);
   },
 
   async getUserInvites() {
-    return (
-      await fetchWithAuth<TeamInvitesResponse>(
-        `${authHost}/team/user/invites`,
-        {
-          method: 'GET',
-        }
-      )
-    ).map((result) => result);
+    const res = await fetchWithAuth<TeamInvitesResponse>(
+      `${authHost}/team/user/invites`,
+      {
+        method: 'GET',
+      }
+    );
+    if (res.isErr() && res.error.some((e) => e.code === 'NOT_FOUND')) {
+      return ok({ invites: [] } as TeamInvitesResponse);
+    }
+    return res.map((result) => result);
   },
 
   async getTeam() {
-    return (
-      (
-        await fetchWithAuth<TeamWithMembers>(`${authHost}/team`, {
-          method: 'GET',
-        })
-      )
-        // A user with no team gets a 204 No Content, which `safeFetch`
-        // surfaces as an empty object. Normalize that to `null` so callers
-        // don't dereference a non-existent `team`/`members`.
-        .map((result): TeamWithMembers | null =>
-          'team' in result ? result : null
-        )
+    const res = await fetchWithAuth<TeamWithMembers>(`${authHost}/team`, {
+      method: 'GET',
+    });
+    if (res.isErr() && res.error.some((e) => e.code === 'NOT_FOUND')) {
+      return ok(null);
+    }
+    // A user with no team gets a 204 No Content, which `safeFetch`
+    // surfaces as an empty object. Normalize that to `null` so callers
+    // don't dereference a non-existent `team`/`members`.
+    return res.map((result): TeamWithMembers | null =>
+      'team' in result ? result : null
     );
   },
 
@@ -1638,6 +1703,49 @@ export const authServiceClient = {
         method: 'DELETE',
       })
     ).map(() => undefined);
+  },
+
+  // PRIVATE-HOOK: self_host_health:client_method
+  async getSelfHostHealthCheck() {
+    return await fetchWithAuth<SelfHostHealthReport>(
+      `${authHost}/admin/health-check`,
+      {
+        method: 'GET',
+      }
+    );
+  },
+  // PRIVATE-HOOK: self_host_health:repair_method
+  async repairSelfHostBackfillCompletion() {
+    return await fetchWithAuth<{ requeued: number }>(
+      `${authHost}/admin/health-check/repair/backfill-completion`,
+      { method: 'POST' }
+    );
+  },
+  async repairSelfHostOpensearchAlignment() {
+    return await fetchWithAuth<{
+      deleted_orphans: number;
+      queued_backfill_threads: number;
+    }>(`${authHost}/admin/health-check/repair/opensearch-alignment`, {
+      method: 'POST',
+    });
+  },
+  async repairSelfHostQueueBacklog() {
+    return await fetchWithAuth<{
+      purged_dlqs: Array<{ queue: string; dlq: string; drained: number }>;
+    }>(`${authHost}/admin/health-check/repair/queue-backlog`, {
+      method: 'POST',
+    });
+  },
+  async repairSelfHostGmailSync() {
+    return await fetchWithAuth<{
+      enqueued_syncs: Array<{
+        email: string;
+        history_id: number;
+        enqueued: boolean;
+      }>;
+    }>(`${authHost}/admin/health-check/repair/gmail-sync`, {
+      method: 'POST',
+    });
   },
 };
 

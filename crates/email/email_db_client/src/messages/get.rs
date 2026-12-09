@@ -433,7 +433,7 @@ pub async fn get_message_to_send(
         ContactInfo {
             email: sender.email_address.unwrap(),
             name: sender.name,
-            photo_url: sender.sfs_photo_url,
+            photo_url: sender.sfs_photo_url.or(sender.original_photo_url),
         },
     ))
 }

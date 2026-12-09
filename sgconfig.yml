@@ -3,7 +3,6 @@
 # These rules are consumed identically by:
 #   - CI            (ast-grep scan)
 #   - local runs    (bunx @ast-grep/cli scan)
-#   - CodeRabbit    (reviews.tools.ast-grep.rule_dirs in .coderabbit.yaml)
 #
 # Rules encode conventions from docs/development/style-guide.md (repo root). severity: error
 # rules are CI-blocking (zero existing violations); severity: warning rules

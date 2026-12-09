@@ -168,6 +168,7 @@ const POSTHOG_RECORDER_SCRIPT_NAME = 'posthog-recorder.js';
 const POSTHOG_RECORDER_PROXY_SCRIPT_NAME = 'runtime.js';
 
 function isPrivateCallPage() {
+  if (typeof window === 'undefined') return false;
   const path = window.location.pathname + window.location.hash;
   return redactPrivatePageTokens(path) !== path;
 }
@@ -188,8 +189,8 @@ const initializePosthog = (instance: PostHog) => {
   if (!key) return;
 
   instance.init(key, {
-    api_host: 'https://macro-prox.macroverse.workers.dev/i/ph',
-    ui_host: 'https://us.posthog.com',
+    api_host: import.meta.env.VITE_POSTHOG_HOST || '/i/ph',
+    ui_host: import.meta.env.VITE_POSTHOG_UI_HOST || 'https://us.posthog.com',
     defaults: '2026-01-30',
     // Scroll depth listens to every scroll in the app (capture phase) and
     // reads window geometry, forcing a layout per scroll. The app shell never

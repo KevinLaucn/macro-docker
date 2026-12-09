@@ -58,7 +58,11 @@ where
             .ok_or_else(|| anyhow::anyhow!("prepared delivery has no scheduled send time"))?;
 
         // FE displays "Undo" button for delay_secs. Give extra time for round trip of cancel request
-        let sqs_delay = delay_secs as i32 + 2;
+        let sqs_delay = if delay_secs == 0 {
+            0
+        } else {
+            delay_secs as i32 + 2
+        };
         self.enqueuer
             .enqueue_scheduled_message(link.id, created.db_id, Some(sqs_delay))
             .await

@@ -5,7 +5,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 use super::{
     ProbeOutcome, connect_options, connection_wait, primary_limits, readonly_limits,
-    sync_stream_connect_options,
+    sync_stream_connect_options, sync_stream_limits,
 };
 
 #[test]
@@ -43,12 +43,18 @@ fn production_tasks_keep_ten_to_fifty_connections_per_pool() {
 fn local_pools_keep_one_idle_connection_each() {
     let primary = primary_limits(Environment::Local);
     let readonly = readonly_limits(Environment::Local);
+    let sync_stream = sync_stream_limits(Environment::Local);
 
     assert_eq!((primary.min_connections, primary.max_connections), (1, 50));
+    assert_eq!(primary.idle_timeout, Some(Duration::from_secs(30)));
     assert_eq!(
         (readonly.min_connections, readonly.max_connections),
         (1, 50)
     );
+    assert_eq!(readonly.idle_timeout, Some(Duration::from_secs(30)));
+    assert_eq!(sync_stream.idle_timeout, None);
+    assert_eq!(primary_limits(Environment::Production).idle_timeout, None);
+    assert_eq!(readonly_limits(Environment::Develop).idle_timeout, None);
 }
 
 #[test]

@@ -142,6 +142,39 @@ describe('createNotificationSource', () => {
     };
   });
 
+  it('dispatches the official GraphQL new-email event', () => {
+    mocks.notificationsQuery = {
+      transport: 'rest',
+      data: [],
+      isLoading: false,
+    };
+    const receive = vi.fn();
+    const dispose = createRoot((dispose) => {
+      createNotificationSource(receive);
+      return dispose;
+    });
+
+    try {
+      mocks.graphqlPatchCallback?.({
+        __typename: 'GraphqlNewNotification',
+        notification: {
+          ...notification('mail-notification', 'email_thread', 'thread-1'),
+          notification_event_type: 'new_email',
+          notification_metadata: { tag: 'new_email', content: {} },
+        },
+      });
+      expect(receive).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entity_id: 'thread-1',
+          notification_event_type: 'new_email',
+          notification_metadata: expect.objectContaining({ tag: 'new_email' }),
+        })
+      );
+    } finally {
+      dispose();
+    }
+  });
+
   it.each([true, false])(
     'keeps an unused GraphQL feed asleep (document mentions enabled=%s)',
     async (enabled) => {

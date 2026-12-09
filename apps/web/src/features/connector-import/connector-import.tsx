@@ -5,6 +5,7 @@ import {
 } from '@app/features/sidebar-promotion/sidebar-promotion';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
+import { t } from '@macro/i18n';
 import { createSignal, type JSX, Show, Suspense } from 'solid-js';
 import { IMPORT_CATEGORIES, offeredCategory } from './core/catalog';
 import type { ImportCategory } from './core/providers';
@@ -87,11 +88,11 @@ export function ConnectorImportPromotion(props: {
           id={importPromotionId(props.category)}
           applies={props.applies}
           logos={config().providers}
-          headline={config().headline}
-          pitch={config().pitch}
+          headline={t(config().headline)}
+          pitch={t(config().pitch)}
           class={props.class}
           action={{
-            label: props.actionLabel ?? config().action,
+            label: props.actionLabel ?? t(config().action),
             onClick: (trigger) => {
               setOpener(trigger);
               const [direct, ...others] = alternatives();

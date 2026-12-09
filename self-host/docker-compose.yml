@@ -1,0 +1,930 @@
+# Self-host deployment artifact.
+# Kept in sync with the Macro local service inventory using:
+#   python3 self-host/scripts/check-drift.py
+#
+# Source of truth:
+# tooling/xtask/crates/xtask_local/src/local/inventory.rs
+#
+# A single-box, single-origin Macro deployment. Everything the browser touches
+# arrives through Caddy on 443; no other container publishes a host port.
+name: macro-selfhost
+
+x-env: &env
+  env_file:
+    - ${MACRO_SHARED_ENV_FILE:-.env}
+
+x-service: &service
+  <<: *env
+  image: ${MACRO_IMAGE_SERVICES:-ghcr.io/kevinlaucn/macro-services-email}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+  restart: unless-stopped
+  environment:
+    LOCAL_AWS_PUBLIC_URL: ${LOCAL_AWS_PUBLIC_URL:-${S3_ENDPOINT_URL:-https://${S3_DOMAIN}}}
+    EMAIL_SERVICE_PUBLIC_URL: ${EMAIL_SERVICE_PUBLIC_URL:-https://${MACRO_DOMAIN}}
+    OVERRIDE_APP_SERVICE_URL: ${OVERRIDE_APP_SERVICE_URL:-https://${MACRO_DOMAIN}}
+    OVERRIDE_STATIC_FILE_SERVICE_URL: ${OVERRIDE_STATIC_FILE_SERVICE_URL:-http://static-file-service:8080}
+    OVERRIDE_STATIC_FILE_PUBLIC_URL: ${OVERRIDE_STATIC_FILE_PUBLIC_URL:-https://${MACRO_DOMAIN}/static-file}
+    OVERRIDE_COGNITION_PUBLIC_URL: ${OVERRIDE_COGNITION_PUBLIC_URL:-https://${MACRO_DOMAIN}/cognition}
+    OVERRIDE_MCP_PUBLIC_URL: ${OVERRIDE_MCP_PUBLIC_URL:-https://${MACRO_DOMAIN}/mcp}
+    OVERRIDE_AUTHENTICATION_SERVICE_URL: ${OVERRIDE_AUTHENTICATION_SERVICE_URL:-http://authentication-service:8080}
+    OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL: ${OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL:-http://document-storage-service:8080}
+    OVERRIDE_EMAIL_SERVICE_URL: ${OVERRIDE_EMAIL_SERVICE_URL:-http://email-service:8080}
+    OVERRIDE_CALENDAR_SERVICE_URL: ${OVERRIDE_CALENDAR_SERVICE_URL:-http://calendar-service:8080}
+    OVERRIDE_CONNECTION_GATEWAY_URL: ${OVERRIDE_CONNECTION_GATEWAY_URL:-http://connection-gateway:8080}
+    OVERRIDE_CONTACTS_SERVICE_URL: ${OVERRIDE_CONTACTS_SERVICE_URL:-http://contacts-service:8080}
+    OVERRIDE_SYNC_SERVICE_URL: ${OVERRIDE_SYNC_SERVICE_URL:-http://sync-service:8787}
+    OVERRIDE_LEXICAL_SERVICE_URL: ${OVERRIDE_LEXICAL_SERVICE_URL:-http://lexical-service:8096}
+    OVERRIDE_NOTIFICATION_SERVICE_URL: ${OVERRIDE_NOTIFICATION_SERVICE_URL:-http://notification-service:8080}
+    OVERRIDE_UNFURL_SERVICE_URL: ${OVERRIDE_UNFURL_SERVICE_URL:-http://unfurl-service:8080}
+    OVERRIDE_SEARCH_PROCESSING_SERVICE_URL: ${OVERRIDE_SEARCH_PROCESSING_SERVICE_URL:-http://search-processing-service:8080}
+    OVERRIDE_AI_EDITING_WORKER_URL: ${OVERRIDE_AI_EDITING_WORKER_URL:-http://ai-editing-worker:8933}
+    OVERRIDE_DOCUMENT_COGNITION_SERVICE_URL: ${OVERRIDE_DOCUMENT_COGNITION_SERVICE_URL:-http://agent-harness-service:8080/cognition}
+    OVERRIDE_SCHEDULED_ACTION_SERVICE_URL: ${OVERRIDE_SCHEDULED_ACTION_SERVICE_URL:-http://agent-harness-service:8080/scheduled-action}
+    OVERRIDE_PREVIEW_GATEWAY_URL: ${OVERRIDE_PREVIEW_GATEWAY_URL:-http://agent-harness-service:8080/preview}
+    OVERRIDE_MCP_SERVICE_URL: ${OVERRIDE_MCP_SERVICE_URL:-http://agent-harness-service:8080}
+    OVERRIDE_AGENT_HARNESS_SERVICE_URL: ${OVERRIDE_AGENT_HARNESS_SERVICE_URL:-http://agent-harness-service:8080}
+    OVERRIDE_AGENT_HARNESS_EGRESS_URL: ${OVERRIDE_AGENT_HARNESS_EGRESS_URL:-http://agent-harness-service:8102}
+    OVERRIDE_CALENDAR_SERVICE_BACKFILL_QUEUE: ${OVERRIDE_CALENDAR_SERVICE_BACKFILL_QUEUE:-http://localstack:4566/000000000000/calendar-service-backfill-queue}
+    OVERRIDE_SLACK_IMPORT_QUEUE: ${OVERRIDE_SLACK_IMPORT_QUEUE:-http://localstack:4566/000000000000/slack-import-queue}
+    OVERRIDE_SLACK_IMPORT_DLQ: ${OVERRIDE_SLACK_IMPORT_DLQ:-http://localstack:4566/000000000000/slack-import-dlq}
+    ENABLE_EMAIL_SCHEDULED_QUEUE: ${ENABLE_EMAIL_SCHEDULED_QUEUE:-true}
+    ENABLE_GMAIL_OPS_QUEUE: ${ENABLE_GMAIL_OPS_QUEUE:-true}
+    IMAP_CREDENTIAL_KMS_KEY_ID: ${IMAP_CREDENTIAL_KMS_KEY_ID:-alias/macro-local-imap-credentials}
+    ENABLE_IMAP_CONNECTIONS: ${ENABLE_IMAP_CONNECTIONS:-true}
+    GITHUB_PULL_REQUEST_PATCH_BUCKET: ${GITHUB_PULL_REQUEST_PATCH_BUCKET:-github-pull-request-patches}
+    AGENT_SESSION_CHANGES_BUCKET: ${AGENT_SESSION_CHANGES_BUCKET:-agent-session-changes}
+    AI_USAGE_FREE_INCLUDED_ALLOWANCE_CENTS: ${AI_USAGE_FREE_INCLUDED_ALLOWANCE_CENTS:-500}
+    AI_USAGE_INCLUDED_ALLOWANCE_CENTS: ${AI_USAGE_INCLUDED_ALLOWANCE_CENTS:-1500}
+    AI_USAGE_MAX_INCLUDED_ALLOWANCE_CENTS: ${AI_USAGE_MAX_INCLUDED_ALLOWANCE_CENTS:-15000}
+    AI_USAGE_OVERAGE_MARKUP_PERCENT: ${AI_USAGE_OVERAGE_MARKUP_PERCENT:-25}
+    ACCOUNT_LINK_STATE_SECRET: ${ACCOUNT_LINK_STATE_SECRET:-local-account-link-state-secret-0123456789}
+    FIREWORK_API_KEY: ${FIREWORK_API_KEY:-unset-fireworks}
+    GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-unset-google-genai}
+    PIPEDREAM_CLIENT_ID: ${PIPEDREAM_CLIENT_ID:-unset-pipedream-id}
+    PIPEDREAM_CLIENT_SECRET: ${PIPEDREAM_CLIENT_SECRET:-unset-pipedream-secret}
+    PIPEDREAM_PROJECT_ID: ${PIPEDREAM_PROJECT_ID:-unset-pipedream-project}
+    HARNESS_BOT_ID: ${HARNESS_BOT_ID:-00000000-0000-0000-0000-00000000a9e7}
+    POSTHOG_API_KEY: ${POSTHOG_API_KEY:-phc_selfhost_disabled}
+    POSTHOG_HOST: ${POSTHOG_HOST:-http://caddy:8089}
+    OPENAI_DOMAIN_VERIFICATION_TOKEN: ${OPENAI_DOMAIN_VERIFICATION_TOKEN:-selfhost-openai-challenge}
+    PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-preview.localhost}
+    PREVIEW_SSH_HOST: ${PREVIEW_SSH_HOST:-127.0.0.1}
+    PREVIEW_SSH_PROXY_HOST: ${PREVIEW_SSH_PROXY_HOST:-agent-harness-service}
+    PREVIEW_SSH_PUBLIC_PORT: ${PREVIEW_SSH_PUBLIC_PORT:-2222}
+    PREVIEW_HTTPS_PORT: ${PREVIEW_HTTPS_PORT:-3000}
+
+x-healthcheck: &healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 30s
+
+services:
+  # ==========================================================================
+  # Edge. The only container with published ports. Terminates TLS for
+  # ${MACRO_DOMAIN} (app + API, single origin) and ${S3_DOMAIN} (presigned
+  # object URLs, which are signed for that exact host).
+  # ==========================================================================
+  caddy:
+    image: ${MACRO_IMAGE_CADDY:-ghcr.io/kevinlaucn/macro-caddy}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      MACRO_DOMAIN: ${MACRO_DOMAIN:?set MACRO_DOMAIN in .env}
+      S3_DOMAIN: ${S3_DOMAIN:?set S3_DOMAIN in .env}
+      FUSIONAUTH_DOMAIN: ${FUSIONAUTH_DOMAIN:?set FUSIONAUTH_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - web_assets:/srv/frontend:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web_assets:
+        condition: service_completed_successfully
+    networks:
+      services:
+        aliases:
+          # Containers resolve the public hostnames to the proxy rather than
+          # hairpinning through public DNS. The S3 alias is load-bearing:
+          # presigned URLs are signed for ${S3_DOMAIN}, so a service fetching
+          # its own object has to use that host or the signature won't verify.
+          - ${MACRO_DOMAIN}
+          - ${S3_DOMAIN}
+          - otel-collector
+      databases:
+      auth:
+
+  # One-shot: unpack the built frontend bundle into the volume Caddy serves.
+  web_assets:
+    <<: *env
+    image: ${MACRO_IMAGE_WEB:-ghcr.io/kevinlaucn/macro-web}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+    command:
+      - "sh"
+      - "-c"
+      - |
+        cp -a /srv/frontend/. /out/ && find /out -type f -name '*-*.js*' -mtime +14 -delete 2>/dev/null || true
+        if ! grep -q "env-config.js" /out/index.html 2>/dev/null; then
+          sed -i 's|<head>|<head><script src="/app/env-config.js"></script>|' /out/index.html
+        fi
+        grep -q '<script src="/app/env-config.js"></script>' /out/index.html || { echo "Missing runtime config bootstrap" >&2; exit 1; }
+        cat <<EOF > /out/env-config.js
+        window.__MACRO_ENV__ = {
+          ADMIN_EMAIL: "$${ADMIN_EMAIL:-admin@example.com}",
+          S3_PUBLIC_URL: "$${S3_PUBLIC_URL:-https://$${S3_DOMAIN}}",
+          DEFAULT_COMPOSE_SENDER: "$${DEFAULT_COMPOSE_SENDER:-}",
+          ENABLE_NEW_APP_VIEWS: "$${ENABLE_NEW_APP_VIEWS:-true}",
+          DEFAULT_AI_MODEL: "$${DEFAULT_AI_MODEL:-openai/gpt-5.6}",
+          FREE_DEFAULT_AI_MODEL: "$${FREE_DEFAULT_AI_MODEL:-openai/gpt-5-mini}",
+          ENABLE_SIDEBAR_NEXT: "$${ENABLE_SIDEBAR_NEXT:-true}",
+          ENABLE_INBOX_RESYNC: "$${ENABLE_INBOX_RESYNC:-true}",
+          ENABLE_INBOX_SYNC_STATUS: "$${ENABLE_INBOX_SYNC_STATUS:-true}",
+          ENABLE_INBOX_NOTIFIED_SORT: "$${ENABLE_INBOX_NOTIFIED_SORT:-false}",
+          ENABLE_CHAT_V3_AGENTS: "$${ENABLE_CHAT_V3_AGENTS:-true}",
+          ENABLE_AGENT_SESSION_COMPOSER: "$${ENABLE_AGENT_SESSION_COMPOSER:-true}",
+          BOT_MANAGEMENT: "$${BOT_MANAGEMENT:-true}",
+          ENABLE_CALENDAR_UI: "$${ENABLE_CALENDAR_UI:-true}",
+          ENABLE_CALENDAR_SEARCH_UI: "$${ENABLE_CALENDAR_SEARCH_UI:-true}",
+          ENABLE_CALENDAR_TEAM_OOO: "$${ENABLE_CALENDAR_TEAM_OOO:-true}",
+          ENABLE_EMAIL_SIGNATURES: "$${ENABLE_EMAIL_SIGNATURES:-true}",
+          ENABLE_REMINDERS: "$${ENABLE_REMINDERS:-true}",
+          ENABLE_HOME_VIEW: "$${ENABLE_HOME_VIEW:-true}",
+          ENABLE_HOME_RECOMMENDATIONS: "$${ENABLE_HOME_RECOMMENDATIONS:-true}",
+          ENABLE_ACTIVITY_FEED: "$${ENABLE_ACTIVITY_FEED:-true}",
+          ENABLE_RECENT_VIEW: "$${ENABLE_RECENT_VIEW:-true}",
+          ENABLE_TAG_TEAM_SHARING: "$${ENABLE_TAG_TEAM_SHARING:-true}",
+          ENABLE_AGENTS: "$${ENABLE_AGENTS:-true}",
+          ENABLE_CODEX_AGENTS: "$${ENABLE_CODEX_AGENTS:-true}",
+          ENABLE_DOCS_COLLAB: "$${ENABLE_DOCS_COLLAB:-true}",
+          ENABLE_CRM: "$${ENABLE_CRM:-true}",
+          INLINE_AI_EDITING: "$${INLINE_AI_EDITING:-true}",
+          ENABLE_SNIPPETS: "$${ENABLE_SNIPPETS:-true}",
+          ENABLE_MULTI_INBOX: "$${ENABLE_MULTI_INBOX:-true}",
+          ENABLE_NOTIFICATION_SETTINGS: "$${ENABLE_NOTIFICATION_SETTINGS:-true}",
+          ENABLE_SOUP_FILTER_PERSISTENCE: "$${ENABLE_SOUP_FILTER_PERSISTENCE:-true}",
+          ENABLE_MARKDOWN_LIVE_COLLABORATION: "$${ENABLE_MARKDOWN_LIVE_COLLABORATION:-true}",
+          ENABLE_PROJECT_SHARING: "$${ENABLE_PROJECT_SHARING:-true}",
+          ENABLE_MARKDOWN_AI_GENERATE: "$${ENABLE_MARKDOWN_AI_GENERATE:-true}",
+          ENABLE_EMAIL_SCHEDULED_SEND: "$${ENABLE_EMAIL_SCHEDULED_SEND:-true}",
+          ENABLE_DOCUMENT_MENTION_NOTIFICATIONS: "$${ENABLE_DOCUMENT_MENTION_NOTIFICATIONS:-true}",
+          ENABLE_HISTORY_COMPONENT: "$${ENABLE_HISTORY_COMPONENT:-true}",
+          ENABLE_GIT_BLAME: "$${ENABLE_GIT_BLAME:-true}",
+          ENABLE_DIRECT_ATTACHMENT_DOWNLOAD: "$${ENABLE_DIRECT_ATTACHMENT_DOWNLOAD:-true}",
+          ENABLE_ENTITY_ACTIVITY_SECTION: "$${ENABLE_ENTITY_ACTIVITY_SECTION:-true}",
+          ENABLE_SOUP_GROUP_BY: "$${ENABLE_SOUP_GROUP_BY:-true}",
+          ENABLE_TASK_DUPLICATES: "$${ENABLE_TASK_DUPLICATES:-true}",
+          ENABLE_MARKDOWN_COMMENTS: "$${ENABLE_MARKDOWN_COMMENTS:-true}",
+          ENABLE_REFERENCES_MODAL: "$${ENABLE_REFERENCES_MODAL:-true}",
+          ENABLE_MENTION_TRACKING: "$${ENABLE_MENTION_TRACKING:-true}",
+          ENABLE_MARKDOWN_DIFF: "$${ENABLE_MARKDOWN_DIFF:-true}",
+          ENABLE_MARKDOWN_SIDE_PANEL: "$${ENABLE_MARKDOWN_SIDE_PANEL:-true}",
+          ENABLE_UNIFIED_LIST_AI_INPUT: "$${ENABLE_UNIFIED_LIST_AI_INPUT:-true}",
+          ENABLE_CHAT_CHANNEL_ATTACHMENT: "$${ENABLE_CHAT_CHANNEL_ATTACHMENT:-true}",
+          ENABLE_CURSOR_AGENTS: "$${ENABLE_CURSOR_AGENTS:-true}",
+          ENABLE_BEARER_TOKEN_AUTH: "$${ENABLE_BEARER_TOKEN_AUTH:-false}",
+          ENABLE_PR_DISCUSSION_INPUT: "$${ENABLE_PR_DISCUSSION_INPUT:-true}",
+          ENABLE_CALENDAR_PROMPT_WEB: "$${ENABLE_CALENDAR_PROMPT_WEB:-true}",
+          ENABLE_MARKDOWN_SEARCH_TEXT: "$${ENABLE_MARKDOWN_SEARCH_TEXT:-true}",
+          ENABLE_NEW_PRICING: "$${ENABLE_NEW_PRICING:-true}",
+          ENABLE_ONBOARDING_V4: "$${ENABLE_ONBOARDING_V4:-true}",
+          ENABLE_COGNITION: "$${ENABLE_COGNITION:-true}",
+          ENABLE_SCHEDULED_ACTIONS: "$${ENABLE_SCHEDULED_ACTIONS:-true}",
+          ENABLE_SUGGESTIONS: "$${ENABLE_SUGGESTIONS:-true}",
+          ENABLE_ROUTINE_SUGGESTIONS: "$${ENABLE_ROUTINE_SUGGESTIONS:-true}",
+          ENABLE_CAROUSEL_CREATE_MENU: "$${ENABLE_CAROUSEL_CREATE_MENU:-true}",
+          ENABLE_GANTT: "$${ENABLE_GANTT:-true}",
+          ENABLE_CRM_ACTIVITY: "$${ENABLE_CRM_ACTIVITY:-true}",
+          ENABLE_DATABASES: "$${ENABLE_DATABASES:-true}",
+          ENABLE_FORMS: "$${ENABLE_FORMS:-true}",
+          ENABLE_SPREADSHEETS: "$${ENABLE_SPREADSHEETS:-true}",
+          ENABLE_CHANNEL_TAGS: "$${ENABLE_CHANNEL_TAGS:-true}",
+          ENABLE_GRAPHQL_SOUP: "$${ENABLE_GRAPHQL_SOUP:-false}",
+          ENABLE_GRAPHQL_CALENDAR: "$${ENABLE_GRAPHQL_CALENDAR:-false}",
+          ENABLE_EMAIL_FOCUS: "$${ENABLE_EMAIL_FOCUS:-false}",
+          ENABLE_WHATSAPP_LINKED: "$${ENABLE_WHATSAPP_LINKED:-false}",
+          ENABLE_FIRST_PROMPT_ON_CREATE: "$${ENABLE_FIRST_PROMPT_ON_CREATE:-false}",
+          ENABLE_ROUTINE_CONDITIONS: "$${ENABLE_ROUTINE_CONDITIONS:-false}",
+          FEATURES: {
+            cognition: $${ENABLE_COGNITION:-true},
+            scheduledActions: $${ENABLE_SCHEDULED_ACTIONS:-true},
+            agents: $${ENABLE_AGENTS:-true},
+            codex: $${ENABLE_CODEX_AGENTS:-true},
+            docsCollab: $${ENABLE_DOCS_COLLAB:-true},
+            enableNewAppViews: $${ENABLE_NEW_APP_VIEWS:-true},
+            enableSidebarNext: $${ENABLE_SIDEBAR_NEXT:-true},
+            enableCrm: $${ENABLE_CRM:-true}
+          },
+          // ============================================================================
+          // 【全权限与特权开关组】（自动同步至前端 window.__MACRO_ENV__.PERMISSIONS）
+          // 修改此配置或在宿主机 .env 中指定环境变量后，执行:
+          //   ./macroctl up -d caddy (或重跑 web_assets) 即可毫秒级动态生效，无需重新打包镜像
+          // ============================================================================
+          PERMISSIONS: {
+            allAccess: $${PERM_ALL_ACCESS:-true},           // 全特权总开关（开启后默认点亮所有特性与权限）
+            superAdmin: $${PERM_SUPER_ADMIN:-true},         // 超级管理员特权（解锁 Admin Debug 调试面板等）
+            corporate: $${PERM_CORPORATE:-true},           // 企业组织版特权（去除邮件 -- Sent with Macro 水印）
+            proLicense: $${PERM_PRO_LICENSE:-true},         // 专业版付费许可证（解锁所有专业版专属能力）
+            subOpus: $${PERM_SUB_OPUS:-true},               // 最高阶 Claude Opus 顶级 AI 模型调用支持
+            aiSubscriber: $${PERM_AI_SUBSCRIBER:-true},     // AI 助手全功能订阅（解锁全部 Agent 与 AI 特性）
+            editorUser: $${PERM_EDITOR_USER:-true},         // 完整编辑器高级特性（双向文档协同编辑等）
+            organizationIt: $${PERM_ORGANIZATION_IT:-true}, // 组织 IT 与成员权限管理控制
+            emailTool: $${PERM_EMAIL_TOOL:-true}            // 邮件高级工具与系统级发布权限
+          }
+        };
+        EOF
+    volumes:
+      - web_assets:/out
+    restart: "no"
+
+  # One-shot: create databases, run migrations, provision object storage,
+  # queues, tables, search indices and Kafka topics. Idempotent — it runs on
+  # every `macroctl up` and is a no-op once the stack is provisioned.
+  init:
+    <<: *env
+    image: ${MACRO_IMAGE_INIT:-ghcr.io/kevinlaucn/macro-init-email}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    networks:
+      - databases
+    volumes:
+      - ./init/provision.sh:/app/provision.sh:ro
+
+  # One-shot: create the event topics. Uses the Kafka image's own CLI rather
+  # than putting a second Kafka client in the init image.
+  kafka_init:
+    image: apache/kafka:3.9.1
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_started
+    volumes:
+      - ./init/kafka-topics.json:/topics.json:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        for i in $$(seq 1 60); do
+          /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 >/dev/null 2>&1 && break
+          sleep 2
+        done
+        # `--if-not-exists` makes this safe on every restart.
+        for topic in $$(grep -oE '"[^"]+"' /topics.json | tr -d '"'); do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 \
+            --create --if-not-exists --topic "$$topic" \
+            --partitions 6 --replication-factor 1
+        done
+    networks:
+      - databases
+
+  # ==========================================================================
+  # Data plane
+  # ==========================================================================
+  postgres:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-macro}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-macrodb}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=${POSTGRES_MAX_CONNECTIONS:-300}"
+      - "-c"
+      - "shared_buffers=${POSTGRES_SHARED_BUFFERS:-512MB}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-macro} -d ${POSTGRES_DB:-macrodb}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - databases
+
+  redis:
+    image: redis/redis-stack-server:7.4.0-v3
+    restart: unless-stopped
+    command: ["redis-server", "--protected-mode", "no", "--appendonly", "yes", "--save", "60", "1"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - redis_data:/data
+    networks:
+      - databases
+
+  opensearch:
+    image: koha/opensearch-icu:3.5.0
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      bootstrap.memory_lock: "true"
+      OPENSEARCH_JAVA_OPTS: ${OPENSEARCH_JAVA_OPTS:--Xms1g -Xmx1g}
+      # The cluster is unreachable from outside the compose network (no
+      # published port), so the demo security plugin is disabled rather than
+      # configured. Do not publish 9200.
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    networks:
+      databases:
+        aliases:
+          # Services read OPENSEARCH_URL=http://search:9200 (the name the dev
+          # stack uses); keep the alias so one env value works in both.
+          - search
+
+  kafka:
+    image: apache/kafka:3.9.1
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-MacroSelfHostCluster1}
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS:--Xmx1g -Xms1g}
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - databases
+
+  # S3, SQS, DynamoDB and KMS. See self-host/README.md — this is the known
+  # weak point of the stack and the first thing to replace with managed
+  # services if you have them. PERSISTENCE keeps state across restarts.
+  localstack:
+    image: gresau/localstack-persist:4.14.0
+    restart: unless-stopped
+    mem_limit: 750m
+    environment:
+      SERVICES: s3,sqs,dynamodb,kms
+      PERSISTENCE: ${LOCALSTACK_PERSISTENCE:-1}
+      PERSISTED_VOLUME_DIR: /persisted-data
+      DEBUG: "0"
+      DYNAMODB_HEAP_SIZE: ${DYNAMODB_HEAP_SIZE:-64m}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --connect-timeout 1 --max-time 4 http://127.0.0.1:4566/_localstack/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    volumes:
+      # Persistent application data belongs to the named deployment volume;
+      # a release directory must never carry a second, path-dependent copy.
+      - localstack_data:/var/lib/localstack
+      - localstack_data:/persisted-data
+      - ./init/localstack-jsonpickle-snapshot.sh:/etc/localstack/init/boot.d/10-jsonpickle-snapshot.sh:ro
+    networks:
+      databases:
+        aliases:
+          - localstack
+
+  # Reconciler sidecar: continuously watches LocalStack health and triggers
+  # upstream localstack_provision upon recovery (unhealthy -> healthy).
+  localstack_reconciler:
+    <<: *env
+    image: ${MACRO_IMAGE_INIT:-ghcr.io/kevinlaucn/macro-init-email}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+    restart: unless-stopped
+    depends_on:
+      localstack:
+        condition: service_started
+    entrypoint: ["bash", "/app/reconcile-localstack.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/localstack-ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+    networks:
+      - databases
+    volumes:
+      - ./init/reconcile-localstack.sh:/app/reconcile-localstack.sh:ro
+
+  # ==========================================================================
+  # Identity
+  # ==========================================================================
+  fusionauth_db:
+    image: postgres:16.0-bookworm
+    restart: unless-stopped
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_USER: ${FUSIONAUTH_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${FUSIONAUTH_DB_PASSWORD:?set FUSIONAUTH_DB_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${FUSIONAUTH_DB_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - fusionauth_db_data:/var/lib/postgresql/data
+    networks:
+      - auth-internal
+
+  fusionauth:
+    image: fusionauth/fusionauth-app:1.62.1
+    restart: unless-stopped
+    depends_on:
+      fusionauth_db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://fusionauth_db:5432/fusionauth
+      DATABASE_ROOT_USERNAME: ${FUSIONAUTH_DB_USER:-postgres}
+      DATABASE_ROOT_PASSWORD: ${FUSIONAUTH_DB_PASSWORD}
+      DATABASE_USERNAME: ${FUSIONAUTH_DB_USER:-postgres}
+      DATABASE_PASSWORD: ${FUSIONAUTH_DB_PASSWORD}
+      FUSIONAUTH_APP_KICKSTART_FILE: /usr/local/fusionauth/kickstart/kickstart.json
+      FUSIONAUTH_APP_MEMORY: ${FUSIONAUTH_MEMORY:-512M}
+      FUSIONAUTH_APP_RUNTIME_MODE: production
+      FUSIONAUTH_APP_URL: http://fusionauth:9011
+      SEARCH_TYPE: database
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9011/api/status | grep -q '\"status\":\"Ok\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    volumes:
+      - fusionauth_config:/usr/local/fusionauth/config
+      # Written by `macroctl init` from kickstart/kickstart.json.template.
+      - ./generated/kickstart:/usr/local/fusionauth/kickstart:ro
+    networks:
+      - auth-internal
+      - auth
+
+  # ==========================================================================
+  # Application services
+  # ==========================================================================
+  authentication-service:
+    <<: *service
+    command: ["/app/out/authentication_service"]
+    environment:
+      DOCUMENT_STORAGE_SERVICE_AUTH_KEY: ${DOCUMENT_STORAGE_SERVICE_AUTH_KEY:-}
+      CURSOR_API_KEY_KMS_KEY_ID: ${CURSOR_API_KEY_KMS_KEY_ID:-alias/macro-selfhost-cursor-api-key}
+      CODEX_OAUTH_KMS_KEY_ID: ${CODEX_OAUTH_KMS_KEY_ID:-alias/macro-selfhost-codex-oauth}
+      AGENT_BROWSER_PROXY_KMS_KEY_ID: ${AGENT_BROWSER_PROXY_KMS_KEY_ID:-alias/macro-local-agent-browser-proxy}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
+      MICROSOFT_TOKEN_KMS_KEY_ID: ${MICROSOFT_TOKEN_KMS_KEY_ID:-}
+      OUTLOOK_CONNECTIONS_ENABLED: ${OUTLOOK_CONNECTIONS_ENABLED:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fusionauth:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - auth
+      - databases
+      - services
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  connection_gateway:
+    <<: *service
+    command: ["/app/out/connection_gateway_service"]
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      databases:
+      services:
+        aliases:
+          - connection-gateway
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  contacts_service:
+    <<: *service
+    command: ["/app/out/contacts_service"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      databases:
+      services:
+        aliases:
+          - contacts-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  calendar_service:
+    <<: *service
+    command: ["/app/out/calendar_service"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      authentication-service:
+        condition: service_started
+      localstack_reconciler:
+        condition: service_healthy
+    networks:
+      databases:
+      services:
+        aliases:
+          - calendar-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  document_storage_service:
+    <<: *service
+    command: ["/app/out/document_storage_service"]
+    environment:
+      LOCAL_AWS_PUBLIC_URL: ${LOCAL_AWS_PUBLIC_URL:-${S3_ENDPOINT_URL:-https://${S3_DOMAIN}}}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+      connection_gateway:
+        condition: service_started
+      authentication-service:
+        condition: service_started
+      localstack_reconciler:
+        condition: service_healthy
+    networks:
+      databases:
+      services:
+        aliases:
+          - document-storage-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  document_upload_finalizer:
+    <<: *service
+    command: ["/app/out/document_upload_finalizer_local_worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack_reconciler:
+        condition: service_healthy
+    networks:
+      - databases
+      - services
+
+  search_upload_worker:
+    <<: *service
+    command: ["/app/out/search_upload_local_worker"]
+    depends_on:
+      document_storage_service:
+        condition: service_started
+      localstack_reconciler:
+        condition: service_healthy
+    networks:
+      - databases
+      - services
+
+  email_service:
+    <<: *service
+    command: ["/app/out/email_service"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      authentication-service:
+        condition: service_started
+      document_storage_service:
+        condition: service_started
+      connection_gateway:
+        condition: service_started
+      static_file_service:
+        condition: service_started
+      localstack_reconciler:
+        condition: service_healthy
+    networks:
+      databases:
+      services:
+        aliases:
+          - email-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  email_pubsub_workers:
+    <<: *service
+    command: ["/app/out/pubsub_workers"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      localstack_reconciler:
+        condition: service_healthy
+      email_service:
+        condition: service_started
+    networks:
+      - databases
+      - services
+
+  email_focus_worker:
+    <<: *service
+    profiles: ["focus", "full"]
+    command: ["/app/out/email_focus_worker"]
+    environment:
+      TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+      FOCUS_ENABLED_EMAIL_DOMAINS: ${FOCUS_ENABLED_EMAIL_DOMAINS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      email_service:
+        condition: service_started
+    networks:
+      - databases
+      - services
+
+  notification_service:
+    <<: *service
+    command: ["/app/out/notification_service"]
+    environment:
+      OVERRIDE_CONNECTION_GATEWAY_URL: http://connection-gateway:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      connection_gateway:
+        condition: service_started
+    networks:
+      databases:
+      services:
+        aliases:
+          - notification-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  search_processing_service:
+    <<: *service
+    command: ["/app/out/search_processing_service"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
+      localstack_reconciler:
+        condition: service_healthy
+    networks:
+      databases:
+      services:
+        aliases:
+          - search-processing-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  static_file_service:
+    <<: *service
+    command: ["/app/out/static_file_service"]
+    environment:
+      LOCAL_AWS_PUBLIC_URL: ${LOCAL_AWS_PUBLIC_URL:-${S3_ENDPOINT_URL:-https://${S3_DOMAIN}}}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack_reconciler:
+        condition: service_healthy
+    networks:
+      databases:
+      services:
+        aliases:
+          - static-file-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
+
+  unfurl_service:
+    <<: *service
+    command: ["/app/out/unfurl_service"]
+    networks:
+      services:
+        aliases:
+          - unfurl-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  image_proxy_service:
+    <<: *service
+    command: ["/app/out/image_proxy_service"]
+    networks:
+      services:
+        aliases:
+          - image-proxy-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  # Consolidated service hosting agent-harness, document-cognition (/cognition),
+  # scheduled-action (/scheduled-action), preview (/preview), and public MCP (/mcp).
+  # Runs as the image's unprivileged user with DEV_DANGEROUS_LOCAL_CONTAINERS=false
+  # and no host Docker socket mounted in production.
+  agent_harness_service:
+    <<: *service
+    command:
+      - "sh"
+      - "-c"
+      - |
+        export PREVIEW_SSH_HOST_KEY="$$(printf '%b' "$${PREVIEW_SSH_HOST_KEY:?PREVIEW_SSH_HOST_KEY must be set in .env}")"
+        exec /app/out/agent_harness_service
+    environment:
+      PORT: 8080
+      DEV_DANGEROUS_LOCAL_CONTAINERS: "false"
+      POSTHOG_HOST: ${POSTHOG_HOST:-http://caddy:8089}
+      OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL: http://document-storage-service:8080
+      OVERRIDE_AI_EDITING_WORKER_URL: http://ai-editing-worker:8933
+      OVERRIDE_SYNC_SERVICE_URL: http://sync-service:8787
+      OVERRIDE_LEXICAL_SERVICE_URL: http://lexical-service:8096
+      OVERRIDE_CONNECTION_GATEWAY_URL: http://connection-gateway:8080
+      OVERRIDE_DOCUMENT_COGNITION_SERVICE_URL: http://agent-harness-service:8080/cognition
+      OVERRIDE_SCHEDULED_ACTION_SERVICE_URL: http://agent-harness-service:8080/scheduled-action
+      OVERRIDE_PREVIEW_GATEWAY_URL: http://agent-harness-service:8080/preview
+      OVERRIDE_MCP_SERVICE_URL: http://agent-harness-service:8080
+      OVERRIDE_AGENT_HARNESS_SERVICE_URL: http://agent-harness-service:8080
+      OVERRIDE_AGENT_HARNESS_EGRESS_URL: http://agent-harness-service:8102
+      OVERRIDE_AGENT_GIT_SERVICE_URL: http://agent-harness-service:8080/agent-git
+      REPO_STORAGE_ROOT: ${REPO_STORAGE_ROOT:-/data/agent-git}
+      MAX_REPO_SIZE_BYTES: ${MAX_REPO_SIZE_BYTES:-524288000}
+      PUSHES_PER_MINUTE: ${PUSHES_PER_MINUTE:-30}
+      CODEX_OAUTH_KMS_KEY_ID: ${CODEX_OAUTH_KMS_KEY_ID:-alias/macro-selfhost-codex-oauth}
+      AGENT_BROWSER_PROXY_KMS_KEY_ID: ${AGENT_BROWSER_PROXY_KMS_KEY_ID:-alias/macro-local-agent-browser-proxy}
+      MCP_OAUTH_KMS_KEY_ID: ${MCP_OAUTH_KMS_KEY_ID:-alias/macro-local-mcp-oauth}
+    volumes:
+      - agent_git_repos:/data/agent-git
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      authentication-service:
+        condition: service_started
+      document_storage_service:
+        condition: service_healthy
+      connection_gateway:
+        condition: service_started
+      sync_service:
+        condition: service_started
+      lexical_service:
+        condition: service_started
+      localstack_reconciler:
+        condition: service_healthy
+    networks:
+      auth:
+      databases:
+      services:
+        aliases:
+          - agent-harness-service
+          - document-cognition-service
+          - scheduled-action-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+
+  # ==========================================================================
+  # Workers (Cloudflare Workers running on workerd, via wrangler)
+  # ==========================================================================
+  sync_service:
+    <<: *env
+    image: ${MACRO_IMAGE_SYNC:-ghcr.io/kevinlaucn/macro-sync-service}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+    restart: unless-stopped
+    environment:
+      MACRO_DOMAIN: ${MACRO_DOMAIN}
+      INTERNAL_API_SECRET_KEY: ${INTERNAL_API_SECRET_KEY}
+      DOCUMENT_PERMISSIONS_SECRET: ${DOCUMENT_PERMISSION_JWT}
+      DSS_INTERNAL_AUTH_KEY: ${DOCUMENT_STORAGE_SERVICE_AUTH_KEY}
+    volumes:
+      # Durable Object + D1 state. Document snapshots are also published to
+      # document-storage-service, so this is a working set rather than the
+      # system of record — but losing it drops edits not yet flushed.
+      - sync_state:/app/.wrangler
+    networks:
+      services:
+        aliases:
+          - sync-service
+      databases:
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8787/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+
+  lexical_service:
+    <<: *env
+    image: ${MACRO_IMAGE_LEXICAL:-ghcr.io/kevinlaucn/macro-lexical-service}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+    restart: unless-stopped
+    environment:
+      PORT: 8096
+      INTERNAL_AUTH_KEY: ${INTERNAL_API_SECRET_KEY}
+      SYNC_SERVICE_AUTH_KEY: ${INTERNAL_API_SECRET_KEY}
+      SYNC_SERVICE_URL: http://sync-service:8787
+    depends_on:
+      sync_service:
+        condition: service_started
+    networks:
+      services:
+        aliases:
+          - lexical-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:8096/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+
+  ai_editing_worker:
+    profiles: ["full"]
+    <<: *env
+    image: ${MACRO_IMAGE_AI_EDITING:-ghcr.io/kevinlaucn/macro-ai-editing-worker}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+    restart: unless-stopped
+    depends_on:
+      sync_service:
+        condition: service_started
+    volumes:
+      - ai_editing_state:/app/.wrangler
+    networks:
+      services:
+        aliases:
+          - ai-editing-worker
+
+  websocket_service:
+    image: ${MACRO_IMAGE_WEBSOCKET:-ghcr.io/kevinlaucn/macro-websocket-service}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+    restart: unless-stopped
+    networks:
+      services:
+        aliases:
+          - websocket-service
+
+  # Telemetry proxy. Only useful if you point it at your own PostHog/OTLP
+  # collector; the app works without it.
+  analytics_proxy:
+    <<: *env
+    profiles: ["analytics"]
+    image: ${MACRO_IMAGE_ANALYTICS:-ghcr.io/kevinlaucn/macro-analytics-proxy}:${MACRO_VERSION:?set MACRO_VERSION in .env}
+    restart: unless-stopped
+    networks:
+      services:
+        aliases:
+          - analytics-proxy
+
+networks:
+  services:
+    driver: bridge
+  databases:
+    driver: bridge
+  auth:
+    driver: bridge
+  auth-internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  opensearch_data:
+  kafka_data:
+  localstack_data:
+  fusionauth_db_data:
+  fusionauth_config:
+  caddy_data:
+  caddy_config:
+  web_assets:
+  sync_state:
+  agent_git_repos:
+  ai_editing_state:

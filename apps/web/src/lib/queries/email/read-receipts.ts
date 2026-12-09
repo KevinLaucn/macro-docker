@@ -11,7 +11,8 @@ import { emailKeys } from './keys';
 /** The viewer's tracked sent messages in one thread, keyed by message id. */
 export type ReadReceiptsByMessage = Record<string, MessageReadReceipt>;
 
-const REFRESH_INTERVAL = 60_000;
+// PRIVATE-HOOK: read_receipts:official-poll-fallback
+const REFRESH_INTERVAL = 5_000;
 
 function byMessage({ receipts }: ThreadReadReceipts): ReadReceiptsByMessage {
   return Object.fromEntries(receipts.map((r) => [r.message_id, r]));

@@ -1,6 +1,7 @@
 import { FloatingInputLoader } from '@core/component/FloatingInputLoader';
-import { Dialog } from '@ui';
 import { createMemo, onCleanup, Show } from 'solid-js';
+// PRIVATE-HOOK: email_reply_dialog:shell
+import { ReplyDialog } from '../../../../../../packages/fork/email-reply-dialog/ReplyDialog';
 import { useEmailThreadState } from '../context/email-thread-state-context';
 import { ThreadReplyInput } from './thread-reply-input';
 
@@ -25,66 +26,66 @@ export function MobileEmailCompose(props: {
     };
   });
 
-  const setComposerOpen = (open: boolean) => {
-    if (open) {
-      context.mobileReplyComposer.setOpen(true);
-      return;
-    }
-
-    context.mobileReplyComposer.close();
-    context.messages.setBottomReplyOpen(false);
-  };
-
-  let requestClose = () => setComposerOpen(false);
-
   return (
-    <Show when={replyInfo()}>
-      {(info) => (
-        <Dialog
-          fullscreen
-          open={context.mobileReplyComposer.open()}
-          onOpenChange={(open) =>
-            open ? setComposerOpen(true) : requestClose()
-          }
-          onEscapeKeyDown={(event) => {
-            if (event.defaultPrevented) return;
-            event.preventDefault();
-            requestClose();
-          }}
-          class="flex flex-col overflow-hidden bg-surface text-ink"
-        >
-          <Dialog.Title class="sr-only">Reply composer</Dialog.Title>
-          <div class="relative flex min-h-0 flex-1 flex-col">
-            <FloatingInputLoader
-              isLoading={context.query.isFetching}
-              loadingText="Loading messages"
-            />
-            <ThreadReplyInput
-              replyingTo={() => info().replyingTo}
-              draft={info().draft}
-              setShowReply={(value) => {
-                const next =
-                  typeof value === 'function'
-                    ? value(context.mobileReplyComposer.open())
-                    : value;
-                setComposerOpen(next);
-                return next;
-              }}
-              markdownDomRef={props.markdownDomRef}
-              unframed
-              mobileCompose={{
-                onClose: () => setComposerOpen(false),
-                registerClose: (handler) => {
-                  requestClose = handler;
-                  onCleanup(() => {
-                    requestClose = () => setComposerOpen(false);
-                  });
-                },
-              }}
-            />
-          </div>
-        </Dialog>
-      )}
+    <Show when={replyInfo()?.replyingTo.db_id} keyed>
+      {(messageId) => {
+        const threadId = context.thread()?.db_id;
+        let mounted = true;
+        onCleanup(() => {
+          mounted = false;
+        });
+        const close = () => {
+          if (
+            !mounted ||
+            context.thread()?.db_id !== threadId ||
+            context.mobileReplyComposer.messageId() !== messageId
+          )
+            return;
+          context.mobileReplyComposer.close();
+          context.replyRequest.clear();
+        };
+        return (
+          <ReplyDialog open={context.mobileReplyComposer.open()} close={close}>
+            {(dialog) => (
+              <>
+                <FloatingInputLoader
+                  isLoading={context.query.isFetching}
+                  loadingText="Loading messages"
+                />
+                <ThreadReplyInput
+                  replyingTo={() => replyInfo()?.replyingTo}
+                  draft={replyInfo()?.draft}
+                  setShowReply={(value) => {
+                    const next =
+                      typeof value === 'function'
+                        ? value(context.mobileReplyComposer.open())
+                        : value;
+                    const active = context.mobileReplyComposer.messageId();
+                    if (
+                      context.thread()?.db_id !== threadId ||
+                      (active && active !== messageId)
+                    )
+                      return next;
+                    if (!next) close();
+                    else if (context.permissions().canReply)
+                      context.mobileReplyComposer.openForMessage(messageId);
+                    return next;
+                  }}
+                  markdownDomRef={props.markdownDomRef}
+                  unframed
+                  mobileCompose={{
+                    ...dialog,
+                    registerClose: (handler) => {
+                      dialog.registerClose(handler);
+                      onCleanup(() => dialog.registerClose(close));
+                    },
+                  }}
+                />
+              </>
+            )}
+          </ReplyDialog>
+        );
+      }}
     </Show>
   );
 }

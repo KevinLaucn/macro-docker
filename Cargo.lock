@@ -1387,6 +1387,7 @@ dependencies = [
  "rdkafka",
  "readonly_pool",
  "redis",
+ "regex",
  "reqwest 0.13.4",
  "rmcp",
  "roles_and_permissions_core",
@@ -10931,6 +10932,7 @@ dependencies = [
  "macro_db_migrator",
  "macro_user_id",
  "macro_uuid",
+ "serde",
  "serde_json",
  "sqlx",
  "tokio",
@@ -19680,6 +19682,7 @@ dependencies = [
  "itertools 0.14.0",
  "last_online_tracker_core",
  "last_online_tracker_outbound",
+ "lettre",
  "macro_auth",
  "macro_authorization_core",
  "macro_authorization_inbound",
@@ -24514,6 +24517,26 @@ dependencies = [
  "service_urls",
  "tokio",
  "tracing",
+ "workspace-hack",
+]
+
+[[package]]
+name = "search_upload_worker"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-sdk-sqs",
+ "document_storage_service_client",
+ "macro_aws_config",
+ "macro_entrypoint",
+ "macro_env_var",
+ "s3_key",
+ "serde",
+ "serde_json",
+ "service_urls",
+ "tokio",
+ "tracing",
+ "urlencoding",
  "workspace-hack",
 ]
 

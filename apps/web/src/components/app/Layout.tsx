@@ -64,6 +64,8 @@ import {
   hasOverlayTitleBar as detectOverlayTitleBar,
   isDesktopPlatform,
 } from '@core/util/platform';
+// PRIVATE-HOOK: self_host_health:prompt_import
+import { SelfHostHealthPrompt } from '@macro/self-host-health';
 import { useDesktopZoom } from '@macro/tauri/zoom';
 import { BrowserNotificationModal } from '@notifications';
 import { queryClient } from '@queries/client';
@@ -284,6 +286,8 @@ export function AppChrome(props: ParentProps) {
           <BrowserNotificationModal />
           <GithubReauthenticationPrompt />
           <GmailReauthenticationPrompt />
+          {/* PRIVATE-HOOK: self_host_health:prompt */}
+          <SelfHostHealthPrompt />
           <CalendarPermissionPrompt />
           <ShowFeatureFlag flag={enableCalendarTimeZoneSetting}>
             <CalendarTimeZonePrompt />

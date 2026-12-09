@@ -1,15 +1,23 @@
-import { isViewerAddress } from '@app/features/email-message/core/email-user';
 import { HoverCard } from '@core/component/HoverCard';
 import { StaticMarkdown } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { unifiedListMarkdownTheme } from '@core/component/LexicalMarkdown/theme';
 import { toast } from '@core/component/Toast/Toast';
+import { UserIcon } from '@core/component/UserIcon';
 import { UserTooltip } from '@core/component/UserTooltip';
+import { useEmailLinksContext } from '@core/context/emailLinks';
 import { emailToMacroId, getDisplayName } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   highlightTermsInText,
   mergeAdjacentMacroEmTags,
 } from '@core/util/searchHighlight';
+import {
+  buildThreadDisplay,
+  EmailParticipantIdentity,
+  normalizeEmail,
+  resolveParticipantIdentities,
+  resolveSelfEmails,
+} from '@macro/email-participant-identity';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import { Telemetry } from '@macro-inc/observability';
 import { useInboxEmail } from '@queries/email/inbox-email';
@@ -55,12 +63,14 @@ function resolveParticipantName(
 type ResolvedParticipant = {
   participant: EmailThreadParticipants[number];
   displayName: string;
+  isSelf: boolean;
 };
 
 function ParticipantWithTooltip(props: {
   participant: EmailThreadParticipants[number];
   displayName: string;
   highlighted?: string;
+  selfEmailSet: ReadonlySet<string>;
 }) {
   const macroId = () => emailToMacroId(props.participant.email);
   const macroDisplayName = () => getDisplayName(macroId());
@@ -75,24 +85,47 @@ function ParticipantWithTooltip(props: {
       isolateClicks
       triggerAs="span"
       trigger={
-        <Show
-          when={props.highlighted}
-          fallback={<span>{props.displayName}</span>}
-        >
-          {(md) => (
-            <StaticMarkdown
-              markdown={md()}
-              theme={unifiedListMarkdownTheme}
-              singleLine
+        <>
+          <Show when={props.highlighted}>
+            {(md) => (
+              <StaticMarkdown
+                markdown={md()}
+                theme={unifiedListMarkdownTheme}
+                singleLine
+              />
+            )}
+          </Show>
+          <Show when={!props.highlighted}>
+            <EmailParticipantIdentity
+              participant={props.participant}
+              selfEmailSet={props.selfEmailSet}
+              label={props.displayName}
+              avatar={
+                <Show
+                  when={(props.participant as { photoUrl?: string }).photoUrl}
+                >
+                  {(url) => (
+                    <UserIcon
+                      email={props.participant.email}
+                      photoUrl={url()}
+                      size="sm"
+                      suppressClick
+                      showTooltip={false}
+                      class="shrink-0 size-3.5 rounded-full inline-block"
+                    />
+                  )}
+                </Show>
+              }
             />
-          )}
-        </Show>
+          </Show>
+        </>
       }
       content={
         <UserTooltip
           displayName={tooltipName()}
           email={props.participant.email}
           id={macroId()}
+          photoUrl={(props.participant as { photoUrl?: string }).photoUrl}
           onClose={() => setOpen(false)}
         />
       }
@@ -101,47 +134,43 @@ function ParticipantWithTooltip(props: {
 }
 
 /**
- * Resolves participants into display-ready objects, handling the "me" case
- * and filtering out the viewer.
+/**
+ * Resolves participants into display-ready objects while preserving the fork's
+ * logical self identity. External display names continue using Macro's normal
+ * name resolution; self must remain the stable `me` label.
  */
-function resolveParticipants(
+export function resolveParticipants(
   participants: EmailThreadParticipants | undefined,
-  viewerEmail: string | undefined,
+  selfEmailSet: ReadonlySet<string>,
   getMacroDisplayName: (email: string) => string | undefined
 ): ResolvedParticipant[] {
   if (!participants || participants.length === 0) return [];
 
-  const seen = new Set<string>();
-  const result: ResolvedParticipant[] = [];
-
-  for (const participant of participants) {
-    if (!participant.email) continue;
-    if (isViewerAddress(participant.email, viewerEmail)) continue;
-
-    // A sender's own display name wins, so look up the Macro name only
-    // when there is none.
-    const macroDisplayName =
-      participant.name && !isLikelyEmail(participant.name)
-        ? undefined
-        : getMacroDisplayName(participant.email);
-    const displayName = resolveParticipantName(participant, macroDisplayName);
-
-    if (seen.has(displayName)) continue;
-    seen.add(displayName);
-
-    result.push({ participant, displayName });
-  }
-
-  // Every participant was the viewer (self-to-self threads, or
-  // duplicate own-address rows from multi-inbox accounts) — show "me".
-  if (result.length === 0) {
-    const self = participants.find((p) =>
-      isViewerAddress(p.email, viewerEmail)
-    );
-    if (self) return [{ participant: self, displayName: 'me' }];
-  }
-
-  return result;
+  return resolveParticipantIdentities(participants, selfEmailSet).map(
+    (identity) => {
+      const participant = participants.find(
+        (p) => normalizeEmail(p.email) === normalizeEmail(identity.email)
+      ) ?? {
+        email: identity.email,
+      };
+      const photoUrl =
+        (participant as { photoUrl?: string }).photoUrl ??
+        identity.photoUrl ??
+        undefined;
+      return {
+        participant: { ...participant, photoUrl },
+        displayName: identity.isSelf
+          ? identity.label
+          : resolveParticipantName(
+              participant,
+              participant.name && !isLikelyEmail(participant.name)
+                ? undefined
+                : getMacroDisplayName(identity.email)
+            ),
+        isSelf: identity.isSelf,
+      };
+    }
+  );
 }
 
 function abbreviateParticipants(
@@ -211,25 +240,68 @@ function HiddenParticipantsTooltip(props: { hidden: ResolvedParticipant[] }) {
 
 /** Get a nicely formatted list of participants from an email entity. */
 export function EntityEmailParticipants(props: { entity: EmailEntity }) {
-  const viewerEmail = useInboxEmail(() => props.entity.linkId);
+  const { links } = useEmailLinksContext();
+  const selfEmailSet = () => resolveSelfEmails(links());
   const fetchDisplayName = (email: string) =>
     getDisplayName(emailToMacroId(email));
 
-  const participants = () =>
-    abbreviateParticipants(
-      resolveParticipants(
-        props.entity.participants,
-        viewerEmail(),
-        fetchDisplayName
-      )
-    );
+  const viewMode = () => {
+    const rawMode = (props.entity as { emailIdentityViewMode?: string })
+      .emailIdentityViewMode;
+    return rawMode === 'sent' ? 'sent' : 'inbox';
+  };
 
-  const allResolved = () =>
-    resolveParticipants(
-      props.entity.participants,
-      viewerEmail(),
-      fetchDisplayName
-    );
+  const latestSender = () => {
+    if (!props.entity.senderEmail) return undefined;
+    return {
+      email: props.entity.senderEmail,
+      name: props.entity.senderName,
+      photoUrl:
+        (props.entity as { senderPhotoUrl?: string }).senderPhotoUrl ??
+        undefined,
+    };
+  };
+
+  // PRIVATE-HOOK: email_identity:participants
+  const display = () =>
+    buildThreadDisplay({
+      participants: props.entity.participants ?? [],
+      latestSender: latestSender(),
+      selfEmailSet: selfEmailSet(),
+      viewMode: viewMode(),
+    });
+
+  const orderedResolved = () => {
+    const thread = display();
+    const allParticipants = props.entity.participants ?? [];
+    return thread.participants.map((identity) => {
+      const original = allParticipants.find(
+        (p) => normalizeEmail(p.email) === normalizeEmail(identity.email)
+      ) ?? { email: identity.email, name: identity.label };
+      const photoUrl =
+        (original as { photoUrl?: string }).photoUrl ??
+        identity.photoUrl ??
+        (normalizeEmail(identity.email) ===
+        normalizeEmail(props.entity.senderEmail ?? '')
+          ? ((props.entity as { senderPhotoUrl?: string }).senderPhotoUrl ??
+            undefined)
+          : undefined);
+      return {
+        participant: {
+          ...original,
+          photoUrl,
+        },
+        displayName: identity.isSelf
+          ? identity.label
+          : resolveParticipantName(original, fetchDisplayName(identity.email)),
+        isSelf: identity.isSelf,
+      };
+    });
+  };
+
+  const participants = () => abbreviateParticipants(orderedResolved());
+
+  const allResolved = () => orderedResolved();
 
   const hiddenParticipants = () => {
     const all = allResolved();
@@ -241,11 +313,28 @@ export function EntityEmailParticipants(props: { entity: EmailEntity }) {
     return props.entity.search.senderHighlightTerms;
   };
 
-  const highlightName = (name: string) => {
+  const highlightName = (name: string, isSelf: boolean) => {
+    if (isSelf) return undefined;
     const terms = searchTerms();
     if (!terms?.length) return undefined;
     const result = mergeAdjacentMacroEmTags(highlightTermsInText(name, terms));
     return result !== name ? result : undefined;
+  };
+
+  const isOutbound = () => {
+    const sender = latestSender();
+    return sender ? selfEmailSet().has(normalizeEmail(sender.email)) : false;
+  };
+
+  const renderSeparator = (index: number, isSelf: boolean) => {
+    if (index === 0) return null;
+    if (display().separator === 'arrow') {
+      const isArrow = isOutbound() ? index === 1 : isSelf;
+      if (isArrow) {
+        return <span class="opacity-60 mx-1">→</span>;
+      }
+    }
+    return <>, </>;
   };
 
   return (
@@ -253,11 +342,12 @@ export function EntityEmailParticipants(props: { entity: EmailEntity }) {
       <For each={participants()}>
         {(resolved, index) => (
           <>
-            <Show when={index() > 0}>, </Show>
+            {renderSeparator(index(), resolved.isSelf)}
             <ParticipantWithTooltip
               participant={resolved.participant}
               displayName={resolved.displayName}
-              highlighted={highlightName(resolved.displayName)}
+              highlighted={highlightName(resolved.displayName, resolved.isSelf)}
+              selfEmailSet={selfEmailSet()}
             />
           </>
         )}

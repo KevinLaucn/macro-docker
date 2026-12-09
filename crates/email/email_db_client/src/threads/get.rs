@@ -131,12 +131,22 @@ pub async fn get_threads_by_link_id_and_provider_ids(
     let provider_ids_vec: Vec<String> = provider_ids.iter().cloned().collect();
 
     // Execute the query with query! macro for compile-time SQL verification
+    // PRIVATE-HOOK: email_reply_subject:get-threads-with-aliases
     let rows = sqlx::query!(
         r#"
-        SELECT id, provider_id as "provider_id!"
+        SELECT id AS "id!", provider_id AS "provider_id!"
         FROM email_threads
         WHERE link_id = $1
         AND provider_id = ANY($2)
+        UNION ALL
+        SELECT a.thread_id AS "id!", a.provider_thread_id AS "provider_id!"
+        FROM email_thread_provider_aliases a
+        WHERE a.link_id = $1
+        AND a.provider_thread_id = ANY($2)
+        AND NOT EXISTS (
+            SELECT 1 FROM email_threads t
+            WHERE t.link_id = $1 AND t.provider_id = a.provider_thread_id
+        )
         "#,
         link_id,
         &provider_ids_vec

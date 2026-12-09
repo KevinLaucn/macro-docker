@@ -45,6 +45,9 @@
       "@types/facebook-pixel"
     ],
     "paths": {
+      "@tanstack/query-core": [
+        "../../node_modules/@tanstack/solid-query/node_modules/@tanstack/query-core"
+      ],
       "@sandbox-sizes": [
         "../../crates/ai/sessions/agent_harness/core/sandbox_sizes.json"
       ],
@@ -65,6 +68,51 @@
       ],
       "@core/*": [
         "./src/lib/core/*"
+      ],
+      "@macro/i18n": [
+        "../../packages/fork/i18n/context.tsx"
+      ],
+      "@macro/i18n/*": [
+        "../../packages/fork/i18n/*"
+      ],
+      "@macro/fork-read-receipts": [
+        "../../packages/fork/read-receipts/frontend/index.ts"
+      ],
+      "@macro/fork-read-receipts/*": [
+        "../../packages/fork/read-receipts/frontend/*"
+      ],
+      "@macro/email-realtime": [
+        "../../packages/fork/email-realtime/index.ts"
+      ],
+      "@macro/email-translation": [
+        "../../packages/fork/email-translation/index.ts"
+      ],
+      "@macro/email-translation/*": [
+        "../../packages/fork/email-translation/*"
+      ],
+      "@macro/self-host-health": [
+        "../../packages/fork/self-host-health/index.ts"
+      ],
+      "@macro/self-host-health/*": [
+        "../../packages/fork/self-host-health/*"
+      ],
+      "@macro/adobe-preview": [
+        "../../packages/fork/adobe-preview/index.ts"
+      ],
+      "@macro/adobe-preview/*": [
+        "../../packages/fork/adobe-preview/*"
+      ],
+      "@macro/email-participant-identity": [
+        "../../packages/fork/email-participant-identity/index.ts"
+      ],
+      "@macro/email-participant-identity/*": [
+        "../../packages/fork/email-participant-identity/*"
+      ],
+      "@macro/inline-cid-images": [
+        "../../packages/fork/inline-cid-images/frontend/src/index.ts"
+      ],
+      "@macro/inline-cid-images/*": [
+        "../../packages/fork/inline-cid-images/frontend/src/*"
       ],
       "@macro/tauri": [
         "./src/lib/tauri"

@@ -5,8 +5,10 @@ import {
   type EntityIconProps as CoreEntityIconProps,
   getEntityIconType,
 } from '@core/component/EntityIcon';
+import { useEmailListEnvelopeHighlight } from '@queries/email/readReceipts';
 import { TaskStatusIcon } from '@core/component/TaskStatusIcon';
 import type { StreamEvent } from '@service-connection/generated/schemas';
+import { cn } from '@ui';
 import { Match, Switch } from 'solid-js';
 import { ChatProviderIcon } from '../components/ChatProviderIcon';
 import {
@@ -27,6 +29,8 @@ interface EntityIconProps {
 }
 
 export function EntityIcon(props: EntityIconProps) {
+  // PRIVATE-HOOK: read_receipts:list-envelope
+  const envelopeHighlight = useEmailListEnvelopeHighlight(() => props.entity);
   const iconType = () => getEntityIconType(props.entity);
   const task = () => (isTaskEntity(props.entity) ? props.entity : undefined);
   const isChatEntity = () => props.entity.type === 'chat';
@@ -59,7 +63,7 @@ export function EntityIcon(props: EntityIconProps) {
               : undefined
           }
           size="fill"
-          class={props.class}
+          class={cn(props.class, envelopeHighlight() && '!text-orange')}
           weight={props.weight}
           theme={props.theme}
         />

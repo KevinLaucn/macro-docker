@@ -131,11 +131,8 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
       draftReply.offline()
     )
       return false;
-    if (
-      emailCtx.messages.bottomReplyOpen() ||
-      emailCtx.mobileReplyComposer.open()
-    )
-      return false;
+    // PRIVATE-HOOK: email_reply_dialog:draft-reply-condition
+    if (emailCtx.mobileReplyComposer.open()) return false;
     const latest = emailCtx.messages.list().at(-1)?.db_id;
     return !!latest && !emailCtx.drafts.getDraftForMessage(latest);
   };

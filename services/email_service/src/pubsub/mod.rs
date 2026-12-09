@@ -5,6 +5,7 @@ pub mod inbox_sync;
 #[cfg(test)]
 mod label_write_sim;
 pub mod link_manager;
+pub mod local_poller;
 pub mod scheduled;
 #[cfg(feature = "sfs_delete")]
 pub mod sfs_deleter;

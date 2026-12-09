@@ -591,7 +591,7 @@ pub async fn fetch_contacts_by_link_id(
         SELECT
             c.email_address as "email_address!",
             c.name as "name?",
-            c.sfs_photo_url as "photo_url?",
+            COALESCE(c.sfs_photo_url, c.original_photo_url) as "photo_url?",
             lci.last_interaction_ts as "last_interaction!"
         FROM
             LatestContactInteractions lci

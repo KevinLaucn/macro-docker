@@ -927,3 +927,64 @@ async fn a_newer_providers_link_does_not_hide_or_fail_the_users_other_inboxes(
     );
     Ok(())
 }
+
+#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+async fn inbox_details_photo_fallback_covers_all_four_cases(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    insert_user(&pool, PRIMARY, "orig@corp.test").await;
+    let (link_orig, _, _) =
+        insert_inbox_with_thread_and_message(&pool, PRIMARY, "orig@corp.test").await;
+    let (link_sfs, _, _) =
+        insert_inbox_with_thread_and_message(&pool, PRIMARY, "sfs@corp.test").await;
+    let (link_both, _, _) =
+        insert_inbox_with_thread_and_message(&pool, PRIMARY, "both@corp.test").await;
+    let (link_none, _, _) =
+        insert_inbox_with_thread_and_message(&pool, PRIMARY, "none@corp.test").await;
+
+    for (link_id, email, original_url, sfs_url) in [
+        (link_orig, "orig@corp.test", Some("https://lh3.googleusercontent.com/orig"), None),
+        (link_sfs, "sfs@corp.test", None, Some("https://sfs.example.com/sfs.jpg")),
+        (
+            link_both,
+            "both@corp.test",
+            Some("https://lh3.googleusercontent.com/both-orig"),
+            Some("https://sfs.example.com/both-sfs.jpg"),
+        ),
+        (link_none, "none@corp.test", None, None),
+    ] {
+        sqlx::query(
+            "INSERT INTO email_contacts (id, link_id, email_address, original_photo_url, sfs_photo_url)
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(link_id)
+        .bind(email)
+        .bind(original_url)
+        .bind(sfs_url)
+        .execute(&pool)
+        .await?;
+    }
+
+    let details = fetch_inbox_details_for_macro_id(&pool, &macro_id(PRIMARY)).await?;
+    let by_id: std::collections::HashMap<Uuid, Option<String>> = details
+        .into_iter()
+        .map(|d| (d.link.id, d.photo_url))
+        .collect();
+
+    assert_eq!(
+        by_id.get(&link_orig).and_then(|v| v.as_deref()),
+        Some("https://lh3.googleusercontent.com/orig")
+    );
+    assert_eq!(
+        by_id.get(&link_sfs).and_then(|v| v.as_deref()),
+        Some("https://sfs.example.com/sfs.jpg")
+    );
+    assert_eq!(
+        by_id.get(&link_both).and_then(|v| v.as_deref()),
+        Some("https://sfs.example.com/both-sfs.jpg")
+    );
+    assert_eq!(by_id.get(&link_none).and_then(|v| v.as_deref()), None);
+
+    Ok(())
+}

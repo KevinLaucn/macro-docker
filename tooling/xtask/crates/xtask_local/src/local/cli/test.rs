@@ -74,6 +74,16 @@ fn stack_has_no_snapshot_verb() {
 }
 
 #[test]
+fn stack_down_rejects_legacy_keep_data_flag() {
+    // stack down preserves local user data by default. Reject the legacy
+    // flag so scripts cannot imply that data preservation is optional.
+    match Cli::try_parse_from(["cargo-x", "stack", "down", "--keep-data"]) {
+        Err(err) => assert_eq!(err.kind(), clap::error::ErrorKind::UnknownArgument),
+        Ok(_) => panic!("stack down --keep-data must not parse"),
+    }
+}
+
+#[test]
 fn run_local_and_stack_up_accept_no_snapshot() {
     let cli = Cli::try_parse_from(["cargo-x", "run-local", "--no-snapshot"]).unwrap();
     let Cmd::RunLocal(args) = cli.command else {

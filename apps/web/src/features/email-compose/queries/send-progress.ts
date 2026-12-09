@@ -26,8 +26,15 @@ function emailSendProgress(intent: EmailSendIntent): EmailSendProgress {
   if (intent.cancellationRequested) return { state: 'pending' };
   if (attempt?.status === 'DELIVERY_UNCONFIRMED')
     return { state: 'unconfirmed' };
-  if (intent.phase === 'failed' || attempt?.status === 'FAILED')
-    return { state: 'failed' };
+  // PRIVATE-HOOK: windows_desktop:send-progress-failed-reason-extract
+  if (intent.phase === 'failed' || attempt?.status === 'FAILED') {
+    const reason =
+      intent.dispatch?.error ||
+      (attempt?.status === 'FAILED'
+        ? 'Delivery rejected by upstream provider'
+        : undefined);
+    return { state: 'failed', reason };
+  }
   if (attempt?.status === 'ACCEPTED' && attempt.sendTime)
     return { state: 'accepted', undoUntil: attempt.sendTime };
   return { state: 'pending' };

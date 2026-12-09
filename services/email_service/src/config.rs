@@ -12,10 +12,12 @@ env_vars! {
     pub struct GmailGcpQueue;
     #[derive(Debug)]
     pub struct AttachmentBucket;
+    pub struct DocumentStorageServiceAuthKey;
     pub struct NotificationsEnabled;
     pub struct AuthenticationServiceSecretKey;
     pub struct EmailServiceCloudfrontDistributionUrl;
     pub struct EmailServiceCloudfrontSignerPublicKeyId;
+    pub struct LocalGmailPollerEnabled;
     /// deadsimple.email key for agent teammates' mailboxes. Local stacks get
     /// the fake vendor's key.
     pub struct DeadsimpleApiKey;
@@ -87,6 +89,9 @@ pub struct Config {
     /// The SQS bucket for storing attachments
     pub attachment_bucket: AttachmentBucket,
 
+    /// Auth key used when calling document_storage_service internal endpoints.
+    pub document_storage_service_auth_key: DocumentStorageServiceAuthKey,
+
     /// Notification-service functionality
     #[macro_config_default(true)]
     pub notifications_enabled: bool,
@@ -96,7 +101,7 @@ pub struct Config {
     pub queue_max_messages: i32,
 
     /// The number of workers we spawn for backfill
-    #[macro_config_default(25)]
+    #[macro_config_default(6)]
     pub backfill_queue_workers: i32,
 
     /// The queue max messages per poll for backfill
@@ -158,6 +163,11 @@ pub struct Config {
     /// The environment we are in
     #[macro_config_default(Environment::new_or_prod())]
     pub environment: Environment,
+
+    /// Whether to run the local-only Gmail profile poller as a fallback when
+    /// Pub/Sub delivery is unavailable.
+    #[macro_config_default(false)]
+    pub local_gmail_poller_enabled: bool,
 
     /// Auth service secret key, used for internal access
     pub authentication_service_secret_key: LocalOrRemoteSecret<AuthenticationServiceSecretKey>,

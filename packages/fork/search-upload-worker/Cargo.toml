@@ -1,0 +1,25 @@
+[package]
+name = "search_upload_worker"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "search_upload_local_worker"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+aws-sdk-sqs = { workspace = true }
+document_storage_service_client = { workspace = true }
+macro_aws_config = { workspace = true }
+macro_entrypoint = { workspace = true }
+macro_env_var = { workspace = true }
+service_urls = { workspace = true }
+s3_key = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+urlencoding = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../../crates/workspace_hack" }

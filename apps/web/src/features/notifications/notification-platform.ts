@@ -109,6 +109,9 @@ async function resolveActorName(
       ? await resolveUserName(meta.content.mentionedBy)
       : meta.content.botName;
   }
+  if (meta.tag === 'new_email' && meta.content.sender) {
+    return meta.content.sender;
+  }
   return notification.sender_id
     ? await resolveUserName(notification.sender_id)
     : undefined;
@@ -147,6 +150,7 @@ export async function toPlatformNotificationData(
     };
   }
 
+  const meta = metadata;
   const [actorName, avatarUrl] = await Promise.all([
     resolveActorName(notification, resolveUserName),
     resolveSenderAvatarUrl(notification, resolveUserAvatar),
@@ -207,10 +211,17 @@ export async function toPlatformNotificationData(
   const content = getNotificationContent(notification);
   const action = getNotificationAction(notification);
 
+  let bodyText: string;
+  if (meta.tag === 'new_email') {
+    bodyText = meta.content.snippet || content || action;
+  } else {
+    bodyText = content ? markdownToPlainText(content) : action;
+  }
+
   return {
     title: `${actor}${showTarget ? ` <${targetName}>` : ''}`,
     options: {
-      body: content ? markdownToPlainText(content) : action,
+      body: bodyText,
       icon,
     },
     sender,

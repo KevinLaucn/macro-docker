@@ -335,7 +335,7 @@ pub async fn fetch_inbox_details_for_macro_id(
             ELSE
                 bj.status
             END as "latest_backfill_status?: _",
-            c.sfs_photo_url as "photo_url?",
+            COALESCE(c.sfs_photo_url, c.original_photo_url) as "photo_url?",
             CASE WHEN l.provider IN ('OUTLOOK', 'IMAP') THEN
                 COALESCE(ms.granted_scopes, '{}')
             ELSE

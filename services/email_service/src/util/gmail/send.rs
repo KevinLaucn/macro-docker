@@ -1,7 +1,15 @@
 /// Frozen attachment metadata and payload preparation for delivery.
 pub mod attachment_snapshot;
 
+// PRIVATE-HOOK: read_receipts:registration
+#[path = "../../../../../packages/fork/read-receipts/backend/service/send.rs"]
+mod read_receipts_send;
+// PRIVATE-HOOK: inline_cid_images:registration
+#[path = "../../../../../packages/fork/inline-cid-images/backend/mod.rs"]
+pub(crate) mod inline_cid_images;
 use email_types::service::attachment::AttachmentDraft;
+use email_types::service::message;
+pub use inline_cid_images::inline_sfs_images_for_send;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -28,6 +36,11 @@ pub async fn generate_email_threading_headers(
         // If there is no message to reply to
         (None, None)
     }
+}
+
+// PRIVATE-HOOK: read_receipts:send
+pub fn strip_quoted_tracking_pixels(message_to_send: &mut message::MessageToSend) {
+    self::read_receipts_send::strip_quoted_tracking_pixels(message_to_send);
 }
 
 /// A reply's In-Reply-To and References from its parent's Message-ID, without

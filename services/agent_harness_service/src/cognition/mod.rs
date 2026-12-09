@@ -3,6 +3,9 @@
 mod api;
 pub mod config;
 mod core;
+// PRIVATE-HOOK: email_translation:cognition-module
+#[path = "../../../../packages/fork/email-translation/backend/mod.rs"]
+pub mod email_translation;
 mod memory_schedule;
 mod model;
 mod server;

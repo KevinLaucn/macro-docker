@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.message_id, r.first_opened_at, r.last_opened_at, r.open_count\n           FROM email_message_read_receipts r\n           JOIN email_messages m ON m.id = r.message_id\n           WHERE m.id = ANY($1) AND m.link_id = ANY($2)\n             AND m.is_sent AND NOT m.is_draft",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "first_opened_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_opened_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "open_count",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "8d430339f80adacf37a6d161993a74d6713112e48e366e40946078d0a770f590"
+}

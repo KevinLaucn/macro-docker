@@ -68,6 +68,11 @@ import { EMAIL_FORMAT_SHORTCUTS } from '../primitives/format-shortcuts';
 import { registerToggleAppendedThread } from '../primitives/prepare-email-body';
 import { createWrittenText } from '../primitives/written-text';
 import { ReplyEnvelope } from './reply-envelope';
+// PRIVATE-HOOK: email_reply_subject:input-imports
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { enableEmailReplySubject } from '@core/constant/featureFlags';
+import { getSubjectText } from '../core/subject-text';
+import { createReplySubjectState } from '../../../../../../packages/fork/email-reply-subject';
 
 false && fileFolderDrop;
 false && fileSelector;
@@ -105,6 +110,8 @@ type ReplyInputViewProps = Omit<
    */
   footer?: JSX.Element;
   mobileCompose?: {
+    fullscreen?: Accessor<boolean>;
+    portalMount?: Accessor<HTMLDivElement | undefined>;
     onClose: () => void;
     registerClose: (handler: () => void) => void;
   };
@@ -220,6 +227,8 @@ function LoadedReplyInputView(
       sideEffectOnSend: props.sideEffectOnSend,
       onMarkDone: props.onMarkDone,
       setShowReply: props.setShowReply,
+      // PRIVATE-HOOK: email_reply_subject:composer-arg
+      isSubjectModified: () => replySubject?.modified() ?? false,
       host: props.host,
     },
     editor,
@@ -268,6 +277,14 @@ function LoadedReplyInputView(
     sendActionDisabled,
     toggleQuotedText,
   } = state;
+  // PRIVATE-HOOK: email_reply_subject:state
+  const replySubjectFlag = useFeatureFlag(enableEmailReplySubject);
+  const replySubject = createReplySubjectState({
+    enabled: () => replySubjectFlag().enabled,
+    subject: form.subject,
+    defaultSubject: () => getSubjectText(props.replyingTo(), state.replyType()),
+    isEditingExisting: () => !!props.isEditingExisting,
+  });
   const sendActionHidden = () =>
     composeContext.presentation.isTouch() &&
     !state.hasBodyText() &&
@@ -290,17 +307,7 @@ function LoadedReplyInputView(
         .join('\n\n'),
     });
   };
-  // Leaving the full-screen reply (Back, Escape, a swipe, navigating away)
-  // keeps what was written as its draft; deleting is the composer's trash or
-  // the draft's card in the thread. A reply with nothing written has nothing
-  // to keep, so it is discarded and leaves no empty card behind.
-  const requestClose = () => {
-    // Back is a composer action even before the user types. A newer draft
-    // snapshot must not replace the composer while its close flow is active.
-    props.onEngaged?.();
-    if (collectDraft()) fireAndForget(saveAndClose(), 'email-compose');
-    else fireAndForget(deleteDraftAndReset(), 'email-compose');
-  };
+  const [draftBackMenuOpen, setDraftBackMenuOpen] = createSignal(false);
   const saveAndClose = async () => {
     // Leaving can follow the last keystroke at once: send the edit the
     // autosave still holds now, not on unmount.
@@ -313,6 +320,20 @@ function LoadedReplyInputView(
     }
     props.mobileCompose?.onClose();
   };
+  const requestClose = () => {
+    // Dismiss the nested draft choices before closing the full-screen editor.
+    if (draftBackMenuOpen()) {
+      setDraftBackMenuOpen(false);
+      return;
+    }
+    if (!collectDraft()) {
+      fireAndForget(deleteDraftAndReset(), 'email-compose');
+    } else if (isMobileCompose()) {
+      setDraftBackMenuOpen(true);
+    } else {
+      fireAndForget(saveAndClose(), 'email-compose');
+    }
+  };
   const reloadForRecovery = async () => {
     try {
       await state.flushLocal();
@@ -322,8 +343,15 @@ function LoadedReplyInputView(
     }
     reloadApp('user_recovery');
   };
-  onMount(() => props.mobileCompose?.registerClose(requestClose));
-  const isMobileCompose = () => props.mobileCompose !== undefined;
+  onMount(() => {
+    props.mobileCompose?.registerClose(requestClose);
+    // PRIVATE-HOOK: email_reply_dialog:expanded-envelope
+    if (props.mobileCompose) state.recipients.setShowExpandedRecipients(true);
+  });
+  // PRIVATE-HOOK: email_reply_dialog:layout
+  const hasReplyDialog = () => props.mobileCompose !== undefined;
+  const isMobileCompose = () =>
+    props.mobileCompose?.fullscreen?.() ?? hasReplyDialog();
   const handBackToThread = (target: 'selected' | 'last') => {
     // An open that is still focusing the reply would take the keyboard back.
     state.cancelPendingFocus();
@@ -346,7 +374,7 @@ function LoadedReplyInputView(
     return true;
   };
   const composePortalScope = () =>
-    isMobileCompose() ? ('local' as const) : undefined;
+    hasReplyDialog() ? ('local' as const) : undefined;
   // File sharing and editor plugin wiring belong to this view. The controller only
   // needs to know when editor content has changed and requires another save.
   const editorConfig = buildConfig('markdown')
@@ -507,7 +535,11 @@ function LoadedReplyInputView(
         hotkey: 'escape',
         scopeId: composeHotkeyScope,
         description: 'Close reply',
-        keyDownHandler: leaveReply,
+        keyDownHandler: () => {
+          // The dialog owns Escape, including while its draft choices are open.
+          if (hasReplyDialog()) return false;
+          return leaveReply();
+        },
         // Let editable fields handle Escape before closing the reply.
         runWithInputFocused: false,
         hotkeyToken: TOKENS.email.cancelReply,
@@ -734,6 +766,9 @@ function LoadedReplyInputView(
             scheduleDraftSave();
           }}
           showSubject={!!props.isEditingExisting}
+          // PRIVATE-HOOK: email_reply_subject:envelope-props-pass
+          replySubject={replySubject}
+          replySubjectEnabled={() => replySubjectFlag().enabled}
           mobile={isMobileCompose}
           portalScope={composePortalScope}
           replyType={state.replyType}
@@ -827,7 +862,7 @@ function LoadedReplyInputView(
                   ? 'Use `@` to reference files'
                   : `${state.replyType() === 'forward' ? 'Forward' : 'Reply'} — @mention to share or cc people`
               }
-              portalScope={isMobileCompose() ? 'local' : 'split'}
+              portalScope={hasReplyDialog() ? 'local' : 'split'}
               refFn={(el) => props.markdownDomRef?.(el)}
               onConnect={handleEditorConnect}
             />
@@ -976,9 +1011,7 @@ function LoadedReplyInputView(
         </div>
       </Surface>
       <Show when={!isMobileCompose()}>
-        {/* The desktop reply sits in its message card; the bar spans the card's
-          padding so it reads as the card's footer, like the standalone
-          composer's drawer. */}
+        {/* Span the editor padding so the schedule bar reads as its footer. */}
         <EmailScheduleBar
           state={scheduleState()}
           operation={scheduleOperation()}

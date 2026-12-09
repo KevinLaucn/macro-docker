@@ -35,6 +35,7 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { interceptMailtoLinks } from '@core/util/interceptMailtoLinks';
 import { forceDssRuleset, uploadFile } from '@core/util/upload';
+import { t } from '@macro/i18n';
 import {
   findPrimaryEmailLinkId,
   useEmailLinksQuery,
@@ -381,7 +382,7 @@ export function EmailDraftComposer(props: EmailDraftComposerProps) {
       state: () => ({ type: 'editing', intent: { type: 'immediate' } }),
       selectedTime: () => undefined,
       confirmedTime: () => undefined,
-      actionLabel: () => 'Send email',
+      actionLabel: () => t('Send email'),
       operation: () => 'idle',
       onSelect: () => false,
       onCancel: async () => false,

@@ -1,3 +1,4 @@
+import { getAppCapabilities } from '@core/constant/featureFlags';
 import { throwOnErr } from '@core/util/result';
 import { queryClient } from '@queries/client';
 import {
@@ -20,8 +21,10 @@ const invalidateConnection = async () => {
 function codexStatusQueryOptions(enabled: boolean) {
   return queryOptions({
     queryKey: authKeys.codexStatus.queryKey,
-    enabled,
+    enabled:
+      getAppCapabilities().agents && getAppCapabilities().codex && enabled,
     queryFn: () => throwOnErr(codexClient.status),
+    retry: false,
     placeholderData: {
       connected: false,
       email: null,
@@ -58,7 +61,8 @@ export function useCodexLoginQuery(attempt: () => CodexLogin | undefined) {
 function codexEnvironmentsQueryOptions(enabled: boolean) {
   return queryOptions({
     queryKey: authKeys.codexEnvironments.queryKey,
-    enabled,
+    enabled:
+      getAppCapabilities().agents && getAppCapabilities().codex && enabled,
     queryFn: () => throwOnErr(codexClient.environments),
   });
 }

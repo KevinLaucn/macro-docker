@@ -300,11 +300,20 @@ fn push_preview_message_select_with(
     );
     build_preview_message_predicate(email_filter, view, &params.resolved)
         .push_into(builder, &params.user_id);
-    builder.push(
-        r#"
+    // PRIVATE-HOOK: email_reply_subject:dynamic-preview-non-draft-first
+    if matches!(view, PreviewView::StandardLabel(PreviewViewStandardLabel::Drafts)) {
+        builder.push(
+            r#"
             ORDER BY COALESCE(m.internal_date_ts, m.created_at) DESC, m.id DESC
             LIMIT 1"#,
-    );
+        );
+    } else {
+        builder.push(
+            r#"
+            ORDER BY m.is_draft ASC, COALESCE(m.internal_date_ts, m.created_at) DESC, m.id DESC
+            LIMIT 1"#,
+        );
+    }
 }
 
 fn push_thread_candidate_select(
@@ -749,7 +758,7 @@ fn push_page_head(
             END AS is_important,
             c.email_address AS sender_email,
             COALESCE(lmp.from_name, c.name) AS sender_name,
-            c.sfs_photo_url as sender_photo_url,
+            COALESCE(c.sfs_photo_url, c.original_photo_url) as sender_photo_url,
             el.macro_id AS owner_id,
             el.id AS link_id
         FROM ("#,

@@ -10,15 +10,21 @@ fn main() {
     println!("cargo:rerun-if-changed=.macro-tauri-env");
     println!("cargo:rerun-if-changed=../../dist/bundle-manifest.json");
     println!("cargo:rerun-if-env-changed=MACRO_BUNDLE_UPDATE_BASE_URL");
+    // PRIVATE-HOOK: windows_desktop:app-env-from-env
+    println!("cargo:rerun-if-env-changed=MACRO_TAURI_APP_ENV");
 
+    let env_var_app_env = std::env::var("MACRO_TAURI_APP_ENV").ok();
     let contents = std::fs::read_to_string(".macro-tauri-env").unwrap_or_default();
     let raw_app_env = contents.trim();
 
     // A missing or blank file falls back to the safe `production` default;
     // any other content must be a valid environment name.
-    let app_env = match raw_app_env {
-        "" => "production",
-        other => other,
+    let app_env = match env_var_app_env.as_deref().filter(|s| !s.is_empty()) {
+        Some(env) => env,
+        None => match raw_app_env {
+            "" => "production",
+            other => other,
+        },
     };
 
     match app_env {

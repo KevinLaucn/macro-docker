@@ -14,6 +14,50 @@ test.beforeEach(async ({ page }) => {
 
 const replyBox = (page: Page) =>
   page.getByRole('textbox', { name: /^Reply( all)? — / });
+
+test('Q translates the active thread, ignores typing and key repeat, and shares the icon toggle', async ({
+  page,
+}) => {
+  await page.goto(
+    '/src/features/block-email/browser-test/sent-reply.html?translation=1'
+  );
+  const control = page.locator('button[data-translation-state]').first();
+  const frame = page.getByTestId('thread-frame');
+  await expect(control).toHaveAttribute('data-translation-state', 'idle');
+  await expect(control).toHaveText('');
+  await frame.focus();
+  await page.keyboard.press('q');
+  await expect(control).toHaveAttribute(
+    'data-translation-state',
+    'show_original'
+  );
+  await expect(page.getByText('测试译文标题', { exact: true })).toBeVisible();
+  const field = page.getByRole('textbox', { name: 'Header field' });
+  await field.focus();
+  await page.keyboard.press('q');
+  await expect(field).toHaveValue('q');
+  await expect(control).toHaveAttribute(
+    'data-translation-state',
+    'show_original'
+  );
+  await frame.focus();
+  await page.keyboard.down('q');
+  await expect(control).toHaveAttribute(
+    'data-translation-state',
+    'show_translated'
+  );
+  await page.keyboard.down('q');
+  await expect(control).toHaveAttribute(
+    'data-translation-state',
+    'show_translated'
+  );
+  await page.keyboard.up('q');
+  await control.click();
+  await expect(control).toHaveAttribute(
+    'data-translation-state',
+    'show_original'
+  );
+});
 // Marked once opened, so a box that remounts shows as a new element.
 const boxInUse = (page: Page) => page.locator('[data-in-use]');
 /** The message whose card has the keyboard, and the newest message shown. */

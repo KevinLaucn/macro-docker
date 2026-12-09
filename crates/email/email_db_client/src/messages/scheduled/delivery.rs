@@ -27,6 +27,8 @@ pub struct AttemptFacts {
 pub struct ReplyParent {
     pub provider_id: Option<String>,
     pub provider_thread_id: Option<String>,
+    // PRIVATE-HOOK: email_reply_subject:reply-parent-subject
+    pub subject: Option<String>,
     pub schedule: Option<ParentScheduleRow>,
 }
 /// The parent's scheduled send.
@@ -44,7 +46,7 @@ pub async fn reply_parent(
     message_id: Uuid,
 ) -> anyhow::Result<Option<ReplyParent>> {
     let row = sqlx::query!(
-        r#"SELECT m.provider_id, m.provider_thread_id,
+        r#"SELECT m.provider_id, m.provider_thread_id, m.subject,
                   s.send_time AS "send_time?", s.sent AS "sent?", s.delivery_status AS "delivery_status?"
            FROM email_messages m
            LEFT JOIN email_scheduled_messages s ON s.link_id = m.link_id AND s.message_id = m.id
@@ -57,6 +59,7 @@ pub async fn reply_parent(
     Ok(row.map(|row| ReplyParent {
         provider_id: row.provider_id,
         provider_thread_id: row.provider_thread_id,
+        subject: row.subject,
         schedule: match (row.send_time, row.sent, row.delivery_status) {
             (Some(send_time), Some(sent), Some(delivery_status)) => Some(ParentScheduleRow {
                 send_time,

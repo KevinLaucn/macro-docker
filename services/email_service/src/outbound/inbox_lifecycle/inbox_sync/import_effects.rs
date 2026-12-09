@@ -142,7 +142,7 @@ impl InboxSyncContacts for InboxSyncEffects {
 }
 
 use email_db_client::attachments::provider::upload_filters::{
-    attachment_is_document, attachment_is_media,
+    attachment_is_cid_or_octet_image, attachment_is_document, attachment_is_media,
 };
 #[derive(Debug, Default, PartialEq, Eq)]
 struct AttachmentUploadEligibility {
@@ -159,7 +159,12 @@ fn attachment_upload_eligibility(attachments: &[Attachment]) -> AttachmentUpload
         };
 
         eligibility.documents |= attachment_is_document(mime_type, attachment.filename.as_deref());
-        eligibility.media |= attachment_is_media(mime_type);
+        eligibility.media |= attachment_is_media(mime_type)
+            || attachment_is_cid_or_octet_image(
+                mime_type,
+                attachment.filename.as_deref(),
+                attachment.content_id.as_deref(),
+            );
     }
 
     eligibility

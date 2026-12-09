@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { t as tFork } from '@macro/i18n';
 import settingsNavMessages from '@app/lib/i18n/locales/en/settings-nav';
 import BellIcon from '@icon/system/regular/bell-simple.svg';
 import BugIcon from '@icon/system/regular/bug.svg';
@@ -13,6 +14,8 @@ import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import EmailIcon from '@icon/system/regular/envelope-simple.svg';
 import GaugeIcon from '@icon/system/regular/gauge.svg';
 import HardDrivesIcon from '@icon/system/regular/hard-drives.svg';
+// PRIVATE-HOOK: self_host_health:settings_icon
+import HeartbeatIcon from '@phosphor/heartbeat.svg';
 import KeyIcon from '@icon/system/regular/key.svg';
 import KeyboardIcon from '@icon/system/regular/keyboard.svg';
 import PhoneIcon from '@icon/system/regular/phone.svg';
@@ -337,7 +340,17 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
     get label() {
       return t('settingsNav.groupAdmin');
     },
-    items: [tabItem('tabDebug', { tab: 'Admin', icon: BugIcon, keywords: [] })],
+    items: [
+      tabItem('tabDebug', { tab: 'Admin', icon: BugIcon, keywords: [] }),
+      // PRIVATE-HOOK: self_host_health:settings_item
+      {
+        tab: 'SelfHostHealth',
+        label: tFork('Health Check'),
+        englishLabel: 'Health Check',
+        icon: HeartbeatIcon,
+        keywords: ['health', 'self-host'],
+      },
+    ],
   },
 ];
 
@@ -378,6 +391,9 @@ const SETTINGS_TAB_SLUGS: Record<SettingsTab, string> = {
   Email: 'email',
   GitHub: 'github',
   Admin: 'admin',
+  Extensions: 'extensions',
+  // PRIVATE-HOOK: self_host_health:settings_slug
+  SelfHostHealth: 'health-check',
 };
 
 const SETTINGS_SLUG_TO_TAB = new Map<string, SettingsTab>(
@@ -474,6 +490,7 @@ export const useSettingsTabAvailable = () => {
       case 'Mobile':
         return isNativeMobilePlatform() && DEV_MODE_ENV;
       case 'Admin':
+      case 'SelfHostHealth':
         return hasAdminPanel();
       default:
         return false;

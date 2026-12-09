@@ -1,6 +1,33 @@
+import { fileURLToPath } from 'node:url';
 import { expect, type Locator, test } from '@playwright/test';
 
 const PANES = ['google', 'forwarded', 'unbroken'] as const;
+
+test('official opens update expanded and collapsed receipts without reload', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  page.on('pageerror', (error) => {
+    throw error;
+  });
+  const fixture = fileURLToPath(
+    new URL(
+      '../../../../../../packages/fork/read-receipts/browser/receipts.html',
+      import.meta.url
+    )
+  );
+  await page.goto(`/@fs${fixture}`);
+  const collapsed = page.getByTestId('collapsed-receipt');
+  const expanded = page.getByTestId('expanded-receipt');
+  await expect(collapsed.getByText('Not opened', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(expanded.getByText('Not opened', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Simulate recipient open' }).click();
+  await expect(collapsed.getByText('Opened', { exact: true })).toBeVisible();
+  await expect(expanded.getByText('Opened', { exact: true })).toBeVisible();
+  expect(await overflow(collapsed)).toBe(0);
+});
 
 async function overflow(card: Locator) {
   return card.evaluate((element) => element.scrollWidth - element.clientWidth);

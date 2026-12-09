@@ -129,6 +129,7 @@ notification_outbound = { workspace = true, default-features = true }
 png = { workspace = true }
 agent_prompts = { workspace = true }
 rdkafka = { workspace = true }
+regex = { workspace = true }
 readonly_pool = { workspace = true }
 redis = { workspace = true, features = ["aio", "streams", "tokio-comp", "tokio-rustls-comp"] }
 reqwest = { workspace = true }

@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.message_id, m.thread_id, r.open_count,\n                  r.first_opened_at, r.last_opened_at,\n                  ARRAY(SELECT macro_id FROM email_links WHERE id = m.link_id\n                        UNION\n                        SELECT primary_macro_id FROM macro_user_links WHERE link_id = m.link_id)\n                    AS \"user_ids!\"\n           FROM email_message_read_receipts r\n           JOIN email_messages m ON m.id = r.message_id\n           WHERE r.token = $1 AND m.is_sent AND NOT m.is_draft AND r.open_count > 0",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "thread_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "open_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "first_opened_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "last_opened_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "user_ids!",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "ed3326380ae34deca3acd53aae649b7cc792ad8fdaacdae412b59385ab4b256d"
+}

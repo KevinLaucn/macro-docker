@@ -157,29 +157,27 @@ describe('thread state with an injected source', () => {
       }
     }));
 
-  it('does not move an open bottom reply to a newly sent message', () =>
-    createRoot((dispose) => {
-      try {
-        const parent = message('parent');
-        const [snapshot, setSnapshot] = createSignal(thread([parent]));
-        const state = createEmailThreadState(
-          createThreadContext({ thread: snapshot })
-        );
-        state.messages.setBottomReplyOpen(true);
-        expect(state.messages.bottomReplyOpen()).toBe(true);
-        setSnapshot(thread([{ ...parent, body_text: 'Refreshed' }]));
-        expect(state.messages.bottomReplyOpen()).toBe(true);
-        setSnapshot(thread([parent, message('sent')]));
-        expect(state.messages.bottomReplyOpen()).toBe(false);
-        // Replying to the new message still requires a deliberate action.
-        state.messages.setBottomReplyOpen(true);
-        expect(state.messages.bottomReplyOpen()).toBe(true);
-        setSnapshot(thread([message('sent')], { db_id: 'another-thread' }));
-        expect(state.messages.bottomReplyOpen()).toBe(false);
-      } finally {
-        dispose();
-      }
-    }));
+  it('holds the selected reply target through new mail and clears it when switching threads', () => {
+    const parent = message('parent');
+    const { dispose, state, setSnapshot } = createRoot((dispose) => {
+      const [snapshot, setSnapshot] = createSignal(thread([parent]));
+      const state = createEmailThreadState(
+        createThreadContext({ thread: snapshot })
+      );
+      return { dispose, state, setSnapshot };
+    });
+    try {
+      state.mobileReplyComposer.openForMessage('parent');
+      setSnapshot(thread([parent, message('sent')]));
+      expect(state.mobileReplyComposer.messageId()).toBe('parent');
+      setSnapshot(thread([parent], { db_id: 'another-thread' }));
+      expect(state.mobileReplyComposer.open()).toBe(false);
+      setSnapshot(thread([parent]));
+      expect(state.mobileReplyComposer.open()).toBe(false);
+    } finally {
+      dispose();
+    }
+  });
 
   it('keeps a newly restored canonical reply ahead of the unchanged local source handle', () =>
     createRoot((dispose) => {
@@ -658,30 +656,28 @@ describe('what a reply the reader sends folds', () => {
   });
 });
 
-describe('a reply opened at the bottom of the thread', () => {
+describe('a reply opened in a separate dialog', () => {
   it('stays on the message it was opened on when new mail arrives, until closed', () => {
     const read = [message('a'), message('b')];
     const open = openThread(thread(read));
-    open.state.messages.setBottomReplyOpen(true);
-    expect(open.state.messages.bottomReplyOpenOn('b')).toBe(true);
+    open.state.mobileReplyComposer.openForMessage('b');
+    expect(open.state.mobileReplyComposer.messageId()).toBe('b');
 
     open.setSnapshot(thread([...read, message('c', { is_read: false })]));
-    expect(open.state.messages.bottomReplyOpenOn('b')).toBe(true);
-    // The new last message has no reply open below it.
-    expect(open.state.messages.bottomReplyOpen()).toBe(false);
+    expect(open.state.mobileReplyComposer.messageId()).toBe('b');
+    expect(open.state.mobileReplyComposer.open()).toBe(true);
 
-    open.state.messages.closeBottomReplyOn('b');
-    expect(open.state.messages.bottomReplyOpenOn('b')).toBe(false);
+    open.state.mobileReplyComposer.close();
+    expect(open.state.mobileReplyComposer.open()).toBe(false);
   });
 
-  it('keeps the older reply open when the reader also replies to the new mail', () => {
+  it('retargets the single dialog when the reader replies to new mail', () => {
     const read = [message('a'), message('b')];
     const open = openThread(thread(read));
-    open.state.messages.setBottomReplyOpen(true);
+    open.state.mobileReplyComposer.openForMessage('b');
     open.setSnapshot(thread([...read, message('c', { is_read: false })]));
-    open.state.messages.setBottomReplyOpen(true);
-    expect(open.state.messages.bottomReplyOpenOn('b')).toBe(true);
-    expect(open.state.messages.bottomReplyOpenOn('c')).toBe(true);
+    open.state.mobileReplyComposer.openForMessage('c');
+    expect(open.state.mobileReplyComposer.messageId()).toBe('c');
   });
 
   it("stays open on a sent reply, with its draft, when the server's copy takes its place", () => {
@@ -690,7 +686,7 @@ describe('a reply opened at the bottom of the thread', () => {
     const open = openThread(thread(read), sent);
     setSent([['local']]);
     open.setSnapshot(thread([...read, message('local')]));
-    open.state.messages.setBottomReplyOpen(true);
+    open.state.mobileReplyComposer.openForMessage('local');
     open.state.messages.setFocused('local');
     const card = open.state.messages.cardKey(message('local'));
 
@@ -707,7 +703,7 @@ describe('a reply opened at the bottom of the thread', () => {
 
     open.setSnapshot(thread([...read, message('server'), draft]));
     expect(open.state.messages.cardKey(message('server'))).toBe(card);
-    expect(open.state.messages.bottomReplyOpen()).toBe(true);
+    expect(open.state.mobileReplyComposer.open()).toBe(true);
     expect(open.state.messages.focusedId()).toBe('server');
     // The phone's full-screen reply finds its message the same way.
     expect(open.state.messages.shownAs('local')).toBe('server');
@@ -725,7 +721,7 @@ describe('a reply opened at the bottom of the thread', () => {
     const open = openThread(thread(read), sent);
     setSent([['z-local']]);
     open.setSnapshot(thread([...read, message('z-local')]));
-    open.state.messages.setBottomReplyOpen(true);
+    open.state.mobileReplyComposer.openForMessage('z-local');
     const card = open.state.messages.cardKey(message('z-local'));
 
     // Sent in the same second, the server's copy sorts first by id.
@@ -742,14 +738,16 @@ describe('a reply opened at the bottom of the thread', () => {
       .map((shown) => open.state.messages.cardKey(shown));
     expect(new Set(keys).size).toBe(keys.length);
     expect(open.state.messages.cardKey(message('z-local'))).toBe(card);
-    // One reply box, with its draft: on the card it was opened on.
-    expect(open.state.messages.bottomReplyOpenOn('z-local')).toBe(true);
-    expect(open.state.messages.bottomReplyOpenOn('a-server')).toBe(false);
+    // The dialog keeps its original target while both copies are visible.
+    expect(open.state.mobileReplyComposer.messageId()).toBe('z-local');
+    expect(open.state.messages.shownAs('z-local')).toBe('z-local');
     expect(open.state.drafts.getDraftForMessage('a-server')).toBeUndefined();
 
     open.setSnapshot(thread([...read, message('a-server'), draft]));
     expect(open.state.messages.cardKey(message('a-server'))).toBe(card);
-    expect(open.state.messages.bottomReplyOpenOn('a-server')).toBe(true);
+    expect(
+      open.state.messages.shownAs(open.state.mobileReplyComposer.messageId())
+    ).toBe('a-server');
     expect(open.state.drafts.getDraftForMessage('a-server')?.db_id).toBe(
       'reply-draft'
     );
@@ -761,7 +759,7 @@ describe('a reply opened at the bottom of the thread', () => {
     const open = openThread(thread(read), sent);
     setSent([['local', 'resolved']]);
     open.setSnapshot(thread([...read, message('local')]));
-    open.state.messages.setBottomReplyOpen(true);
+    open.state.mobileReplyComposer.openForMessage('local');
     const card = open.state.messages.cardKey(message('local'));
 
     // Undo brings the draft back, which no reply on the sent copy answers.
@@ -781,19 +779,20 @@ describe('a reply opened at the bottom of the thread', () => {
     open.setSnapshot(thread([...read, message('server'), draft]));
     expect(open.state.messages.cardKey(message('server'))).toBe(card);
     expect(open.state.messages.sameMessage('local', 'server')).toBe(false);
-    expect(open.state.messages.bottomReplyOpen()).toBe(false);
+    expect(
+      open.state.messages.shownAs(open.state.mobileReplyComposer.messageId())
+    ).toBeUndefined();
     expect(open.state.drafts.getDraftForMessage('server')).toBeUndefined();
   });
 
   it('forgets its replies when closed while another thread loads, so the thread reopens without them', () => {
     const read = [message('a'), message('b')];
     const open = openThread(thread(read));
-    open.state.messages.setBottomReplyOpen(true);
+    open.state.mobileReplyComposer.openForMessage('b');
 
     open.setSnapshot(undefined);
-    // The reply area closes it when the thread changes (thread-reply-area.test.ts).
-    open.state.messages.setBottomReplyOpen(false);
+    open.state.mobileReplyComposer.close();
     open.setSnapshot(thread(read));
-    expect(open.state.messages.bottomReplyOpenOn('b')).toBe(false);
+    expect(open.state.mobileReplyComposer.open()).toBe(false);
   });
 });

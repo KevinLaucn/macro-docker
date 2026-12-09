@@ -99,6 +99,10 @@
         builtins.match ".*/(crates|services)/(.+/)?[^/]+/templates/.*\\.css$" (toString path) != null;
       # Rust local HTTP clients embed only the public proxy CA, never its keys.
       localCaFilter = path: _type: pkgs.lib.hasSuffix "/infra/local/certs/ca.pem" (toString path);
+      # Test and local identity fixture keys embedded via `include_str!` in crates and tooling.
+      fixturePemFilter =
+        path: _type:
+        builtins.match ".*(crates/|tooling/).*\\.pem$" path != null;
       binFilter = path: _type: builtins.match ".*\\.bin$" path != null;
       # agent_git embeds the starter agent across the crate boundary, every
       # file but its installed packages, which are not Cargo sources or
@@ -116,6 +120,7 @@
         path: type:
         (sqlxFilter path type)
         || (localCaFilter path type)
+        || (fixturePemFilter path type)
         || (pdfiumFilter path type)
         || (assetFilter path type)
         || (routineCatalogFilter path type)
@@ -142,12 +147,49 @@
       # Manifest or Cargo.lock changes still invalidate every leaf (the stub
       # layer embeds them all); those are the rare structural commits.
       #
-      # Soundness: a stale map fails loud, not silent. A missing closure
+      # Soundness: a stale map fails loudly, not silently; this also documents
+      # the service-image rebuild boundary. A missing closure
       # crate means its stub (empty lib) gets compiled and the dependent
       # crate fails to resolve its items; a deleted dir fails at eval. CI
       # regenerates the map and rejects drift before merge.
       workspaceDepClosures =
         (builtins.fromJSON (builtins.readFile ../.github/workspace-dep-closures.json)).closures;
+
+      selfHostEmailRootPackages = [
+        "agent_harness_service"
+        "authentication_service"
+        "calendar_service"
+        "connection_gateway"
+        "contacts_service"
+        "document_storage_service"
+        "email_service"
+        "image_proxy_service"
+        "notification_service"
+        "static_file_service"
+        "unfurl_service"
+        "search_processing_service"
+        "document_upload_finalizer_handler"
+        "search_upload_worker"
+        "macro_db_migrator"
+        "xtask_local"
+      ];
+      # Cargo loads path dev-dependency manifests even for production builds.
+      # Keep their closures in the source tree without adding deploy binaries.
+      selfHostEmailManifestPackages = [
+        "agent_mailbox_fake_vendor"
+        "capsolver_emulator"
+        "outlook_emulator"
+        "source_items"
+      ];
+      selfHostEmailWorkspaceDirs = pkgs.lib.unique (
+        pkgs.lib.concatMap (
+          packageName:
+          workspaceDepClosures.${packageName} or (throw (
+            "No '${packageName}' entry in .github/workspace-dep-closures.json; "
+            + "run `just hakari` from the repository root and commit the result."
+          ))
+        ) (selfHostEmailRootPackages ++ selfHostEmailManifestPackages)
+      );
 
       # Manifests + Cargo.lock + stub targets for every member, shared by all
       # pruned sources; only changes when a manifest or the lock changes.
@@ -190,6 +232,109 @@
           filter = srcFilter;
           name = "crate-${builtins.replaceStrings [ "/" ] [ "-" ] dir}";
         };
+
+      selfHostHealthBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/self-host-health/backend;
+        filter = srcFilter;
+        name = "self-host-health-backend";
+      };
+
+      notificationSmtpSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/notification-smtp;
+        filter = srcFilter;
+        name = "notification-smtp";
+      };
+
+      readReceiptsServiceBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/read-receipts/backend/service;
+        filter = srcFilter;
+        name = "read-receipts-service-backend";
+      };
+
+      readReceiptsDbBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/read-receipts/backend/db;
+        filter = srcFilter;
+        name = "read-receipts-db-backend";
+      };
+
+      readReceiptsUtilsBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/read-receipts/backend/utils;
+        filter = srcFilter;
+        name = "read-receipts-utils-backend";
+      };
+
+      emailTranslationBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/email-translation/backend;
+        filter = srcFilter;
+        name = "email-translation-backend";
+      };
+
+      inlineCidImagesBackendSrc = pkgs.lib.cleanSourceWith {
+        src = ../packages/fork/inline-cid-images/backend;
+        filter = srcFilter;
+        name = "inline-cid-images-backend";
+      };
+
+      # Cargo's package graph cannot express files read from a sibling crate at
+      # compile time. macro_db_migrator embeds macro_db_client's migrations via
+      # sqlx::migrate!, so a pruned leaf containing the migrator must also carry
+      # that directory even though macro_db_client is not a Cargo dependency.
+      macroDbMigrationsSrc = pkgs.lib.cleanSourceWith {
+        src = ../crates/macro_db/macro_db_client/migrations;
+        name = "macro-db-migrations";
+        filter = path: type: type == "directory" || builtins.match ".*\\.sql$" path != null;
+      };
+
+      compileTimeResourceOverlays = dirs: (pkgs.lib.optionalString (builtins.elem "crates/macro_db/macro_db_migrator" dirs) ''
+        mkdir -p "$out/crates/macro_db/macro_db_client/migrations"
+        cp -rT ${macroDbMigrationsSrc} "$out/crates/macro_db/macro_db_client/migrations"
+        chmod -R +w "$out/crates/macro_db/macro_db_client/migrations"
+      '') + (pkgs.lib.optionalString (builtins.elem "services/notification_service" dirs) ''
+        mkdir -p "$out/packages/fork/notification-smtp"
+        cp -rT ${notificationSmtpSrc} "$out/packages/fork/notification-smtp"
+        chmod -R +w "$out/packages/fork/notification-smtp"
+      '') + (pkgs.lib.optionalString (builtins.elem "crates/ai/teammates/agent_git/core" dirs) ''
+        mkdir -p "$out/packages"
+        rm -rf "$out/packages/starter-agent"
+        cp -rT ${starterAgentSrc} "$out/packages/starter-agent"
+        chmod -R +w "$out/packages/starter-agent"
+      '') + (pkgs.lib.optionalString (builtins.elem "services/authentication_service" dirs) ''
+        mkdir -p "$out/packages/fork/self-host-health/backend"
+        cp -rT ${selfHostHealthBackendSrc} "$out/packages/fork/self-host-health/backend"
+        chmod -R +w "$out/packages/fork/self-host-health/backend"
+      '') + (pkgs.lib.optionalString (builtins.elem "services/agent_harness_service" dirs) ''
+        mkdir -p "$out/packages/fork/email-translation/backend"
+        cp -rT ${emailTranslationBackendSrc} "$out/packages/fork/email-translation/backend"
+        chmod -R +w "$out/packages/fork/email-translation/backend"
+      '') + (pkgs.lib.optionalString (builtins.elem "services/email_service" dirs) ''
+        mkdir -p "$out/packages/fork/inline-cid-images/backend"
+        cp -rT ${inlineCidImagesBackendSrc} "$out/packages/fork/inline-cid-images/backend"
+        chmod -R +w "$out/packages/fork/inline-cid-images/backend"
+        mkdir -p "$out/packages/fork/read-receipts/backend/service"
+        cp -rT ${readReceiptsServiceBackendSrc} "$out/packages/fork/read-receipts/backend/service"
+        chmod -R +w "$out/packages/fork/read-receipts/backend/service"
+      '') + (pkgs.lib.optionalString (builtins.elem "crates/email/email_db_client" dirs) ''
+        mkdir -p "$out/packages/fork/read-receipts/backend/db"
+        cp -rT ${readReceiptsDbBackendSrc} "$out/packages/fork/read-receipts/backend/db"
+        chmod -R +w "$out/packages/fork/read-receipts/backend/db"
+      '') + (pkgs.lib.optionalString (builtins.elem "crates/email/email_utils" dirs) ''
+        mkdir -p "$out/packages/fork/read-receipts/backend/utils"
+        cp -rT ${readReceiptsUtilsBackendSrc} "$out/packages/fork/read-receipts/backend/utils"
+        chmod -R +w "$out/packages/fork/read-receipts/backend/utils"
+      '') + (pkgs.lib.optionalString (builtins.elem "tooling/xtask/crates/xtask_local" dirs) ''
+        mkdir -p "$out/crates/comms/call/outbound/src/s3_recording_storage"
+        cp ${../crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem} \
+          "$out/crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem"
+        chmod +w "$out/crates/comms/call/outbound/src/s3_recording_storage/test_private_key.pem"
+        mkdir -p "$out/tooling/xtask/crates/xtask_workflows/src/workflows/scripts"
+        cp ${../tooling/xtask/crates/xtask_workflows/src/workflows/scripts/agent_runtime_pack.sh} \
+          "$out/tooling/xtask/crates/xtask_workflows/src/workflows/scripts/agent_runtime_pack.sh"
+        chmod +w "$out/tooling/xtask/crates/xtask_workflows/src/workflows/scripts/agent_runtime_pack.sh"
+        mkdir -p "$out/nix/macro-box/files"
+        cp ${../nix/macro-box/files/agent-runtime-prewarm} \
+          "$out/nix/macro-box/files/agent-runtime-prewarm"
+        chmod +w "$out/nix/macro-box/files/agent-runtime-prewarm"
+      '');
 
       # A hexagonal family's root (`crates/<group>/<name>`, no manifest of its
       # own) holds files its layer crates embed, such as the IMAP provider
@@ -234,15 +379,155 @@
           || (localCaFilter path type)
           || (rel == ".sqlx")
           || (pkgs.lib.hasPrefix ".sqlx/" rel)
+          || (rel == ".cargo")
+          || (pkgs.lib.hasPrefix ".cargo/" rel)
           || (rel == "static_assets")
           || (pkgs.lib.hasPrefix "static_assets/" rel)
           || (isVendoredPatch rel)
           || (
             type == "regular"
             && !(pkgs.lib.hasInfix "/" rel)
+            && rel != "Cargo.toml"
+            && rel != "Cargo.lock"
+            && !(pkgs.lib.hasSuffix ".md" rel)
             && ((assetFilter path type) || (binFilter path type))
           );
       };
+
+      # Keep the canonical workspace dependency/profile declarations, but make
+      # Cargo and crane see only the Email profile's real workspace closure.
+      selfHostEmailCargoToml = (pkgs.formats.toml { }).generate "Cargo.toml" (
+        cloudStorageCargoToml
+        // {
+          workspace = cloudStorageCargoToml.workspace // {
+            members = builtins.filter (dir: !(isFamilyRoot dir)) selfHostEmailWorkspaceDirs;
+          };
+        }
+      );
+
+      selfHostEmailSrc = pkgs.runCommand "cloud-storage-self-host-email-src" { } ''
+        mkdir -p $out
+        cp ${selfHostEmailCargoToml} $out/Cargo.toml
+        cp ${../Cargo.lock} $out/Cargo.lock
+        cp -rfT ${rootDepsSrc} $out
+        mkdir -p "$out/packages/fork/self-host-health/backend"
+        cp -rT ${selfHostHealthBackendSrc} "$out/packages/fork/self-host-health/backend"
+        mkdir -p "$out/packages/fork/read-receipts/backend/service"
+        mkdir -p "$out/packages/fork/notification-smtp"
+        cp -rT ${notificationSmtpSrc} "$out/packages/fork/notification-smtp"
+        cp -rT ${readReceiptsServiceBackendSrc} "$out/packages/fork/read-receipts/backend/service"
+        mkdir -p "$out/packages/fork/read-receipts/backend/db"
+        cp -rT ${readReceiptsDbBackendSrc} "$out/packages/fork/read-receipts/backend/db"
+        mkdir -p "$out/packages/fork/read-receipts/backend/utils"
+        cp -rT ${readReceiptsUtilsBackendSrc} "$out/packages/fork/read-receipts/backend/utils"
+        mkdir -p "$out/packages/fork/email-translation/backend"
+        cp -rT ${emailTranslationBackendSrc} "$out/packages/fork/email-translation/backend"
+        mkdir -p "$out/packages/fork/inline-cid-images/backend"
+        cp -rT ${inlineCidImagesBackendSrc} "$out/packages/fork/inline-cid-images/backend"
+        chmod -R +w $out
+        ${pkgs.lib.concatMapStrings (dir: ''
+          mkdir -p "$out/$(dirname '${dir}')"
+          cp -rfT ${if isFamilyRoot dir then familyRootSrc dir else crateDirSrc dir} "$out/${dir}"
+          chmod -R +w "$out/${dir}"
+        '') selfHostEmailWorkspaceDirs}
+      '';
+
+      # Manifests + Cargo.lock only (no .rs, .sqlx, or packages/fork/ files) so
+      # mkDummySrc and the deps-only layer stay isolated from source edits.
+      selfHostEmailManifestSrc = pkgs.runCommand "cloud-storage-self-host-email-manifest-src" { } ''
+        mkdir -p $out
+        cp ${selfHostEmailCargoToml} $out/Cargo.toml
+        cp ${../Cargo.lock} $out/Cargo.lock
+        ${pkgs.lib.optionalString (builtins.pathExists ../.cargo) ''
+          cp -rT ${../.cargo} $out/.cargo
+        ''}
+        ${pkgs.lib.concatMapStrings (dir:
+          let
+            dirPath = ../. + "/${dir}";
+            hasLib = builtins.pathExists (dirPath + "/src/lib.rs");
+            hasMain = builtins.pathExists (dirPath + "/src/main.rs");
+            binDir = dirPath + "/src/bin";
+            hasBinDir = builtins.pathExists binDir;
+            binEntries = if hasBinDir then builtins.readDir binDir else { };
+            binFiles = builtins.filter (
+              name:
+              (binEntries.${name} == "regular" && pkgs.lib.hasSuffix ".rs" name)
+              || (binEntries.${name} == "directory" && builtins.pathExists (binDir + "/${name}/main.rs"))
+            ) (builtins.attrNames binEntries);
+          in
+          ''
+            mkdir -p "$out/${dir}"
+            cp ${dirPath + "/Cargo.toml"} "$out/${dir}/Cargo.toml"
+            ${pkgs.lib.optionalString (builtins.pathExists (dirPath + "/.cargo")) ''
+              cp -rT ${dirPath + "/.cargo"} "$out/${dir}/.cargo"
+            ''}
+            ${pkgs.lib.optionalString hasLib ''
+              mkdir -p "$out/${dir}/src"
+              : > "$out/${dir}/src/lib.rs"
+            ''}
+            ${pkgs.lib.optionalString hasMain ''
+              mkdir -p "$out/${dir}/src"
+              : > "$out/${dir}/src/main.rs"
+            ''}
+            ${pkgs.lib.concatMapStrings (
+              name:
+              if binEntries.${name} == "directory" then
+                ''
+                  mkdir -p "$out/${dir}/src/bin/${name}"
+                  : > "$out/${dir}/src/bin/${name}/main.rs"
+                ''
+              else
+                ''
+                  mkdir -p "$out/${dir}/src/bin"
+                  : > "$out/${dir}/src/bin/${name}"
+                ''
+            ) binFiles}
+          ''
+        ) (builtins.filter (dir: !(isFamilyRoot dir)) selfHostEmailWorkspaceDirs)}
+        chmod -R +w $out
+      '';
+
+      selfHostEmailDummySrc = craneLib.mkDummySrc { src = selfHostEmailManifestSrc; };
+      # Keep real sources for [patch.crates-io] crates under vendor/ (e.g.
+      # vendor/sqlx-postgres) when building deps-only artifacts so crates.io
+      # proc-macros like sqlx-macros-core compile against the patched crate
+      # instead of mkDummySrc's empty stub.
+      selfHostEmailDepsDummySrc = pkgs.runCommand "cloud-storage-self-host-email-deps-dummy-src" { } ''
+        cp -rT ${selfHostEmailDummySrc} $out
+        chmod -R +w $out
+        cp -rfT ${vendoredPatchesSrc} $out
+      '';
+      selfHostEmailPrunedDeploySrc =
+        pname: rootPackage:
+        let
+          dirs = workspaceDepClosures.${rootPackage} or (throw (
+            "No '${rootPackage}' entry in .github/workspace-dep-closures.json; "
+            + "run `just hakari` from the repository root and commit the result."
+          ));
+        in
+        pkgs.runCommand "cloud-storage-self-host-email-src-${pname}" { } ''
+          cp -rT ${selfHostEmailDummySrc} $out
+          chmod -R +w $out
+          cp -rfT ${rootDepsSrc} $out
+          chmod -R +w $out
+          ${pkgs.lib.concatMapStrings (
+            dir:
+            if isFamilyRoot dir then
+              ''
+                mkdir -p "$out/${dir}"
+                cp -rT ${familyRootSrc dir} "$out/${dir}"
+                chmod -R +w "$out/${dir}"
+              ''
+            else
+              ''
+                rm -rf "$out/${dir}"
+                mkdir -p "$out/$(dirname '${dir}')"
+                cp -rT ${crateDirSrc dir} "$out/${dir}"
+                chmod -R +w "$out/${dir}"
+              ''
+          ) dirs}
+          ${compileTimeResourceOverlays dirs}
+        '';
 
       prunedDeploySrc =
         pname: rootPackage:
@@ -277,13 +562,8 @@
           chmod -R +w $out
           cp -rfT ${rootDepsSrc} $out
           chmod -R +w $out
-          ${pkgs.lib.optionalString (builtins.elem "crates/ai/teammates/agent_git/core" dirs) ''
-            mkdir -p $out/packages
-            rm -rf $out/packages/starter-agent
-            cp -rT ${starterAgentSrc} $out/packages/starter-agent
-            chmod -R +w $out/packages/starter-agent
-          ''}
           ${overlays}
+          ${compileTimeResourceOverlays dirs}
         '';
 
       # ── Code-mode assets ──────────────────────────────────────────
@@ -383,6 +663,8 @@
         LD_LIBRARY_PATH = "${pkgs.lib.makeLibraryPath libraries}";
         BINDGEN_EXTRA_CLANG_ARGS = "-I${pkgs.glibc.dev}/include -I${pkgs.gcc.cc}/lib/gcc/${pkgs.stdenv.hostPlatform.config}/${pkgs.gcc.version}/include";
       };
+
+      selfHostEmailCommonArgs = commonArgs;
 
       # Pre-built third-party deps cached by Namespace; hash is driven by Cargo.lock
       # (workspace member sources are stubbed by crane), so it survives most PRs.
@@ -624,6 +906,12 @@
           binaries = [ "unfurl_service" ];
         }
         {
+          serviceName = "macro-db-migrator";
+          packageName = "macro_db_migrator";
+          binaries = [ "macro_db_migrate" ];
+          featureArgs = "--features cli";
+        }
+        {
           serviceName = "whatsapp-session-service";
           packageName = "whatsapp_session_service";
           binaries = [ "whatsapp_session_service" ];
@@ -635,13 +923,13 @@
           serviceName = "local-authentication";
           packageName = "authentication_service";
           binaries = [ "authentication_service" ];
-          featureArgs = "--no-default-features --features return_passwordless_code";
+          featureArgs = "--features return_passwordless_code";
         }
         {
           serviceName = "local-search-processing";
           packageName = "search_processing_service";
           binaries = [ "search_processing_service" ];
-          featureArgs = "--no-default-features --features processing,service";
+          featureArgs = "--no-default-features --features email-processing,service";
         }
         {
           serviceName = "local-upload-finalizer";
@@ -660,12 +948,21 @@
         }
       ];
 
+      # Same --no-default-features stripping as selfHostEmailBinaryCargoExtraArgs:
+      # cargo rejects the flag when it appears more than once, and the aggregate
+      # deps-only command concatenates featureArgs from every definition.
       deployBinaryCargoExtraArgs =
         "--locked "
         + pkgs.lib.concatMapStringsSep " " (
           def:
+          let
+            rawFeatureArgs = def.featureArgs or "";
+            featuresOnly = builtins.replaceStrings [ "--no-default-features" ] [ "" ] rawFeatureArgs;
+            trimmed = pkgs.lib.strings.trim featuresOnly;
+          in
           "--package ${def.packageName} "
           + pkgs.lib.concatMapStringsSep " " (binary: "--bin ${binary}") def.binaries
+          + pkgs.lib.optionalString (trimmed != "") " ${trimmed}"
         ) deployServiceBinaryDefinitions;
 
       deployCargoArtifacts = craneLib.buildDepsOnly (
@@ -688,9 +985,13 @@
           packageName,
           binaries,
           featureArgs ? "",
+          cargoArtifacts ? deployCargoArtifacts,
+          buildArgs ? commonArgs,
+          sourceForPackage ? prunedDeploySrc,
+          lockArg ? "--locked",
         }:
         craneLib.buildPackage (
-          commonArgs
+          buildArgs
           # Only services that embed the assets depend on them, so an SDK
           # change leaves the other deploy derivations cached.
           // pkgs.lib.optionalAttrs (builtins.elem "crates/ai/code_mode/code_mode_assets" (
@@ -699,12 +1000,12 @@
           // {
             # Pruned source: this derivation only rebuilds when a crate in
             # the service's own workspace closure changes.
-            src = prunedDeploySrc "service-${serviceName}" packageName;
-            cargoArtifacts = deployCargoArtifacts;
+            src = sourceForPackage "service-${serviceName}" packageName;
+            inherit cargoArtifacts;
             pname = "cloud-storage-${serviceName}-binaries";
             doCheck = false;
             cargoExtraArgs =
-              "--locked --package ${packageName} "
+              "${lockArg} --package ${packageName} "
               + pkgs.lib.concatMapStringsSep " " (binary: "--bin ${binary}") binaries
               + pkgs.lib.optionalString (featureArgs != "") " ${featureArgs}";
             CARGO_PROFILE = "release";
@@ -902,6 +1203,7 @@
         "notification-service"
         "static-file-service"
         "unfurl-service"
+        "macro-db-migrator"
         "whatsapp-session-service"
       ];
 
@@ -913,6 +1215,322 @@
           ++ map (
             serviceName: deployServiceBinaryPackages."deploy-service-binaries-${serviceName}"
           ) localStackDeployServiceNames;
+      };
+
+      # ── Self-hosted Email production binary aggregate ───────────────
+      # Focused core for self-hosted email deployments: includes email, auth
+      # (production build without passwordless codes in API responses), DSS,
+      # gateway, contacts, static file, search processing, upload finalizer,
+      # image proxy, notifications and unfurl. Drops heavy AI agent harnesses,
+      # MCP, document cognition AI, scheduled actions, and dev seed CLIs.
+      #
+      # Isolated dependency closure: selfHostEmailCargoArtifacts compiles
+      # dependencies strictly needed by these 11 services (12 binaries),
+      # without compiling unneeded crates (Daytona, ACP, turso, AI libs).
+      selfHostEmailCoreBinaryDefinitions = [
+        {
+          serviceName = "authentication-service";
+          packageName = "authentication_service";
+          binaries = [ "authentication_service" ];
+        }
+        {
+          serviceName = "calendar-service";
+          packageName = "calendar_service";
+          binaries = [ "calendar_service" ];
+        }
+        {
+          serviceName = "connection-gateway";
+          packageName = "connection_gateway";
+          binaries = [ "connection_gateway_service" ];
+        }
+        {
+          serviceName = "contacts-service";
+          packageName = "contacts_service";
+          binaries = [ "contacts_service" ];
+        }
+        {
+          serviceName = "document-storage-service";
+          packageName = "document_storage_service";
+          binaries = [ "document_storage_service" ];
+        }
+        {
+          serviceName = "email-service";
+          packageName = "email_service";
+          binaries = [
+            "email_service"
+            "pubsub_workers"
+          ];
+          featureArgs = "--no-default-features --features self-host-email";
+        }
+        {
+          serviceName = "image-proxy-service";
+          packageName = "image_proxy_service";
+          binaries = [ "image_proxy_service" ];
+        }
+        {
+          serviceName = "notification-service";
+          packageName = "notification_service";
+          binaries = [ "notification_service" ];
+        }
+        {
+          serviceName = "static-file-service";
+          packageName = "static_file_service";
+          binaries = [ "static_file_service" ];
+        }
+        {
+          serviceName = "unfurl-service";
+          packageName = "unfurl_service";
+          binaries = [ "unfurl_service" ];
+        }
+        {
+          serviceName = "search-processing-service";
+          packageName = "search_processing_service";
+          binaries = [ "search_processing_service" ];
+          featureArgs = "--no-default-features --features processing,service";
+        }
+        {
+          serviceName = "upload-finalizer";
+          packageName = "document_upload_finalizer_handler";
+          binaries = [ "document_upload_finalizer_local_worker" ];
+        }
+        {
+          serviceName = "search-upload-worker";
+          packageName = "search_upload_worker";
+          binaries = [ "search_upload_local_worker" ];
+        }
+        {
+          serviceName = "macro-db-migrator";
+          packageName = "macro_db_migrator";
+          binaries = [ "macro_db_migrate" ];
+          featureArgs = "--features cli";
+        }
+        {
+          serviceName = "localstack-provisioner";
+          packageName = "xtask_local";
+          binaries = [ "localstack_provision" ];
+        }
+      ];
+
+      selfHostEmailCognitionBinaryDefinitions = [
+        {
+          serviceName = "agent-harness-service";
+          packageName = "agent_harness_service";
+          binaries = [ "agent_harness_service" ];
+        }
+      ];
+
+      selfHostEmailBinaryDefinitions =
+        selfHostEmailCoreBinaryDefinitions ++ selfHostEmailCognitionBinaryDefinitions;
+
+      # Strip --no-default-features from per-package featureArgs when building
+      # the aggregate deps-only command: cargo rejects the flag when it appears
+      # more than once, and multiple packages in selfHostEmailBinaryDefinitions
+      # specify it. The individual per-service builds (deployServiceBinaryPackage)
+      # invoke cargo once per package and correctly apply the full featureArgs.
+      # Compiling deps with default features is a harmless superset.
+      mkSelfHostBinaryCargoExtraArgs =
+        defs:
+        "--offline "
+        + pkgs.lib.concatMapStringsSep " " (
+          def:
+          let
+            rawFeatureArgs = def.featureArgs or "";
+            featuresOnly = builtins.replaceStrings [ "--no-default-features" ] [ "" ] rawFeatureArgs;
+            trimmed = pkgs.lib.strings.trim featuresOnly;
+          in
+          "--package ${def.packageName} "
+          + pkgs.lib.concatMapStringsSep " " (binary: "--bin ${binary}") def.binaries
+          + pkgs.lib.optionalString (trimmed != "") " ${trimmed}"
+        ) defs;
+
+      selfHostEmailBinaryCargoExtraArgs = mkSelfHostBinaryCargoExtraArgs selfHostEmailBinaryDefinitions;
+
+      # Split shared deps into core and cognition closures:
+      # core-deps builds only dependencies needed by the 13 core Email definitions.
+      # cognition-deps builds dependencies specifically needed by document-cognition-service.
+      # When cognition changes, core-deps derivation hash stays intact and substitutes from cache.
+      selfHostEmailCoreCargoArtifacts = craneLib.buildDepsOnly (
+        selfHostEmailCommonArgs
+        // {
+          pname = "cloud-storage-self-host-email-core-deps";
+          dummySrc = selfHostEmailDepsDummySrc;
+          doCheck = false;
+          cargoCheckCommand = "true";
+          cargoExtraArgs = mkSelfHostBinaryCargoExtraArgs selfHostEmailCoreBinaryDefinitions;
+          CARGO_PROFILE = "release";
+        }
+      );
+
+      selfHostEmailCognitionCargoArtifacts = craneLib.buildDepsOnly (
+        selfHostEmailCommonArgs
+        // {
+          pname = "cloud-storage-self-host-email-cognition-deps";
+          dummySrc = selfHostEmailDepsDummySrc;
+          doCheck = false;
+          cargoCheckCommand = "true";
+          cargoExtraArgs = mkSelfHostBinaryCargoExtraArgs selfHostEmailCognitionBinaryDefinitions;
+          CARGO_PROFILE = "release";
+        }
+      );
+
+      selfHostEmailCargoArtifacts = selfHostEmailCoreCargoArtifacts;
+
+      # Aggregate single derivation for Self-host Email Production:
+      # Restores selfHostEmailCargoArtifacts once, shares a single target/release directory,
+      # sequentially invokes cargo build for each package with its exact featureArgs,
+      # and installs all 15 verified binaries directly into $out/bin.
+      selfHostEmailAllBinaries = pkgs.lib.unique (
+        pkgs.lib.concatMap (def: def.binaries) selfHostEmailBinaryDefinitions
+      );
+
+      # Retained as a reference implementation while the production target
+      # below uses independently cacheable per-service derivations.
+      selfHostEmailBinariesMonolith = craneLib.mkCargoDerivation (
+        selfHostEmailCommonArgs
+        // {
+          src = selfHostEmailSrc;
+          cargoArtifacts = selfHostEmailCargoArtifacts;
+          pname = "cloud-storage-self-host-email-binaries";
+          doCheck = false;
+          # This derivation consumes the deps-only cargoArtifacts cache but
+          # installs production binaries directly into $out/bin. Do not let
+          # crane's artifact-cache postInstall hook append target.tar.zst here:
+          # with set -u that hook can reference unset compression toggles, and
+          # the tarball is not part of this package's runtime contract.
+          doInstallCargoArtifacts = false;
+          CARGO_PROFILE = "release";
+
+          buildPhaseCargoCommand = ''
+            # Crane phase commands run in the stdenv builder shell. Shell
+            # options therefore survive into later phases and Nix's fixup
+            # hooks. Keep errexit/pipefail here, but never enable nounset:
+            # nixpkgs' strip hook uses optional variables such as exit_code.
+            set -eo pipefail
+
+            ${pkgs.lib.concatMapStringsSep "\n" (def: ''
+              echo "=== [EMAIL BUILD: ${def.packageName}] START: $(date -u +%T) ==="
+              cargo build --release --offline \
+                --package ${def.packageName} \
+                ${pkgs.lib.concatMapStringsSep " " (binary: "--bin ${binary}") def.binaries} \
+                ${def.featureArgs or ""}
+              echo "=== [EMAIL BUILD: ${def.packageName}] DONE: $(date -u +%T) ==="
+            '') selfHostEmailBinaryDefinitions}
+          '';
+
+          installPhaseCommand = ''
+            # Do not enable nounset in a stdenv phase; it would leak into the
+            # automatic patchelf/strip fixup hooks that run after installation.
+            set -eo pipefail
+            mkdir -p $out/bin
+
+            ${pkgs.lib.concatMapStringsSep "\n" (bin: ''
+              if [ ! -f "target/release/${bin}" ]; then
+                echo "ERROR: Expected production binary target/release/${bin} was not produced!" >&2
+                exit 1
+              fi
+              cp "target/release/${bin}" "$out/bin/${bin}"
+              ${pkgs.binutils}/bin/strip "$out/bin/${bin}" || true
+              test -x "$out/bin/${bin}"
+            '') selfHostEmailAllBinaries}
+
+            # Verify that the exact expected count of executables is present in $out/bin.
+            actual_count=$(find "$out/bin" -maxdepth 1 -type f -perm -111 | wc -l | tr -d ' ')
+            expected_count="${toString (builtins.length (pkgs.lib.unique (pkgs.lib.concatMap (def: def.binaries) selfHostEmailBinaryDefinitions)))}"
+            if [ "$actual_count" -ne "$expected_count" ]; then
+              echo "ERROR: Expected $expected_count binaries in $out/bin, found $actual_count" >&2
+              ls -la "$out/bin" >&2
+              exit 1
+            fi
+
+            echo "Successfully built and installed all $actual_count email production binaries:"
+            ls -la "$out/bin"
+          '';
+        }
+      );
+
+      # Build each service as its own derivation while sharing the
+      # split deps-only Cargo artifact cache (core-deps for core, cognition-deps for cognition).
+      # A source change now invalidates only the affected service closure instead of all Email binaries.
+      selfHostEmailBinaryPackages = pkgs.lib.listToAttrs (
+        map (def:
+          let
+            isCognition = def.serviceName == "agent-harness-service";
+            cargoArtifacts = if isCognition then selfHostEmailCognitionCargoArtifacts else selfHostEmailCoreCargoArtifacts;
+          in
+          {
+            name = "self-host-email-${def.serviceName}";
+            value = deployServiceBinaryPackage {
+              inherit (def) serviceName packageName binaries;
+              inherit cargoArtifacts;
+              featureArgs = def.featureArgs or "";
+              buildArgs = selfHostEmailCommonArgs;
+              sourceForPackage = selfHostEmailPrunedDeploySrc;
+              # Each leaf overlays one real service closure onto mkDummySrc's
+              # reduced workspace. Cargo may need to normalize that temporary
+              # lockfile after the overlay, so use the same offline policy as
+              # the former monolithic Email build. Dependencies still come
+              # exclusively from the Nix-vendored source configuration.
+              lockArg = "--offline";
+            };
+          }
+        ) selfHostEmailBinaryDefinitions
+      );
+
+      # Cheap preflight for file dependencies that Cargo metadata cannot see.
+      # Run this before the expensive Rust build so a broken pruned source fails
+      # in seconds rather than after dependency compilation.
+      selfHostEmailSourceCheck =
+        let
+          migratorSrc = selfHostEmailPrunedDeploySrc "source-check-macro-db-migrator" "macro_db_migrator";
+          authenticationSrc = selfHostEmailPrunedDeploySrc "source-check-authentication" "authentication_service";
+          documentStorageSrc = selfHostEmailPrunedDeploySrc "source-check-document-storage" "document_storage_service";
+          xtaskLocalSrc = crateDirSrc "tooling/xtask/crates/xtask_local";
+          codingAgentWorkerSrc = crateDirSrc "crates/ai/teammates/macrod";
+          agentHarnessSrc = selfHostEmailPrunedDeploySrc "source-check-agent-harness" "agent_harness_service";
+        in
+        pkgs.runCommand "self-host-email-source-check" {
+          nativeBuildInputs =
+            let
+              toolchain = fenix.packages.${system}.toolchainOf {
+                channel = (builtins.fromTOML (builtins.readFile ../rust-toolchain.toml)).toolchain.channel;
+                sha256 = rustToolchainManifestSha256;
+              };
+            in
+            [
+              toolchain.cargo
+              toolchain.rustc
+            ];
+        } ''
+          cargo metadata --manifest-path ${selfHostEmailSrc}/Cargo.toml --no-deps --offline --locked --format-version 1 > /dev/null
+          for f in \
+            "${agentHarnessSrc}/packages/starter-agent/package.json" \
+            "${migratorSrc}/crates/macro_db/macro_db_migrator/src/lib.rs" \
+            "${migratorSrc}/crates/macro_db/macro_db_client/migrations/0001_baseline.sql" \
+            "${authenticationSrc}/services/authentication_service/src/api/email/_verify_email_template.html" \
+            "${authenticationSrc}/packages/fork/self-host-health/backend/self_host_health/probes.rs" \
+            "${authenticationSrc}/packages/fork/self-host-health/backend/mod.rs" \
+            "${selfHostEmailPrunedDeploySrc "source-check-email" "email_service"}/packages/fork/read-receipts/backend/service/mod.rs" \
+            "${selfHostEmailPrunedDeploySrc "source-check-email" "email_service"}/packages/fork/inline-cid-images/backend/mod.rs" \
+            "${selfHostEmailPrunedDeploySrc "source-check-email-utils" "email_utils"}/packages/fork/read-receipts/backend/utils/mod.rs" \
+            "${selfHostEmailPrunedDeploySrc "source-check-email-db-client" "email_db_client"}/packages/fork/read-receipts/backend/db/mod.rs" \
+            "${documentStorageSrc}/services/document_storage_service/src/api/documents/template/canvas_template.canvas" \
+            "${documentStorageSrc}/static_assets/markdown-golden.1.bin" \
+            "${xtaskLocalSrc}/src/local/identity/macro-api-token.local.public.pem" \
+            "${xtaskLocalSrc}/src/local/identity/macro-api-token.local.private.pem" \
+            "${codingAgentWorkerSrc}/default.macrod.toml"; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING IN SOURCE CHECK: $f" >&2
+              exit 1
+            fi
+          done
+          test -n "$(find ${migratorSrc}/crates/macro_db/macro_db_client/migrations -maxdepth 1 -type f -name '*.sql' -print -quit)"
+          touch $out
+        '';
+
+      selfHostEmailBinaries = pkgs.buildEnv {
+        name = "self-host-email-binaries";
+        pathsToLink = [ "/bin" ];
+        paths = pkgs.lib.attrValues selfHostEmailBinaryPackages;
       };
 
       # ── Lambda builds (crane + cargo-zigbuild) ─────────────────────
@@ -1127,9 +1745,6 @@
                 # same relative path.
                 ( cd services/document_text_extractor_service && ${pkgs.zip}/bin/zip -r -X "$out/${lambdaName}/bootstrap.zip" pdfium-lib/linux )
               ''}
-              ${pkgs.lib.optionalString (lambdaName == "call_recording_preview_handler") ''
-                cp "${callRecordingPreviewFfmpegLayer}/${lambdaName}/ffmpeg-layer.zip" "$out/${lambdaName}/ffmpeg-layer.zip"
-              ''}
             '';
           }
         );
@@ -1186,52 +1801,12 @@
           '';
         };
 
-      # The Daytona CLI (sandbox snapshots for crates/ai/sessions/agent_harness) is not in
-      # nixpkgs and is only published as prebuilt release binaries, so this
-      # installs the asset rather than building from source. Pinned instead of
-      # tracking `latest` so the shell stays reproducible; bump the version and
-      # the four hashes together.
-      daytona =
-        let
-          version = "0.203.0";
-          asset =
-            {
-              x86_64-linux = {
-                arch = "linux-amd64";
-                hash = "sha256-5r+K1OgFcw1BF1sNJwdlbc0rGAVZSy16eEiCvQ/X8DI=";
-              };
-              aarch64-linux = {
-                arch = "linux-arm64";
-                hash = "sha256-bQa4KpU3gYf2m9+6ClG1qiCa5W+MjX/XgiCv59b1ptA=";
-              };
-              x86_64-darwin = {
-                arch = "darwin-amd64";
-                hash = "sha256-mcygBoN89RsMDmakGy8LEi1XgNc/+g4ImqaTEuPZrW4=";
-              };
-              aarch64-darwin = {
-                arch = "darwin-arm64";
-                hash = "sha256-X29vyGaEGQZN9bNb17SCrIlf3zmtMgaJmKThK7cY2kc=";
-              };
-            }
-            .${system};
-        in
-        pkgs.stdenvNoCC.mkDerivation {
-          pname = "daytona";
-          inherit version;
-          src = pkgs.fetchurl {
-            url = "https://github.com/daytona/clients/releases/download/v${version}/daytona-${asset.arch}";
-            inherit (asset) hash;
-          };
-          dontUnpack = true;
-          # The Linux builds are cgo, so they need their interpreter and
-          # libc rewritten to the store.
-          nativeBuildInputs = pkgs.lib.optionals isLinux [ pkgs.autoPatchelfHook ];
-          installPhase = ''
-            runHook preInstall
-            install -Dm755 $src $out/bin/daytona
-            runHook postInstall
-          '';
-        };
+      # The Daytona CLI is an upstream-only cloud sandbox utility whose release
+      # asset host (github.com/daytona/clients) frequently suffers 504 timeouts.
+      # Stubbed in self-host to prevent blocking devShell evaluation and frontend image builds.
+      daytona = pkgs.writeShellScriptBin "daytona" ''
+        exec echo "Daytona CLI stub" >&2
+      '';
 
       # GoAlert MCP server (github.com/amitray007/goalert-mcp, MIT), built from
       # the reviewed v0.1.0 commit rather than the npm tarball. Bump `rev`,
@@ -1515,13 +2090,15 @@
       packages = {
         inherit
           cargoArtifacts
-          callRecordingPreviewFfmpegLayer
           workspaceArtifacts
           deployCargoArtifacts
           lambdaDeployCargoArtifacts
           openApiBins
           dopplerConfigBins
           nextestArchive
+          selfHostEmailSourceCheck
+          selfHostEmailCoreCargoArtifacts
+          selfHostEmailCognitionCargoArtifacts
           goalert-mcp
           goalert-mcp-macro
           ;
@@ -1540,8 +2117,13 @@
         deploy-service-binaries-email-service = emailServiceDeployBinaries;
       }
       // deployLambdaPackages
+      // selfHostEmailBinaryPackages
+      // {
+        self-host-email-source-check = selfHostEmailSourceCheck;
+      }
       // pkgs.lib.optionalAttrs isLinux {
         local-stack-binaries = localStackBinaries;
+        self-host-email-binaries = selfHostEmailBinaries;
       };
 
       devShells = {

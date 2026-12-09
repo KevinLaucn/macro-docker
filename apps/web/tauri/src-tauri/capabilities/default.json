@@ -39,6 +39,18 @@
           "url": "https://*.macroverse.workers.dev"
         },
         {
+          "url": "https://macro.example.com"
+        },
+        {
+          "url": "https://macro.example.com/*"
+        },
+        {
+          "url": "https://s3.macro.example.com"
+        },
+        {
+          "url": "https://s3.macro.example.com/*"
+        },
+        {
           "url": "http://localhost:*"
         }
       ]

@@ -16,14 +16,31 @@ export const LOCAL_ONLY =
   !!import.meta.hot || import.meta.env.VITE_LOCAL_ONLY === 'true';
 
 const parseBooleanOverride = (value: unknown): boolean | undefined =>
-  value === 'true' ? true : value === 'false' ? false : undefined;
+  typeof value === 'boolean'
+    ? value
+    : value === 'true'
+      ? true
+      : value === 'false'
+        ? false
+        : undefined;
 
 /**
  * Reads a `VITE_<flagName>` env override. Returns `undefined` when unset, so
  * callers can fall through to PostHog rather than forcing the flag off.
  */
+// PRIVATE-HOOK: selfhost_runtime:feature-flag-overrides
 export function getFeatureFlagOverride(flagName: string): boolean | undefined {
-  return parseBooleanOverride(import.meta.env[`VITE_${flagName}`]);
+  if (typeof window !== 'undefined') {
+    const macroEnv = (
+      window as unknown as { __MACRO_ENV__?: Record<string, unknown> }
+    ).__MACRO_ENV__;
+    if (macroEnv) {
+      const runtimeValue = parseBooleanOverride(macroEnv[flagName]);
+      if (runtimeValue !== undefined) return runtimeValue;
+    }
+  }
+
+  return parseBooleanOverride(import.meta.env['VITE_' + flagName]);
 }
 
 export function resolveFeatureFlag(
@@ -644,6 +661,7 @@ export const enableMicrosoftSignup = defineFlag({
 
 export const enableSoupGroupBy = defineFlag({
   key: 'enable-soup-group-by',
+  env: 'ENABLE_SOUP_GROUP_BY',
   default: onInDev,
 });
 
@@ -673,7 +691,7 @@ export const enableSupportedSoupForeignEntities = defineFlag({
 export const enableInboxNotifiedSort = defineFlag({
   key: 'enable-inbox-notified-sort',
   env: 'ENABLE_INBOX_NOTIFIED_SORT',
-  default: onInDev,
+  default: false,
 });
 
 /** Serves calendar reads from the normalized cache. */
@@ -1054,6 +1072,78 @@ export const enableRecentView = defineFlag({
   default: onInDev,
 });
 
+// PRIVATE-HOOK: selfhost_runtime:direct-attachment-flag
+export const enableDirectAttachmentDownload = defineFlag({
+  env: 'ENABLE_DIRECT_ATTACHMENT_DOWNLOAD',
+  default: false,
+});
+
+// PRIVATE-HOOK: selfhost_runtime:capabilities
+export interface AppCapabilities {
+  cognition: boolean;
+  scheduledActions: boolean;
+  agents: boolean;
+  docsCollab: boolean;
+  codex: boolean;
+}
+
+export function isSelfHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const isLocalBackend =
+    import.meta.env.VITE_LOCAL_BACKEND_ORIGIN === 'same-origin' ||
+    Boolean(import.meta.env.VITE_LOCAL_BACKEND_ORIGIN);
+  const hasMacroEnv = Boolean(
+    (window as unknown as { __MACRO_ENV__?: unknown }).__MACRO_ENV__
+  );
+  const hostname = window.location.hostname;
+  const isCustomHost =
+    hostname !== 'app.macro.com' &&
+    hostname !== 'dev.macro.com' &&
+    !hostname.endsWith('.macro.com');
+  return isLocalBackend || hasMacroEnv || isCustomHost;
+}
+
+function getRuntimeFeatures(): Partial<AppCapabilities> | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (
+    window as unknown as {
+      __MACRO_ENV__?: { FEATURES?: Partial<AppCapabilities> };
+    }
+  ).__MACRO_ENV__?.FEATURES;
+}
+
+function resolveCapability(
+  env: string,
+  runtimeValue: boolean | undefined,
+  _selfHost: boolean
+): boolean {
+  return getFeatureFlagOverride(env) ?? runtimeValue ?? true;
+}
+
+export function getAppCapabilities(): AppCapabilities {
+  const features = getRuntimeFeatures();
+  const selfHost = isSelfHost();
+  return {
+    cognition: resolveCapability(
+      'ENABLE_COGNITION',
+      features?.cognition,
+      selfHost
+    ),
+    scheduledActions: resolveCapability(
+      'ENABLE_SCHEDULED_ACTIONS',
+      features?.scheduledActions,
+      selfHost
+    ),
+    agents: resolveCapability('ENABLE_AGENTS', features?.agents, selfHost),
+    docsCollab: resolveCapability(
+      'ENABLE_DOCS_COLLAB',
+      features?.docsCollab,
+      selfHost
+    ),
+    codex: resolveCapability('ENABLE_CODEX_AGENTS', features?.codex, selfHost),
+  };
+}
+
 /**
  * The in-browser PowerPoint editor (`block-pptx`). Off shows uploaded
  * `.pptx` files as before: download only. On in dev; deployed environments
@@ -1223,4 +1313,10 @@ export const enableWholeDayDates = defineFlag({
 export const pipedreamOutageBanner = defineFlag({
   key: 'pipedream-outage-banner',
   env: 'PIPEDREAM_OUTAGE_BANNER',
+});
+
+// PRIVATE-HOOK: email_reply_subject:feature-flag
+export const enableEmailReplySubject = defineFlag({
+  key: 'enable-email-reply-subject',
+  env: 'ENABLE_EMAIL_REPLY_SUBJECT',
 });

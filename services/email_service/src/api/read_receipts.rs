@@ -29,7 +29,10 @@ pub(crate) async fn pixel(
     State(state): State<ApiContext>,
     Path(token): Path<String>,
 ) -> impl IntoResponse {
-    let _ = state.read_receipts.record_open(&token).await;
+    if let Ok(true) = state.read_receipts.record_open(&token).await {
+        // PRIVATE-HOOK: read_receipts:official-open-notification
+        crate::features::read_receipts::tracking::notify_open(&state, &token);
+    }
     (
         [
             (header::CONTENT_TYPE, "image/gif"),

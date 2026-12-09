@@ -121,7 +121,7 @@ pub(super) async fn thread_mail_projections_by_ids(
                 CASE WHEN NOT facts.in_trash AND (m.is_draft OR NOT facts.in_junk) THEN COALESCE(m.internal_date_ts, m.created_at) END AS preview_ts,
                 CASE WHEN NOT facts.in_trash AND (m.is_draft OR NOT facts.in_junk) THEN jsonb_build_object(
                     'id', m.id, 'subject', m.subject, 'snippet', m.snippet, 'is_draft', m.is_draft,
-                    'sender_email', c.email_address, 'sender_name', COALESCE(m.from_name, c.name), 'sender_photo_url', c.sfs_photo_url
+                    'sender_email', c.email_address, 'sender_name', COALESCE(m.from_name, c.name), 'sender_photo_url', COALESCE(c.sfs_photo_url, c.original_photo_url)
                 ) END AS preview
             FROM email_messages m
             JOIN email_threads thread ON thread.id = m.thread_id
@@ -176,21 +176,22 @@ pub(super) async fn thread_mail_projections_by_ids(
             ) AS "has_thread_share!",
             CASE WHEN am.id IS NOT NULL THEN jsonb_build_object(
                 'id', am.id, 'subject', am.subject, 'snippet', am.snippet, 'is_draft', am.is_draft,
-                'sender_email', ac.email_address, 'sender_name', COALESCE(am.from_name, ac.name), 'sender_photo_url', ac.sfs_photo_url
+                'sender_email', ac.email_address, 'sender_name', COALESCE(am.from_name, ac.name), 'sender_photo_url', COALESCE(ac.sfs_photo_url, ac.original_photo_url)
             ) END AS "all_preview?: Json<EmailPreview>",
             CASE WHEN dm.id IS NOT NULL THEN jsonb_build_object(
                 'id', dm.id, 'subject', dm.subject, 'snippet', dm.snippet, 'is_draft', dm.is_draft,
-                'sender_email', dc.email_address, 'sender_name', COALESCE(dm.from_name, dc.name), 'sender_photo_url', dc.sfs_photo_url
+                'sender_email', dc.email_address, 'sender_name', COALESCE(dm.from_name, dc.name), 'sender_photo_url', COALESCE(dc.sfs_photo_url, dc.original_photo_url)
             ) END AS "draft_preview?: Json<EmailPreview>",
             CASE WHEN sm.id IS NOT NULL THEN jsonb_build_object(
                 'id', sm.id, 'subject', sm.subject, 'snippet', sm.snippet, 'is_draft', sm.is_draft,
-                'sender_email', sc.email_address, 'sender_name', COALESCE(sm.from_name, sc.name), 'sender_photo_url', sc.sfs_photo_url
+                'sender_email', sc.email_address, 'sender_name', COALESCE(sm.from_name, sc.name), 'sender_photo_url', COALESCE(sc.sfs_photo_url, sc.original_photo_url)
             ) END AS "sent_preview?: Json<EmailPreview>"
         FROM email_threads t
         LEFT JOIN draft_states ds ON ds.thread_id = t.id
         LEFT JOIN LATERAL (
             SELECT m.id, m.subject, m.snippet, m.is_draft, m.from_contact_id, m.from_name
-            FROM email_messages m WHERE m.thread_id = t.id AND EXISTS (SELECT 1 FROM email_message_mailbox_facts mf WHERE mf.id = m.id AND mf.is_present AND NOT mf.in_trash AND NOT mf.in_junk) ORDER BY COALESCE(m.internal_date_ts, m.created_at) DESC, m.id DESC LIMIT 1
+            -- PRIVATE-HOOK: email_reply_subject:all-preview-non-draft-first
+            FROM email_messages m WHERE m.thread_id = t.id AND EXISTS (SELECT 1 FROM email_message_mailbox_facts mf WHERE mf.id = m.id AND mf.is_present AND NOT mf.in_trash AND NOT mf.in_junk) ORDER BY m.is_draft ASC, COALESCE(m.internal_date_ts, m.created_at) DESC, m.id DESC LIMIT 1
         ) am ON TRUE
         LEFT JOIN email_contacts ac ON ac.id = am.from_contact_id
         LEFT JOIN LATERAL (

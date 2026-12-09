@@ -123,6 +123,8 @@ sqlx = { workspace = true }
 sqs_client = { workspace = true, features = [
   "email",
   "search",
+  # PRIVATE-HOOK: self_host_health:auth-sqs-gmail-feature
+  "gmail",
 ] }
 strum = { workspace = true }
 thiserror = { workspace = true }

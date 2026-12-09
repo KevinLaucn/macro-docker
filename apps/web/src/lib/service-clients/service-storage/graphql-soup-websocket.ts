@@ -2,6 +2,10 @@ import { subscribeNativeNetworkStatus } from '@core/mobile/native-network-status
 import { fireAndForget } from '@core/util/fireAndForget';
 import { normalizedCacheResultMetadata } from '@graphql-cache/exchange/normalized-cache-exchange';
 import type { CacheHost } from '@graphql-cache/host/types';
+// PRIVATE-HOOK: email_realtime:events-import
+import { refreshEmailRealtimeReaders } from '@macro/email-realtime';
+// PRIVATE-HOOK: read_receipts:import-delivery-events
+import { invalidateReadReceiptThreads } from '@macro/fork-read-receipts/queries';
 import { type Span, Telemetry } from '@macro-inc/observability';
 import type { Client, OperationResult } from '@urql/core';
 import type { Result } from 'neverthrow';
@@ -15,6 +19,9 @@ import {
   channelNotificationRefresh,
   disposeChannelNotificationRefresh,
 } from '../../queries/channel/notification-refresh';
+import { queryClient } from '../../queries/client';
+// PRIVATE-HOOK: email_realtime:lists-import
+import { refreshActiveGraphqlSoupQueries } from '../../queries/soup/graphql/active-queries';
 import { revalidateCallListsForSoupUpdates } from '../../queries/soup/graphql/call-list-revalidation';
 import { revalidateInitiativeListsForSoupUpdates } from '../../queries/soup/graphql/initiative-list-revalidation';
 import {
@@ -409,6 +416,7 @@ export function createGraphqlSoupSubscriptionsLifecycle(
 } {
   let currentClient: Pick<Client, 'subscription' | 'query'> | undefined;
   let currentHost: CacheHost | undefined;
+  let connectedOnce = false;
   let soupSubscription: object | undefined;
   let suspended = false;
   let unsubscribes: Array<() => void> = [];
@@ -579,13 +587,10 @@ export function createGraphqlSoupSubscriptionsLifecycle(
       const aiUsageHandler = aiUsage;
       const channelHandler = channels;
 
-      soupUpdatesActive = !!host && !host.disabled;
-      const subscriptions = soupUpdatesActive
-        ? LIVE_UPDATE_SUBSCRIPTIONS
-        : LIVE_UPDATE_SUBSCRIPTIONS.filter(
-            ({ document }) => document !== SoupUpdatesDocument
-          );
-      if (soupUpdatesActive) soupSubscription = {};
+      soupUpdatesActive = true;
+      // PRIVATE-HOOK: email_realtime:subscriptions
+      const subscriptions = LIVE_UPDATE_SUBSCRIPTIONS;
+      if (host && !host.disabled) soupSubscription = {};
       const setGeneration = generation;
       // A subscription that failed or ended misses what follows, and no
       // reconnect of the socket brings it back: only a new set does, on the
@@ -628,6 +633,7 @@ export function createGraphqlSoupSubscriptionsLifecycle(
           // that fell behind), which urql passes on only as the end.
           onEnd(() => end(true)),
           subscribe((result) => {
+            if (setGeneration !== generation) return;
             if (document === ActivityUpdatesDocument) {
               activityHandler.onResult(
                 result as OperationResult<ActivityUpdatesSubscription>
@@ -645,6 +651,29 @@ export function createGraphqlSoupSubscriptionsLifecycle(
               const cacheEffectsApplied =
                 metadata?.source === 'live-network' &&
                 metadata.cacheEffectsApplied === true;
+              // PRIVATE-HOOK: email_realtime:patch
+              const emailIds = patches.flatMap((patch) =>
+                patch.__typename === 'SoupUpdated' &&
+                patch.item.__typename === 'GraphqlSoupEmailThread'
+                  ? [patch.item.id]
+                  : []
+              );
+              // PRIVATE-HOOK: read_receipts:delivery-events
+              if (emailIds.length > 0) {
+                fireAndForget(
+                  invalidateReadReceiptThreads(queryClient, emailIds),
+                  'email-receipts-delivery'
+                );
+              }
+              if (emailIds.length > 0 && (!host || host.disabled)) {
+                fireAndForget(
+                  Promise.all([
+                    refreshEmailRealtimeReaders(emailIds),
+                    refreshActiveGraphqlSoupQueries({ unmaintainedOnly: true }),
+                  ]),
+                  'email-realtime'
+                );
+              }
               fireAndForget(
                 revalidateCallListsForSoupUpdates(patches, cacheEffectsApplied),
                 'graphql-soup-subscriptions'
@@ -712,6 +741,28 @@ export function createGraphqlSoupSubscriptionsLifecycle(
       activity?.reconnect();
       aiUsage?.reconnect();
       channels?.reconnect();
+      // PRIVATE-HOOK: read_receipts:reconnect
+      if (connectedOnce) {
+        fireAndForget(
+          invalidateReadReceiptThreads(queryClient),
+          'email-receipts-reconnect'
+        );
+      }
+      // PRIVATE-HOOK: email_realtime:reconnect
+      if (
+        connectedOnce &&
+        currentClient &&
+        (!currentHost || currentHost.disabled)
+      ) {
+        fireAndForget(
+          Promise.all([
+            refreshEmailRealtimeReaders(),
+            refreshActiveGraphqlSoupQueries({ unmaintainedOnly: true }),
+          ]),
+          'email-realtime'
+        );
+      }
+      connectedOnce = true;
       markLive();
     },
     socketConnected() {

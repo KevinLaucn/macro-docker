@@ -4,6 +4,8 @@ import { DEFAULT_THREAD_MESSAGES_LIMIT } from '@core/constant/pagination';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { catchToResult, throwOnErr } from '@core/util/result';
 import ArrowCounterClockwise from '@icon/system/regular/arrow-counter-clockwise.svg?component-solid';
+// PRIVATE-HOOK: read_receipts:sent-import
+import { handleReadReceiptQueuedMessage } from '@macro/fork-read-receipts/queries';
 import { Telemetry } from '@macro-inc/observability';
 import { emailClient } from '@service-email/client';
 import type {
@@ -360,7 +362,10 @@ export function useSendMessageMutation(
       ),
     ...withCallbacks<SendMessageResponse, Error, SendMessageParams>(
       {
-        onSuccess: () => {
+        onSuccess: (data, vars) => {
+          // PRIVATE-HOOK: read_receipts:send-completion
+          handleReadReceiptQueuedMessage(data.message, queryClient);
+          void vars;
           try {
             analytics.track('email_message_sent');
           } catch (error) {

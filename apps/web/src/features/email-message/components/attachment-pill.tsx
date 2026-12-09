@@ -1,4 +1,6 @@
 import { EntityIcon } from '@core/component/EntityIcon';
+import { AdobeAttachmentBadge } from '@macro/adobe-preview';
+import { t } from '@macro/i18n';
 import DownloadSimple from '@icon/system/regular/download-simple.svg';
 import X from '@icon/system/regular/x.svg';
 import { FileTypeMap } from '@service-storage/fileTypeMap';
@@ -74,9 +76,18 @@ export function EmailAttachmentPill(props: EmailAttachmentPillProps) {
         }}
       >
         <Show when={!props.opening} fallback={<Spinner size="sm" decorative />}>
-          <Show when={fileType() !== undefined || props.attachment.mimeType}>
-            <EntityIcon targetType={fileType()} size="xs" />
-          </Show>
+          {/* PRIVATE-HOOK: adobe_preview:pill_badge */}
+          {(() => {
+            const ext = props.attachment.fileName.split('.').pop()?.toLowerCase();
+            if (ext === 'ai' || ext === 'eps') {
+              return <AdobeAttachmentBadge format={ext} />;
+            }
+            return (
+              <Show when={fileType() !== undefined || props.attachment.mimeType}>
+                <EntityIcon targetType={fileType()} size="xs" />
+              </Show>
+            );
+          })()}
         </Show>
         <span class="ph-no-capture truncate ml-1">
           {props.attachment.fileName}
@@ -110,7 +121,9 @@ export function EmailAttachmentPill(props: EmailAttachmentPillProps) {
         <button
           type="button"
           data-button=""
-          aria-label={`Remove ${props.attachment.fileName}`}
+          aria-label={t('Remove {fileName}@@email', {
+            fileName: props.attachment.fileName,
+          })}
           class="ml-auto p-2 hover:text-failure"
           onPointerDown={(e) => {
             // Keep the editor's focus. Focusing its message card can scroll

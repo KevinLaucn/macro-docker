@@ -1,0 +1,29 @@
+{
+  "name": "@macro/i18n",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./context.tsx",
+    "./runtime": "./runtime.ts",
+    "./vite-plugin": "./vite-plugin.ts",
+    "./locales/*": "./locales/*"
+  },
+  "scripts": {
+    "extract": "bun extract.ts",
+    "audit": "bun audit.ts",
+    "audit:fields": "bun audit-fields.ts",
+    "merge": "bun merge.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "solid-js": "^1.9.7"
+  },
+  "devDependencies": {
+    "@babel/parser": "^7.26.0",
+    "@babel/traverse": "^7.26.0",
+    "@types/babel__traverse": "^7.20.6",
+    "magic-string": "^1.4.1",
+    "vite": "^6.4.3"
+  }
+}

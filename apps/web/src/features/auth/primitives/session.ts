@@ -26,9 +26,26 @@ export function redeemSessionToken(
       try {
         redeemed = await context.redeemSessionToken(code);
       } catch (error) {
-        console.error('Failed to redeem session code', error);
+        const masked =
+          code.length > 8 ? `${code.slice(0, 4)}...${code.slice(-4)}` : '***';
+        console.error('Failed to redeem session code', { token: masked, error });
       }
-      if (!redeemed) context.notifyFailure('Sign-in failed. Please try again.');
+      if (!redeemed) {
+        context.notifyFailure('Sign-in failed. Please try again.');
+      // PRIVATE-HOOK: windows_desktop:token-cleanup
+      } else if (typeof window !== 'undefined' && window.history) {
+        try {
+          const currentUrl = new URL(window.location.href);
+          if (currentUrl.searchParams.has('token')) {
+            currentUrl.searchParams.delete('token');
+            window.history.replaceState(
+              null,
+              '',
+              currentUrl.pathname + currentUrl.search + currentUrl.hash
+            );
+          }
+        } catch {}
+      }
     })
   );
 }

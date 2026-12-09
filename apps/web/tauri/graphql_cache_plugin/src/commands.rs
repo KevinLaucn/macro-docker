@@ -145,12 +145,9 @@ pub async fn graphql_cache_init_with_schema<R: Runtime>(
     schema_sdl: String,
     traceparent: Option<String>,
 ) -> Result<Option<SchemaInit>, String> {
-    let incoming = Schema::from_sdl(&schema_sdl).map_err(|e| e.to_string())?;
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("graphql-cache");
+    let incoming = cache_core::meta::Schema::from_sdl(&schema_sdl).map_err(|e| e.to_string())?;
+    // PRIVATE-HOOK: windows_desktop:cache-dir
+    let dir = resolve_cache_dir(&app)?;
     let (handle, report) = {
         let mut guard = state
             .cache
@@ -1413,6 +1410,103 @@ pub async fn graphql_cache_inspect_mutations(
     state: State<'_, CacheState>,
 ) -> Result<Vec<cache_core::queue::MutationInspection>, String> {
     engine_handle(&state)?.inspect_mutations().await
+}
+
+/// Resolves the GraphQL cache directory, preferring `D:\MacroData\<id>\graphql-cache` on Windows when writable.
+fn resolve_cache_dir<R: Runtime>(app: &AppHandle<R>) -> Result<std::path::PathBuf, String> {
+    let fallback_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("graphql-cache");
+    let env_override = std::env::var_os("MACRO_GRAPHQL_CACHE_DIR")
+        .map(std::path::PathBuf::from)
+        .filter(|p| !p.as_os_str().is_empty());
+
+    #[cfg(target_os = "windows")]
+    let preferred_root = std::path::Path::new("D:\\")
+        .is_dir()
+        .then(|| std::path::PathBuf::from("D:\\MacroData"));
+    #[cfg(not(target_os = "windows"))]
+    let preferred_root: Option<std::path::PathBuf> = None;
+
+    Ok(resolve_cache_dir_with_fallback(
+        env_override,
+        preferred_root.as_deref(),
+        &app.config().identifier,
+        fallback_dir,
+    ))
+}
+
+fn resolve_cache_dir_with_fallback(
+    env_override: Option<std::path::PathBuf>,
+    preferred_root: Option<&std::path::Path>,
+    identifier: &str,
+    fallback_dir: std::path::PathBuf,
+) -> std::path::PathBuf {
+    if let Some(dir) = env_override {
+        return dir;
+    }
+    if let Some(root) = preferred_root {
+        let candidate = root.join(identifier).join("graphql-cache");
+        if std::fs::create_dir_all(&candidate).is_ok() {
+            return candidate;
+        }
+    }
+    fallback_dir
+}
+
+#[cfg(test)]
+mod windows_cache_dir_tests {
+    use super::resolve_cache_dir_with_fallback;
+
+    #[test]
+    fn env_override_takes_precedence() {
+        let temp = tempfile::tempdir().unwrap();
+        let override_dir = temp.path().join("custom");
+        let preferred = temp.path().join("d-drive");
+        let fallback = temp.path().join("appdata/graphql-cache");
+        let resolved = resolve_cache_dir_with_fallback(
+            Some(override_dir.clone()),
+            Some(&preferred),
+            "com.macro.app.prod",
+            fallback,
+        );
+        assert_eq!(resolved, override_dir);
+    }
+
+    #[test]
+    fn prefers_writable_preferred_root_over_fallback() {
+        let temp = tempfile::tempdir().unwrap();
+        let preferred = temp.path().join("MacroData");
+        let fallback = temp.path().join("appdata/graphql-cache");
+        let resolved = resolve_cache_dir_with_fallback(
+            None,
+            Some(&preferred),
+            "com.macro.app.prod",
+            fallback,
+        );
+        assert_eq!(
+            resolved,
+            preferred.join("com.macro.app.prod").join("graphql-cache")
+        );
+        assert!(resolved.is_dir());
+    }
+
+    #[test]
+    fn falls_back_when_preferred_root_missing_or_unwritable() {
+        let temp = tempfile::tempdir().unwrap();
+        let file_as_root = temp.path().join("readonly-marker");
+        std::fs::write(&file_as_root, b"not-a-dir").unwrap();
+        let fallback = temp.path().join("appdata/graphql-cache");
+        let resolved = resolve_cache_dir_with_fallback(
+            None,
+            Some(&file_as_root),
+            "com.macro.app.prod",
+            fallback.clone(),
+        );
+        assert_eq!(resolved, fallback);
+    }
 }
 
 fn generation_tag(generation: Option<uuid::Uuid>) -> Option<String> {

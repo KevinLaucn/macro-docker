@@ -1,3 +1,4 @@
+import { getAppCapabilities } from '@core/constant/featureFlags';
 import { MACRO_NEW_BOT_ID } from '@core/constant/macroNew';
 import { throwOnErr } from '@core/util/result';
 import { agentHarnessServiceClient } from '@service-agent-harness/client';
@@ -22,7 +23,8 @@ type WarmSession = {
 function warmAgentSessionQueryOptions(owner: string | undefined) {
   return queryOptions({
     queryKey: agentSessionWarmKeys.owner(owner).queryKey,
-    enabled: !!owner,
+    // PRIVATE-HOOK: selfhost_runtime:agent-warm-gate
+    enabled: getAppCapabilities().agents && !!owner,
     staleTime: CLIENT_WARM_TTL_MS,
     gcTime: CLIENT_WARM_TTL_MS,
     retry: false,

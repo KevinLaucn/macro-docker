@@ -48,6 +48,10 @@ mod notification;
 mod ping;
 mod wiring;
 
+// PRIVATE-HOOK: notification_smtp:module
+#[path = "../../../packages/fork/notification-smtp/transport.rs"]
+mod notification_smtp;
+
 #[tokio::main]
 pub async fn main() -> anyhow::Result<()> {
     MacroEntrypoint::default().init();
@@ -241,10 +245,14 @@ pub async fn main() -> anyhow::Result<()> {
     };
 
     let ses_client = aws_sdk_sesv2::Client::new(&aws_config);
+    // PRIVATE-HOOK: notification_smtp:transport
+    let ses_client = notification_smtp::NotificationEmailService::from_env(ses_client)?;
+    // PRIVATE-HOOK: notification_smtp:sender
+    let sender_address = ses_client.sender_address(&crate::env::SENDER_ADDRESS);
     let email_adapter = SignedUnsubscribeLinks::new(
         EmailAdapter::new(
             ses_client,
-            crate::env::SENDER_ADDRESS.clone(),
+            sender_address,
             config.ses_configuration_set.value().map(str::to_owned),
         ),
         service_urls::NotificationServiceUrl::new_for_environment(config.environment)?

@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.thread_id, m.id AS latest_sent_message_id, m.id AS latest_message_id,\n                  true AS \"is_last_message_sent!\", (COALESCE(r.open_count, 0) > 0) AS \"is_opened!\",\n                  COALESCE(r.open_count, 0) AS \"open_count!\", r.first_opened_at, r.last_opened_at\n           FROM unnest($1::uuid[]) AS requested(thread_id)\n           CROSS JOIN LATERAL (\n               SELECT id, thread_id FROM email_messages\n               WHERE thread_id = requested.thread_id AND link_id = ANY($2)\n                 AND is_sent AND NOT is_draft\n               ORDER BY COALESCE(internal_date_ts, sent_at, created_at) DESC, id DESC LIMIT 1\n           ) m\n           LEFT JOIN email_message_read_receipts r ON r.message_id = m.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "thread_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "latest_sent_message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "latest_message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_last_message_sent!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "is_opened!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "open_count!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "first_opened_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "last_opened_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "e16c63a9e7e5ef1a6bcc1edb55a866feb0222c490df70992f42507c583063c1f"
+}

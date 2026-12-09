@@ -6,6 +6,8 @@ import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { TOKENS } from '@core/hotkey/tokens';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import ColumnsIcon from '@icon/system/regular/columns.svg';
+import { SoupListTranslateButton } from '@macro/email-translation';
+import { t } from '@macro/i18n';
 import { ButtonGroup, cn } from '@ui';
 import { Show } from 'solid-js';
 import { EMAIL_FOCUS_SORT_OPTIONS } from '../constants';
@@ -13,6 +15,11 @@ import { useEmailView } from '../email-view-context';
 import { useEmailFilters } from '../filters/use-email-filters';
 import { EmailInboxMenu } from './EmailInboxSelector';
 
+const focusSortOptions = () =>
+  EMAIL_FOCUS_SORT_OPTIONS.map((option) => ({
+    id: option.id,
+    label: t(option.label),
+  }));
 export type EmailControlsProps = {
   /** Controlled filter-menu state, so the header's `f` hotkey can open it. */
   filterOpen?: boolean;
@@ -29,6 +36,8 @@ export function EmailControls(props: EmailControlsProps) {
     <>
       <div class="contents @max-[640px]/split-header:hidden">
         <HeaderActionGroup label="Email filters" size="md">
+          {/* PRIVATE-HOOK: email_translation:email-list-toolbar */}
+          <SoupListTranslateButton forceVisible hideLabel={true} />
           <EmailInboxMenu grouped />
           <ListFilterDropdown
             grouped
@@ -56,7 +65,7 @@ export function EmailControls(props: EmailControlsProps) {
               size="icon-md"
               label="Sort Focus"
               value={state.focusSort}
-              options={EMAIL_FOCUS_SORT_OPTIONS}
+              options={focusSortOptions()}
               onChange={setFocusSort}
             />
           </Show>

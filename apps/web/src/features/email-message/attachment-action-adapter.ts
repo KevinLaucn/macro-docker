@@ -5,11 +5,14 @@ import { toast } from '@core/component/Toast/Toast';
 import { fileTypeToBlockName } from '@core/constant/allBlocks';
 import { startFileDownload } from '@core/util/createFileDownload';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { platformFetch } from '@core/util/platformFetch';
+import { resolveAdobeAttachmentBlockName } from '@macro/adobe-preview';
 import { type Span, Telemetry } from '@macro-inc/observability';
 import { emailAttachmentDownloadSource } from '@queries/email/attachment-download';
 import { getEmailAttachmentDocument } from '@queries/email/integration';
 import {
   discardPrefetchedDocumentFile,
+  fetchBinaryDocumentData,
   prefetchDocumentFile,
 } from '@queries/storage/binary-document';
 import { FileTypeMap } from '@service-storage/fileTypeMap';
@@ -54,10 +57,11 @@ export function createEmailAttachmentOpener() {
   // for the split to open.
   const openInViewer = async (
     attachmentId: string,
-    blockName: AttachmentViewer,
+    fileName: string | undefined,
+    defaultBlockName: AttachmentViewer,
     span: Span
   ) => {
-    fireAndForget(preloadFileViewer(blockName), 'email-attachment');
+    fireAndForget(preloadFileViewer(defaultBlockName), 'email-attachment');
     const response = await findDriveCopy(attachmentId, span);
     if (response.isErr()) {
       span.error('Attachment unavailable');
@@ -71,6 +75,20 @@ export function createEmailAttachmentOpener() {
       );
     }
     const { document_id } = response.value;
+
+    // PRIVATE-HOOK: adobe_preview:open_action
+    const blockName = await resolveAdobeAttachmentBlockName(
+      fileName,
+      defaultBlockName,
+      async () => {
+        const docResult = await fetchBinaryDocumentData(document_id);
+        if (docResult.isErr()) return undefined;
+        const res = await platformFetch(docResult.value.blobUrl, {
+          headers: { Range: 'bytes=0-1023' },
+        });
+        return res.ok || res.status === 206 ? await res.blob() : undefined;
+      }
+    );
 
     if (PREFETCHED_VIEWERS.includes(blockName))
       prefetchDocumentFile(document_id, span);
@@ -98,17 +116,22 @@ export function createEmailAttachmentOpener() {
       await downloadEmailAttachment(attachment);
       return;
     }
-    const blockName = attachmentBlockName(attachment);
+    const defaultBlockName = attachmentBlockName(attachment);
     // From the click to the opened viewer's paint: the navigation it commits
     // and the view it mounts join this interaction.
     const interaction = beginInteraction('email.attachment.open', {
       attributes: {
         'email.attachment_id': dbId,
-        'email.attachment.viewer': blockName,
+        'email.attachment.viewer': defaultBlockName,
       },
     });
     try {
-      await openInViewer(dbId, blockName, interaction.span);
+      await openInViewer(
+        dbId,
+        attachment.filename,
+        defaultBlockName,
+        interaction.span
+      );
     } finally {
       interaction.end();
     }

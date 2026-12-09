@@ -14,6 +14,7 @@ import {
   tryMacroId,
   useIsConnectedSecondaryInbox,
 } from '@core/user';
+import { resolveAvatarWithPriority } from '@macro/email-participant-identity';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useOpenDirectMessage } from '@core/util/open-direct-message';
 import RobotIcon from '@icon/system/regular/robot.svg';
@@ -78,32 +79,30 @@ function ProfileImage(props: {
 
   const [profilePicUrl] = useProfilePictureUrl(props.id);
 
-  // Macro profile picture wins; fall back to a contact photo before initials.
-  const imageUrl = () => profilePicUrl() || props.photoUrl;
+  // PRIVATE-HOOK: email_identity:avatar-priority
+  const imageUrl = () =>
+    resolveAvatarWithPriority(props.photoUrl, profilePicUrl());
 
   return (
-    <Show
-      when={imageUrl()}
-      fallback={
-        <Avatar.Fallback class="font-semibold">{initials()}</Avatar.Fallback>
-      }
-      keyed
-    >
-      {(url) => (
-        <Avatar.Image
-          // Solid surface circle behind the picture so a transparent profile
-          // picture shows surface color rather than what's rendered behind the avatar.
-          class="bg-surface"
-          src={staticFileSizedUrl(url, 'small')}
-          onError={(e) => {
-            if (e.currentTarget.src !== url) {
-              e.currentTarget.src = url;
-            }
-          }}
-          ref={(el) => internalDrag(el)}
-        />
-      )}
-    </Show>
+    <>
+      <Avatar.Fallback class="font-semibold">{initials()}</Avatar.Fallback>
+      <Show when={imageUrl()} keyed>
+        {(url) => (
+          <Avatar.Image
+            // Solid surface circle behind the picture so a transparent profile
+            // picture shows surface color rather than what's rendered behind the avatar.
+            class="bg-surface"
+            src={staticFileSizedUrl(url, 'small')}
+            onError={(e) => {
+              if (e.currentTarget.src !== url) {
+                e.currentTarget.src = url;
+              }
+            }}
+            ref={(el) => internalDrag(el)}
+          />
+        )}
+      </Show>
+    </>
   );
 }
 

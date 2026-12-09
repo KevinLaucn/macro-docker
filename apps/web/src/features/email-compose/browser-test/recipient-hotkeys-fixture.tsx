@@ -21,10 +21,12 @@ import {
 } from '@tanstack/solid-query';
 import { createSignal, type JSX, onMount, Show } from 'solid-js';
 import { render } from 'solid-js/web';
+import { ReplyDialog } from '../../../../../../packages/fork/email-reply-dialog/ReplyDialog';
 import { message } from '../../email-message/tests/messages';
 import type { EmailComposeContext } from '../context/compose-capabilities';
 import { ComposeProvider } from '../context/compose-context';
 import { EmailFormContextProvider } from '../context/email-form-context';
+import { decodeBase64Utf8 } from '../core/decode-base64';
 import { convertContactInfoToEmailRecipient } from '../core/recipient-conversion';
 import type { ReplyType } from '../core/reply-type';
 import { createEmailComposer } from '../primitives/email-composer';
@@ -294,11 +296,101 @@ function NewEmail() {
 
 function Reply(props: { replyType: ReplyType }) {
   const parent = message('parent', {
+    body_html_sanitized: '<p>Original message for the reply</p>',
     from: { email: 'sender@example.com' },
     to: [{ email: 'me@example.com' }, { email: 'teammate@example.com' }],
   });
   const [requestedType, setRequestedType] = createSignal<ReplyType | undefined>(
     props.replyType
+  );
+  const inDialog = new URLSearchParams(location.search).has('dialog');
+  const [open, setOpen] = createSignal(false);
+  const [savedHtml, setSavedHtml] = createSignal('');
+  const [undo, setUndo] = createSignal<() => void>();
+  const [forwarded, setForwarded] = createSignal(false);
+  const [sendCount, setSendCount] = createSignal(0);
+  const dialogContext: EmailComposeContext = {
+    ...context,
+    drafts: {
+      ...context.drafts,
+      saveDraft: async ({ draft }) => {
+        setSavedHtml(decodeBase64Utf8(draft.body_html ?? ''));
+        return { draftId: 'draft', threadId: 'thread', inboxId: 'inbox' };
+      },
+    },
+    delivery: {
+      ...context.delivery,
+      sendMessage: async (input) => {
+        setSendCount((count) => count + 1);
+        setForwarded(
+          (input.message.to ?? []).some(
+            ({ email }) => email === 'forward@example.com'
+          ) &&
+            decodeBase64Utf8(input.message.body_html ?? '').includes(
+              'Forwarded message'
+            )
+        );
+        return { draftId: 'draft', threadId: 'thread', inboxId: 'inbox' };
+      },
+      undoSend: async ({ onUndone }) => {
+        await onUndone();
+        setUndo(undefined);
+      },
+    },
+    notices: {
+      ...context.notices,
+      feedback: {
+        ...context.notices.feedback,
+        success: (_message, options) => {
+          const action = options?.actions?.find((item) => item.kind === 'undo');
+          if (action) setUndo(() => action.onClick);
+          return undefined;
+        },
+      },
+    },
+  };
+  const editor = (
+    host?: Parameters<Parameters<typeof ReplyDialog>[0]['children']>[0]
+  ) => (
+    <ReplyInputView
+      context={host ? dialogContext : context}
+      sourceEntityId="thread"
+      replyingTo={() => parent}
+      preloadedHtml={host ? savedHtml() : undefined}
+      mobileCompose={
+        host ??
+        (fullScreenReply
+          ? {
+              onClose: () => {},
+              registerClose: () => {},
+            }
+          : undefined)
+      }
+      setShowReply={host ? setOpen : undefined}
+      sideEffectOnSend={
+        host
+          ? () => {
+              setOpen(false);
+            }
+          : undefined
+      }
+      session={{
+        thread: () => ({
+          db_id: 'thread',
+          link_id: 'inbox',
+          inbox_visible: true,
+        }),
+        recipientOptions: scopedRecipients,
+        ownsThreadInbox: () => true,
+        isPersonalReply: () => false,
+        onDraftRemoved: () => {},
+        exitToThread: () => false,
+        replyRequest: {
+          replyType: requestedType,
+          clear: () => setRequestedType(undefined),
+        },
+      }}
+    />
   );
   return (
     <EmailFormContextProvider
@@ -311,35 +403,34 @@ function Reply(props: { replyType: ReplyType }) {
         getDraftForMessageReply: () => undefined,
       }}
     >
-      <ReplyInputView
-        context={context}
-        sourceEntityId="thread"
-        replyingTo={() => parent}
-        mobileCompose={
-          fullScreenReply
-            ? {
-                onClose: () => {},
-                registerClose: () => {},
-              }
-            : undefined
-        }
-        session={{
-          thread: () => ({
-            db_id: 'thread',
-            link_id: 'inbox',
-            inbox_visible: true,
-          }),
-          recipientOptions: scopedRecipients,
-          ownsThreadInbox: () => true,
-          isPersonalReply: () => false,
-          onDraftRemoved: () => {},
-          exitToThread: () => false,
-          replyRequest: {
-            replyType: requestedType,
-            clear: () => setRequestedType(undefined),
-          },
-        }}
-      />
+      <Show when={inDialog} fallback={editor()}>
+        <button
+          type="button"
+          onClick={() => {
+            setRequestedType(props.replyType);
+            setOpen(true);
+          }}
+        >
+          Open reply
+        </button>
+        <Show when={undo()}>
+          {(action) => (
+            <button type="button" onClick={() => action()()}>
+              Undo
+            </button>
+          )}
+        </Show>
+        <output data-testid="forwarded">{String(forwarded())}</output>
+        <output data-testid="reply-send-count">{sendCount()}</output>
+        <output data-testid="reply-saved">
+          {String(Boolean(savedHtml()))}
+        </output>
+        <Show when={open()}>
+          <ReplyDialog open={open()} close={() => setOpen(false)}>
+            {editor}
+          </ReplyDialog>
+        </Show>
+      </Show>
     </EmailFormContextProvider>
   );
 }

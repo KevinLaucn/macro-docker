@@ -259,10 +259,15 @@ async fn run_server() -> anyhow::Result<()> {
 
     let primary_limits = db_pools::primary_limits(config.environment);
 
-    let db = PgPoolOptions::new()
+    let mut db_options = PgPoolOptions::new()
         .min_connections(primary_limits.min_connections)
         .max_connections(primary_limits.max_connections)
-        .acquire_timeout(primary_limits.acquire_timeout)
+        .acquire_timeout(primary_limits.acquire_timeout);
+    if let Some(idle_timeout) = primary_limits.idle_timeout {
+        db_options = db_options.idle_timeout(idle_timeout);
+    }
+
+    let db = db_options
         .connect_with(
             db_pools::connect_options(&config.database_url).context("could not parse db url")?,
         )
@@ -278,10 +283,15 @@ async fn run_server() -> anyhow::Result<()> {
     let readonly_limits = db_pools::readonly_limits(config.environment);
 
     let readonly_connection = async {
-        PgPoolOptions::new()
+        let mut readonly_options = PgPoolOptions::new()
             .min_connections(readonly_limits.min_connections)
             .max_connections(readonly_limits.max_connections)
-            .acquire_timeout(readonly_limits.acquire_timeout)
+            .acquire_timeout(readonly_limits.acquire_timeout);
+        if let Some(idle_timeout) = readonly_limits.idle_timeout {
+            readonly_options = readonly_options.idle_timeout(idle_timeout);
+        }
+
+        readonly_options
             .connect_with(db_pools::connect_options(&config.database_url_readonly)?)
             .await
     };

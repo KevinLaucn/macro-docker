@@ -42,7 +42,10 @@ export type SettingsTab =
   | 'Connected'
   | 'Email'
   | 'GitHub'
-  | 'Admin';
+  | 'Admin'
+  // PRIVATE-HOOK: self_host_health:settings_tab_type
+  | 'SelfHostHealth'
+  | 'Extensions';
 
 const isSettingsContent = (content: SplitContent) =>
   content.type === 'component' && content.id === 'settings';

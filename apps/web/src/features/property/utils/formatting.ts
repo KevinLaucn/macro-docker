@@ -1,5 +1,6 @@
 import { formatClockTime } from '@app/components/date-time-range/clock-format';
 import { getPropertyOptionLabel } from '@entity/utils/task-properties';
+import { t } from '@macro/i18n';
 import { NUMBER_DECIMAL_PLACES } from '../constants';
 import type { DateRangeValue, Property, PropertyOptionValue } from '../types';
 import { clockIs12Hour } from './start-due';
@@ -160,8 +161,12 @@ const formatOptionValueById = (
   options: Array<{ id: string; value: PropertyOptionValue }> | undefined
 ): string => {
   const option = options?.find((opt) => opt.id === optionId);
-  if (option) return formatOptionValue(option);
-  return getPropertyOptionLabel(optionId) ?? optionId;
+  const systemLabel = getPropertyOptionLabel(optionId);
+  if (option) {
+    const label = formatOptionValue(option);
+    return systemLabel ? t(label) : label;
+  }
+  return systemLabel ? t(systemLabel) : optionId;
 };
 
 /**
@@ -180,7 +185,7 @@ export const formatOptionValue = (option: {
       return optionValue.value.toString();
     }
   }
-  return 'No value';
+  return t('No value');
 };
 
 /**
